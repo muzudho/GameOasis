@@ -16,6 +16,8 @@ using Microsoft.Xna.Framework.Input;
 
 internal sealed class EventScheduleWindow : Game
 {
+    private enum Transport { Resume, Pause, Exclude }
+
     private const int PageSize = 5;
     private static readonly Color Muted = new(180, 195, 195);
     private static readonly Color Accent = new(147, 244, 200);
@@ -158,10 +160,16 @@ internal sealed class EventScheduleWindow : Game
         if (resumeTarget.HasValue) DrawResumePanel(draw, mouse);
         else if (TransportAt(mouse) is { } hovered)
         {
-            var tip = new Rectangle(hovered.Bounds.Center.X - 80, hovered.Bounds.Bottom + 8, 160, 42);
+            var label = hovered.Action switch
+            {
+                Transport.Resume => "再開",
+                Transport.Pause => "一時停止",
+                _ => "リストから除外",
+            };
+            var tip = new Rectangle(hovered.Bounds.Center.X - 109, hovered.Bounds.Bottom + 8, 218, 42);
             draw.FillRectangle(tip, new Color(13, 23, 29));
             draw.DrawRectangle(tip, 2, new Color(103, 146, 148));
-            draw.DrawFittedText(hovered.Resume ? "再開" : "一時停止", new(tip.X + 11, tip.Y, 138, tip.Height), Color.White, .41f);
+            draw.DrawFittedText(label, new(tip.X + 11, tip.Y, tip.Width - 22, tip.Height), Color.White, .41f);
         }
         draw.End();
         base.Draw(gameTime);
@@ -169,18 +177,19 @@ internal sealed class EventScheduleWindow : Game
 
     private static int RowY(int slot) => 288 + slot * 112;
 
-    private static Rectangle TransportBounds(int y, bool resume) => new(resume ? 1528 : 1610, y + 23, 70, 50);
+    private static Rectangle TransportBounds(int y, Transport action) => new(1446 + 82 * (int)action, y + 23, 70, 50);
 
-    private (LeagueEventRow Row, Rectangle Bounds, bool Resume)? TransportAt(Point point)
+    private (LeagueEventRow Row, Rectangle Bounds, Transport Action)? TransportAt(Point point)
     {
         for (var slot = 0; slot < PageSize; slot++)
         {
             var index = page * PageSize + slot;
             if (index >= rows.Length) break;
-            var play = TransportBounds(RowY(slot), true);
-            var pause = TransportBounds(RowY(slot), false);
-            if (play.Contains(point)) return (rows[index], play, true);
-            if (pause.Contains(point)) return (rows[index], pause, false);
+            for (var action = Transport.Resume; action <= Transport.Exclude; action++)
+            {
+                var bounds = TransportBounds(RowY(slot), action);
+                if (bounds.Contains(point)) return (rows[index], bounds, action);
+            }
         }
         return null;
     }
@@ -189,16 +198,20 @@ internal sealed class EventScheduleWindow : Game
     {
         if (TransportAt(point) is not { } transport) return;
         var row = transport.Row;
-        if (transport.Resume && row.CanResume)
+        switch (transport.Action)
         {
-            resumeTarget = row.Reservation.Id;
-            customTiming = row.Resume?.IntervalMinutes is not null;
-            firstDelay = row.Resume?.FirstDelayMinutes ?? 0;
-            intervalMinutes = row.Resume?.IntervalMinutes ?? Math.Max(1, (int)row.Reservation.Interval.TotalMinutes);
-        }
-        else if (!transport.Resume && row.IsActive)
-        {
-            ApplyScheduleChange(() => LeagueEventStore.Pause(row.Reservation.Id));
+            case Transport.Resume when row.CanResume:
+                resumeTarget = row.Reservation.Id;
+                customTiming = row.Resume?.IntervalMinutes is not null;
+                firstDelay = row.Resume?.FirstDelayMinutes ?? 0;
+                intervalMinutes = row.Resume?.IntervalMinutes ?? Math.Max(1, (int)row.Reservation.Interval.TotalMinutes);
+                break;
+            case Transport.Pause when row.IsActive:
+                ApplyScheduleChange(() => LeagueEventStore.Pause(row.Reservation.Id));
+                break;
+            case Transport.Exclude:
+                ApplyScheduleChange(() => LeagueEventStore.Exclude(row.Reservation.Id));
+                break;
         }
     }
 
@@ -283,8 +296,9 @@ internal sealed class EventScheduleWindow : Game
         }
     }
 
-    private static void DrawTransport(KfwStationeryDrawingTools draw, Point mouse, Rectangle key, bool resume, bool enabled)
+    private static void DrawTransport(KfwStationeryDrawingTools draw, Point mouse, int y, Transport action, bool enabled)
     {
+        var key = TransportBounds(y, action);
         var hot = enabled && key.Contains(mouse);
         draw.FillRectangle(new(key.X + 2, key.Y + 4, key.Width, key.Height), new Color(10, 15, 18));
         draw.FillRectangle(key, enabled ? new Color(62, 83, 86) : new Color(35, 45, 49));
@@ -292,18 +306,27 @@ internal sealed class EventScheduleWindow : Game
         if (enabled) draw.FillRectangle(new(key.X + 3, key.Y + 3, key.Width - 6, 3), new Color(147, 169, 169));
         var ink = enabled ? new Color(228, 250, 238) : new Color(112, 129, 130);
         var center = key.Center;
-        if (resume)
+        switch (action)
         {
-            for (var x = 0; x < 22; x++)
-            {
-                var halfHeight = (22 - x) * 12 / 22;
-                draw.FillRectangle(new(center.X - 9 + x, center.Y - halfHeight, 1, 2 * halfHeight + 1), ink);
-            }
-        }
-        else
-        {
-            draw.FillRectangle(new(center.X - 10, center.Y - 12, 7, 24), ink);
-            draw.FillRectangle(new(center.X + 3, center.Y - 12, 7, 24), ink);
+            case Transport.Resume:
+                for (var x = 0; x < 22; x++)
+                {
+                    var halfHeight = (22 - x) * 12 / 22;
+                    draw.FillRectangle(new(center.X - 9 + x, center.Y - halfHeight, 1, 2 * halfHeight + 1), ink);
+                }
+                break;
+            case Transport.Pause:
+                draw.FillRectangle(new(center.X - 10, center.Y - 12, 7, 24), ink);
+                draw.FillRectangle(new(center.X + 3, center.Y - 12, 7, 24), ink);
+                break;
+            case Transport.Exclude:
+                draw.FillRectangle(new(center.X - 12, center.Y - 12, 24, 5), ink);
+                for (var offset = 0; offset < 14; offset++)
+                {
+                    var halfWidth = (14 - offset) * 12 / 14;
+                    draw.FillRectangle(new(center.X - halfWidth, center.Y - 2 + offset, 2 * halfWidth + 1, 1), ink);
+                }
+                break;
         }
     }
 
@@ -325,21 +348,22 @@ internal sealed class EventScheduleWindow : Game
             LeagueEventPhase.Finished => "リーグ完了",
             _ => "待機中",
         };
-        draw.DrawFittedText(activity, new(1050, y + 8, 140, 38), Accent, .47f);
+        draw.DrawFittedText(activity, new(1030, y + 8, 140, 38), Accent, .47f);
         if (row.IsActive && (state?.Phase != LeagueEventPhase.Playing || row.Resume?.Id != state?.ResumeId))
         {
             var first = row.Resume is { FirstDelayMinutes: { } delay } request && request.Id != state?.ResumeId
                 ? request.RequestedAt.AddMinutes(delay) : (DateTimeOffset?)null;
             var when = first ?? state?.NextAt ?? state?.Slot ?? (item.RotatingHour
                 ? LeagueHourRotation.NextSlot(item.GameKey, DateTimeOffset.Now) : item.CreatedAt + item.Interval);
-            draw.DrawFittedText($"次回 {when.ToLocalTime():MM/dd HH:mm:ss}", new(1190, y + 9, 355, 36), Color.White, .41f);
+            draw.DrawFittedText($"次回 {when.ToLocalTime():MM/dd HH:mm:ss}", new(1174, y + 9, 260, 36), Color.White, .41f);
         }
         var fixture = state?.Phase == LeagueEventPhase.Finished ? null :
             LocalLeague.RoundRobin(item.Players, item.Reverse).ElementAtOrDefault(state?.ActiveIndex ?? 0);
         var detail = state?.Error ?? (fixture is null ? "" : $"{fixture.First.Name} — {fixture.Second.Name}");
         draw.DrawDynamicText(detail, new(200, y + 51, 815, 34), Color.White, .38f);
         draw.DrawFittedText($"完了 {state?.Completed ?? 0} 局", new(1050, y + 51, 475, 34), Muted, .38f);
-        DrawTransport(draw, mouse, TransportBounds(y, true), true, row.CanResume);
-        DrawTransport(draw, mouse, TransportBounds(y, false), false, row.IsActive);
+        DrawTransport(draw, mouse, y, Transport.Resume, row.CanResume);
+        DrawTransport(draw, mouse, y, Transport.Pause, row.IsActive);
+        DrawTransport(draw, mouse, y, Transport.Exclude, true);
     }
 }

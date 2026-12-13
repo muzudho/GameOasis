@@ -120,8 +120,8 @@ internal static class LocalLeagueScheduleChecks
             Check(LeagueEventStore.Status(rotating.Id) is { Phase: LeagueEventPhase.Finished, Completed: 30 } &&
                   LeagueEventStore.Listed().Single(row => row.Reservation.Id == rotating.Id).IsTerminal,
                 "the rotation must stop after completing one round");
-            await CheckResumeTiming(go, players, directory, deadline.Token);
-            Console.WriteLine("PASS: persisted schedules, recurring rounds, pause and resume timing, and exclusive hourly rotation.");
+            await CheckResumeAndExclude(go, players, directory, deadline.Token);
+            Console.WriteLine("PASS: persisted schedules, recurring rounds, pause, resume, exclusion, and exclusive hourly rotation.");
         }
         finally
         {
@@ -130,14 +130,21 @@ internal static class LocalLeagueScheduleChecks
         }
     }
 
-    private static async Task CheckResumeTiming(LeagueReservation template, LeaguePlayer[] players, string directory, CancellationToken token)
+    private static async Task CheckResumeAndExclude(LeagueReservation template, LeaguePlayer[] players, string directory, CancellationToken token)
     {
         var release = Path.Combine(directory, "release-fixture");
+        var releaseSecond = Path.Combine(directory, "release-second-fixture");
         var reservation = template with
         {
             Id = Guid.NewGuid(), GameKey = "Renju", Game = "Renju", Interval = TimeSpan.FromMinutes(15),
-            Players = [players[0] with { Options = new Dictionary<string, string> { ["fixtureRelease"] = release } }, players[1]],
+            Players =
+            [
+                players[0] with { Options = new Dictionary<string, string> { ["fixtureRelease"] = release } },
+                players[1] with { Options = new Dictionary<string, string> { ["fixtureRelease"] = releaseSecond } },
+            ],
         };
+        var setups = new LocalLeagueSetupStore(Path.Combine(directory, "setups"));
+        setups.Save(null, reservation.GameKey, reservation.Reverse, players.Select(player => player.EntryId), 15, 0);
         var id = reservation.Id;
         LeagueEventStore.Save(reservation);
         LeagueEventStore.Pause(id);
@@ -170,6 +177,38 @@ internal static class LocalLeagueScheduleChecks
               resumed.NextAt == resume.RequestedAt.AddMinutes(5), "resuming changes timing while keeping the round's progress");
         LeagueEventStore.Pause(id);
         await runner;
+
+        LeagueEventStore.Resume(id, 0, 11);
+        resume = LeagueEventStore.ReadResume(id)!;
+        runner = LocalLeagueRun.RunAsync(id, token, new FixedClock(resume.RequestedAt));
+        try
+        {
+            Check(LeagueEventStore.Status(id) is { Phase: LeagueEventPhase.Playing, ActiveIndex: 1 },
+                "resuming keeps the next fixture in the original round");
+            LeagueEventStore.Exclude(id);
+            Check(LeagueEventStore.Exists(id) && !LeagueEventStore.IsRequested(id) &&
+                  LeagueEventStore.Listed().All(row => row.Reservation.Id != id),
+                "exclusion removes a league from the list and future dispatch without cancelling its current fixture");
+        }
+        finally { File.WriteAllText(releaseSecond, ""); }
+        await runner;
+        Check(LeagueEventStore.Status(id) is { Completed: 2 } excluded &&
+              excluded.Results.All(game => File.Exists(game.Result.RecordPath)),
+            "the excluded league keeps both game records");
+        LeagueEventStore.Resume(id, 0, 11);
+        Check(!LeagueEventStore.IsRequested(id) && LeagueEventStore.ReadResume(id)?.Id == resume.Id,
+            "a stale resume action cannot bring an excluded league back");
+
+        var setup = setups.Load().Single();
+        var registered = reservation with
+        {
+            Id = Guid.NewGuid(), GameKey = setup.Game, Reverse = setup.Reverse,
+            Players = setup.EntryIds.Select(entryId => players.Single(player => player.EntryId == entryId)).ToArray(),
+            Interval = TimeSpan.FromMinutes(setup.IntervalMinutes!.Value),
+        };
+        LeagueEventStore.Save(registered);
+        Check(LeagueEventStore.Listed().Single(row => row.IsActive).Reservation.Id == registered.Id,
+            "the saved setup can be registered again with a fresh schedule");
     }
 
     internal static async Task<LeagueGameResult> PlayFixture(LeagueGameRequest request, CancellationToken token)

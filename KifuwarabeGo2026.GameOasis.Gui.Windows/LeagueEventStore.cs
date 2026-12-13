@@ -37,6 +37,7 @@ internal static class LeagueEventStore
     private static string ReservationPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".reservation.json");
     private static string StatusPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".status.json");
     private static string StopPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".stop");
+    private static string ExclusionPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".excluded");
     private static string ResumePath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".resume.json");
     internal static string MatchPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + "-" + Guid.NewGuid().ToString("N") + ".match.json");
 
@@ -66,7 +67,16 @@ internal static class LeagueEventStore
 
     internal static void Update(Guid id, LeagueEventStatus status) => LocalLeague.Write(StatusPath(id), status);
     internal static bool Exists(Guid id) => File.Exists(ReservationPath(id));
-    internal static bool IsRequested(Guid id) => Exists(id) && !File.Exists(StopPath(id));
+    internal static bool IsExcluded(Guid id) => File.Exists(ExclusionPath(id));
+    internal static bool IsRequested(Guid id) => Exists(id) && !IsExcluded(id) && !File.Exists(StopPath(id));
+
+    internal static void Exclude(Guid id)
+    {
+        if (!Exists(id)) return;
+        // Keep the reservation available to a running fixture so it can finish and save its record.
+        using var marker = new FileStream(ExclusionPath(id), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite);
+    }
+
     internal static void Pause(Guid id)
     {
         // Reuse the original STOP marker so saved reservations can be resumed.
@@ -88,7 +98,8 @@ internal static class LeagueEventStore
         if ((firstDelayMinutes is null) != (intervalMinutes is null) ||
             firstDelayMinutes is < 0 or > 1440 || intervalMinutes is < 1 or > 1440)
             throw new ArgumentOutOfRangeException(nameof(intervalMinutes));
-        if (!Exists(id) || IsRequested(id) || Status(id)?.Phase is LeagueEventPhase.Error or LeagueEventPhase.Finished) return;
+        if (!Exists(id) || IsExcluded(id) || !File.Exists(StopPath(id)) ||
+            Status(id)?.Phase is LeagueEventPhase.Error or LeagueEventPhase.Finished) return;
         var command = new LeagueResume(Guid.NewGuid(), DateTimeOffset.UtcNow, firstDelayMinutes, intervalMinutes);
         var pending = ResumePath(id) + "." + command.Id.ToString("N");
         try
@@ -109,7 +120,7 @@ internal static class LeagueEventStore
         foreach (var file in Directory.EnumerateFiles(DirectoryPath, "*.reservation.json"))
         {
             var name = Path.GetFileName(file);
-            if (!Guid.TryParseExact(name[..^".reservation.json".Length], "N", out var id)) continue;
+            if (!Guid.TryParseExact(name[..^".reservation.json".Length], "N", out var id) || IsExcluded(id)) continue;
             try { rows.Add(new(Read(id), Status(id), File.Exists(StopPath(id)), ReadResume(id))); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { }
         }

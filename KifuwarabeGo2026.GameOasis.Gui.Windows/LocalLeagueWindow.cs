@@ -645,7 +645,7 @@ internal sealed class LocalLeagueWindow : Game
             {
                 reservationId = null;
                 activeGame = -1;
-                status = "予約を一時停止しました。";
+                status = LeagueEventStore.IsExcluded(id) ? "予約をリストから除外しました。" : "予約を一時停止しました。";
                 return;
             }
             if (LeagueEventStore.Status(id) is not { } state) return;
