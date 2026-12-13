@@ -417,6 +417,11 @@
       <CharacterRegion><Start>&#27598;</Start><End>&#27598;</End></CharacterRegion>
       <CharacterRegion><Start>&#8722;</Start><End>&#8722;</End></CharacterRegion>
       <CharacterRegion><Start>&#38477;</Start><End>&#38477;</End></CharacterRegion>
+      <CharacterRegion><Start>&#22522;</Start><End>&#22522;</End></CharacterRegion>
+      <CharacterRegion><Start>&#26412;</Start><End>&#26412;</End></CharacterRegion>
+      <CharacterRegion><Start>&#24180;</Start><End>&#24180;</End></CharacterRegion>
+      <CharacterRegion><Start>&#26085;</Start><End>&#26085;</End></CharacterRegion>
+      <CharacterRegion><Start>&#26376;</Start><End>&#26376;</End></CharacterRegion>
     </CharacterRegions>
   </Asset>
 </XnaContent>

@@ -46,6 +46,7 @@ internal static class LocalLeagueScheduleChecks
             var go = new LeagueReservation(LeagueReservation.Version, Guid.NewGuid(), executable, "Go", "Go",
                 players, true, TimeSpan.FromMilliseconds(1200), TimeSpan.Zero, now);
             var shogi = go with { Id = Guid.NewGuid(), GameKey = "Shogi", Game = "Shogi", Interval = period };
+            CheckScheduleDisplay(go, shogi, origin);
             LeagueEventStore.Save(go);
             LeagueEventStore.Save(shogi);
             var unsupported = go with { Id = Guid.NewGuid(), SchemaVersion = 99 };
@@ -128,6 +129,25 @@ internal static class LocalLeagueScheduleChecks
             Environment.SetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable, previous);
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static void CheckScheduleDisplay(LeagueReservation go, LeagueReservation shogi, DateTimeOffset now)
+    {
+        var goStart = now.AddMinutes(45);
+        var shogiStart = now.AddMinutes(50);
+        var first = new LeagueEventRow(go, new(goStart, goStart, LeagueEventPhase.Waiting, 0, 0, null, []), false, null);
+        var second = new LeagueEventRow(shogi, new(shogiStart, shogiStart, LeagueEventPhase.Waiting, 0, 0, null, []), false, null);
+        var third = second with { Reservation = shogi with { Id = Guid.NewGuid() } };
+        (LeagueEventRow Row, DateTimeOffset? Start)[] starts =
+            [(first, EventScheduleWindow.NextStart(first, now)), (third, shogiStart.AddMinutes(-1))];
+        Check(EventScheduleWindow.ScheduleDifference(second, shogiStart, starts, now) == "［Go］の開始予定から 5 分後",
+            "the nearest preceding start from another game is shown");
+        Check(EventScheduleWindow.ScheduleDifference(second, shogiStart, starts, goStart) is null &&
+              EventScheduleWindow.NextStart(first with { IsPaused = true }, now) is null,
+            "elapsed or paused starts cannot be used as future schedule references");
+        var resume = new LeagueResume(Guid.NewGuid(), now, 7, 60);
+        Check(EventScheduleWindow.NextStart(second with { Resume = resume }, now) == now.AddMinutes(7),
+            "the display uses a new initial delay before the worker has stored it");
     }
 
     private static async Task CheckResumeAndExclude(LeagueReservation template, LeaguePlayer[] players, string directory, CancellationToken token)
