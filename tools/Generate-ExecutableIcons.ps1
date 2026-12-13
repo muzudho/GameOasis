@@ -61,6 +61,23 @@ $engineDraw = {
     foreach ($x in @(0.40, 0.50, 0.60)) { $g.DrawLine($mouthPen, $s * $x, $s * 0.62, $s * $x, $s * 0.74) }
 }
 
-$brandIcon = Join-Path $RepositoryRoot 'docs\Design\GameOasis-Hotel\Game-Oasis.ico'
-Copy-Item -LiteralPath $brandIcon -Destination (Join-Path $RepositoryRoot 'KifuwarabeGo2026.GameOasis.Gui\GuiIcon.ico') -Force
+$brandDirectory = Join-Path $RepositoryRoot 'docs\Design\GameOasis-Hotel'
+$guiDirectory = Join-Path $RepositoryRoot 'KifuwarabeGo2026.GameOasis.Gui'
+Copy-Item -LiteralPath (Join-Path $brandDirectory 'Game-Oasis.ico') -Destination (Join-Path $guiDirectory 'GuiIcon.ico') -Force
+
+# MonoGame DesktopGL reads Icon.bmp from the entry assembly for the window icon.
+$shortcut = [System.Drawing.Image]::FromFile((Join-Path $brandDirectory 'shortcut.png'))
+try {
+    $windowIcon = [System.Drawing.Bitmap]::new($shortcut, 256, 256)
+    try {
+        $windowIcon.Save((Join-Path $guiDirectory 'Icon.bmp'), [System.Drawing.Imaging.ImageFormat]::Bmp)
+    }
+    finally {
+        $windowIcon.Dispose()
+    }
+}
+finally {
+    $shortcut.Dispose()
+}
+
 Write-Ico (Join-Path $RepositoryRoot 'KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\EngineIcon.ico') $engineDraw

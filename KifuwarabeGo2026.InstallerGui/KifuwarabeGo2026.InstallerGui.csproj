@@ -18,6 +18,7 @@
       <Link>Content\Content.mgcb</Link>
     </MonoGameContentReference>
     <Content Include="$(ApplicationIcon)" Link="Game-Oasis.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\KifuwarabeGo2026.GameOasis.Gui\Icon.bmp" LogicalName="Icon.bmp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\KifuwarabeGo2026.InstallerEngine\KifuwarabeGo2026.InstallerEngine.csproj" />
