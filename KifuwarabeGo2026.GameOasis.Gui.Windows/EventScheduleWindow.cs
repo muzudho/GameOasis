@@ -3,6 +3,8 @@ namespace KifuwarabeGo2026.GameOasis.Gui;
 using System;
 using System.IO;
 using System.Linq;
+using System.ComponentModel;
+using System.Text.Json;
 using global::GameOasis.Shared.LocalApplications;
 using global::StationeryUI.MonoGame;
 using global::StationeryUI.MonoGame.Controls.Button;
@@ -17,11 +19,18 @@ internal sealed class EventScheduleWindow : Game
     private const int PageSize = 5;
     private static readonly Color Muted = new(180, 195, 195);
     private static readonly Color Accent = new(147, 244, 200);
+    private static readonly Rectangle ResumePanel = new(520, 260, 880, 555);
+    private static readonly int[] MinuteSteps = [-15, -1, 1, 15];
+    private static readonly string[] StepLabels = ["−15", "−1", "+1", "+15"];
 
     private readonly GraphicsDeviceManager graphics;
     private readonly Button close = new(new(1500, 128, 205, 58), "CLOSE", .4f);
     private readonly Button previous = new(new(1220, 886, 205, 56), "PREV", .38f);
     private readonly Button next = new(new(1490, 886, 205, 56), "NEXT", .38f);
+    private readonly Button keepTiming = new(new(565, 398, 380, 55), "元の予約間隔を使う", .43f);
+    private readonly Button specifyTiming = new(new(965, 398, 380, 55), "間隔を指定する", .43f);
+    private readonly Button cancelResume = new(new(945, 720, 190, 56), "キャンセル", .42f);
+    private readonly Button confirmResume = new(new(1155, 720, 190, 56), "再開", .47f);
     private ScreenCanvas? canvas;
     private KfwStationeryDrawingTools? drawing;
     private LeagueEventRow[] rows = [];
@@ -29,6 +38,10 @@ internal sealed class EventScheduleWindow : Game
     private KeyboardState oldKeyboard;
     private DateTime refreshAt;
     private string? readError;
+    private Guid? resumeTarget;
+    private bool customTiming;
+    private int firstDelay;
+    private int intervalMinutes;
     private int page;
     private int PageCount => Math.Max(1, (rows.Length + PageSize - 1) / PageSize);
 
@@ -88,14 +101,19 @@ internal sealed class EventScheduleWindow : Game
         var keyboard = Keyboard.GetState();
         if (IsActive && drawing is not null)
         {
-            if (keyboard.IsKeyDown(Keys.Escape) && oldKeyboard.IsKeyUp(Keys.Escape)) Exit();
+            if (keyboard.IsKeyDown(Keys.Escape) && oldKeyboard.IsKeyUp(Keys.Escape))
+            {
+                if (resumeTarget.HasValue) resumeTarget = null;
+                else Exit();
+            }
             else if (mouse.LeftButton == ButtonState.Pressed && oldMouse.LeftButton == ButtonState.Released)
             {
                 var point = drawing.ToVirtualPoint(mouse.Position);
-                if (close.IsHit(point)) Exit();
+                if (resumeTarget.HasValue) ClickResumePanel(point);
+                else if (close.IsHit(point)) Exit();
                 else if (page > 0 && previous.IsHit(point)) page--;
                 else if (page + 1 < PageCount && next.IsHit(point)) page++;
-                else StopAt(point);
+                else ClickTransport(point);
             }
         }
         oldMouse = mouse;
@@ -137,29 +155,155 @@ internal sealed class EventScheduleWindow : Game
             draw.DrawFittedText($"{page + 1} / {PageCount}", new(180, 886, 400, 56), Muted, .4f);
         }
         if (readError is not null) draw.DrawDynamicText(readError, new(180, 951, 1520, 40), Color.Orange, .39f);
+        if (resumeTarget.HasValue) DrawResumePanel(draw, mouse);
+        else if (TransportAt(mouse) is { } hovered)
+        {
+            var tip = new Rectangle(hovered.Bounds.Center.X - 80, hovered.Bounds.Bottom + 8, 160, 42);
+            draw.FillRectangle(tip, new Color(13, 23, 29));
+            draw.DrawRectangle(tip, 2, new Color(103, 146, 148));
+            draw.DrawFittedText(hovered.Resume ? "再開" : "一時停止", new(tip.X + 11, tip.Y, 138, tip.Height), Color.White, .41f);
+        }
         draw.End();
         base.Draw(gameTime);
     }
 
     private static int RowY(int slot) => 288 + slot * 112;
 
-    private static Button StopButton(int y) => new(new(1560, y + 24, 120, 48), "STOP", .4f);
+    private static Rectangle TransportBounds(int y, bool resume) => new(resume ? 1528 : 1610, y + 23, 70, 50);
 
-    private void StopAt(Point point)
+    private (LeagueEventRow Row, Rectangle Bounds, bool Resume)? TransportAt(Point point)
     {
         for (var slot = 0; slot < PageSize; slot++)
         {
             var index = page * PageSize + slot;
             if (index >= rows.Length) break;
-            if (!StopButton(RowY(slot)).IsHit(point)) continue;
-            try
-            {
-                LeagueEventStore.Stop(rows[index].Reservation.Id);
-                readError = null;
-                refreshAt = DateTime.MinValue;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { readError = error.Message; }
+            var play = TransportBounds(RowY(slot), true);
+            var pause = TransportBounds(RowY(slot), false);
+            if (play.Contains(point)) return (rows[index], play, true);
+            if (pause.Contains(point)) return (rows[index], pause, false);
+        }
+        return null;
+    }
+
+    private void ClickTransport(Point point)
+    {
+        if (TransportAt(point) is not { } transport) return;
+        var row = transport.Row;
+        if (transport.Resume && row.CanResume)
+        {
+            resumeTarget = row.Reservation.Id;
+            customTiming = row.Resume?.IntervalMinutes is not null;
+            firstDelay = row.Resume?.FirstDelayMinutes ?? 0;
+            intervalMinutes = row.Resume?.IntervalMinutes ?? Math.Max(1, (int)row.Reservation.Interval.TotalMinutes);
+        }
+        else if (!transport.Resume && row.IsActive)
+        {
+            ApplyScheduleChange(() => LeagueEventStore.Pause(row.Reservation.Id));
+        }
+    }
+
+    private void ApplyScheduleChange(Action change)
+    {
+        try
+        {
+            change();
+            readError = null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or JsonException)
+        {
+            readError = error.Message;
+        }
+        refreshAt = DateTime.MinValue;
+    }
+
+    private void ClickResumePanel(Point point)
+    {
+        if (cancelResume.IsHit(point))
+        {
+            resumeTarget = null;
             return;
+        }
+        if (keepTiming.IsHit(point)) customTiming = false;
+        else if (specifyTiming.IsHit(point)) customTiming = true;
+        else if (confirmResume.IsHit(point) && rows.Any(row => row.Reservation.Id == resumeTarget && row.CanResume))
+        {
+            var id = resumeTarget!.Value;
+            ApplyScheduleChange(() =>
+            {
+                LeagueEventStore.Resume(id, customTiming ? firstDelay : null, customTiming ? intervalMinutes : null);
+                LeagueScheduleWorker.EnsureStarted();
+            });
+            resumeTarget = null;
+        }
+        else if (customTiming)
+        {
+            for (var step = 0; step < MinuteSteps.Length; step++)
+            {
+                if (StepBounds(500, step).Contains(point)) firstDelay = Math.Clamp(firstDelay + MinuteSteps[step], 0, 1440);
+                if (StepBounds(580, step).Contains(point)) intervalMinutes = Math.Clamp(intervalMinutes + MinuteSteps[step], 1, 1440);
+            }
+        }
+    }
+
+    private static Rectangle StepBounds(int y, int step) => new(960 + step * 74 + (step >= 2 ? 94 : 0), y, 64, 49);
+
+    private void DrawResumePanel(KfwStationeryDrawingTools draw, Point mouse)
+    {
+        var target = rows.FirstOrDefault(row => row.Reservation.Id == resumeTarget);
+        draw.FillRectangle(new(0, 0, 1920, 1080), new Color(0, 0, 0, 170));
+        draw.FillRectangle(ResumePanel, new Color(22, 32, 38));
+        draw.DrawRectangle(ResumePanel, 2, new Color(103, 146, 148));
+        draw.DrawFittedText("再開の設定", new(565, 287, 780, 60), Color.White, .68f);
+        draw.DrawFittedText(target?.Reservation.Game ?? "", new(565, 350, 780, 36), Accent, .47f);
+        keepTiming.Draw(mouse, draw);
+        specifyTiming.Draw(mouse, draw);
+        draw.DrawRectangle(new(customTiming ? 965 : 565, 398, 380, 55), 3, Accent);
+        if (customTiming)
+        {
+            DrawMinuteSetting(draw, mouse, 500, "最初の対局まで（分）", firstDelay, 0);
+            DrawMinuteSetting(draw, mouse, 580, "２局目以降の間隔（分）", intervalMinutes, 1);
+            draw.DrawFittedText("初回を０分にすると、すぐに対局できます。", new(565, 652, 780, 44), Muted, .41f);
+        }
+        cancelResume.Draw(mouse, draw);
+        confirmResume.IsEnabled = target?.CanResume == true;
+        confirmResume.Draw(mouse, draw);
+    }
+
+    private static void DrawMinuteSetting(KfwStationeryDrawingTools draw, Point mouse, int y, string label, int value, int min)
+    {
+        draw.DrawFittedText(label, new(565, y, 370, 49), Color.White, .5f);
+        draw.DrawFittedText(value.ToString(), new(1118, y, 80, 49), Accent, .55f);
+        for (var step = 0; step < MinuteSteps.Length; step++)
+        {
+            var button = new Button(StepBounds(y, step), StepLabels[step], .45f)
+            {
+                IsEnabled = MinuteSteps[step] < 0 ? value > min : value < 1440,
+            };
+            button.Draw(mouse, draw);
+        }
+    }
+
+    private static void DrawTransport(KfwStationeryDrawingTools draw, Point mouse, Rectangle key, bool resume, bool enabled)
+    {
+        var hot = enabled && key.Contains(mouse);
+        draw.FillRectangle(new(key.X + 2, key.Y + 4, key.Width, key.Height), new Color(10, 15, 18));
+        draw.FillRectangle(key, enabled ? new Color(62, 83, 86) : new Color(35, 45, 49));
+        draw.DrawRectangle(key, 2, hot ? Accent : new Color(94, 115, 116));
+        if (enabled) draw.FillRectangle(new(key.X + 3, key.Y + 3, key.Width - 6, 3), new Color(147, 169, 169));
+        var ink = enabled ? new Color(228, 250, 238) : new Color(112, 129, 130);
+        var center = key.Center;
+        if (resume)
+        {
+            for (var x = 0; x < 22; x++)
+            {
+                var halfHeight = (22 - x) * 12 / 22;
+                draw.FillRectangle(new(center.X - 9 + x, center.Y - halfHeight, 1, 2 * halfHeight + 1), ink);
+            }
+        }
+        else
+        {
+            draw.FillRectangle(new(center.X - 10, center.Y - 12, 7, 24), ink);
+            draw.FillRectangle(new(center.X + 3, center.Y - 12, 7, 24), ink);
         }
     }
 
@@ -171,9 +315,10 @@ internal sealed class EventScheduleWindow : Game
         draw.DrawFittedText(item.Game, new(200, y + 8, 255, 38), Color.White, .5f);
         var variation = item.Jitter > TimeSpan.Zero ? $" · ジッター ±{item.Jitter.TotalSeconds:0} 秒" : "";
         var minute = item.RotatingHour ? LeagueHourRotation.StartMinute(item.GameKey) : 0;
-        var interval = item.RotatingHour ? $"毎時 {minute:00}–{minute + 15:00}分" : $"{item.Interval.TotalMinutes:0} 分間隔{variation}";
+        var interval = row.Resume?.IntervalMinutes is { } repeat ? $"{repeat} 分間隔"
+            : item.RotatingHour ? $"毎時 {minute:00}–{minute + 15:00}分" : $"{item.Interval.TotalMinutes:0} 分間隔{variation}";
         draw.DrawFittedText(interval, new(460, y + 9, 560, 36), Muted, .43f);
-        var activity = state?.Phase switch
+        var activity = row.CanResume ? "一時停止中" : state?.Phase switch
         {
             LeagueEventPhase.Playing => "対局中",
             LeagueEventPhase.Error => "エラー",
@@ -181,9 +326,11 @@ internal sealed class EventScheduleWindow : Game
             _ => "待機中",
         };
         draw.DrawFittedText(activity, new(1050, y + 8, 140, 38), Accent, .47f);
-        if (state?.Phase is not (LeagueEventPhase.Playing or LeagueEventPhase.Error or LeagueEventPhase.Finished))
+        if (row.IsActive && (state?.Phase != LeagueEventPhase.Playing || row.Resume?.Id != state?.ResumeId))
         {
-            var when = state?.NextAt ?? state?.Slot ?? (item.RotatingHour
+            var first = row.Resume is { FirstDelayMinutes: { } delay } request && request.Id != state?.ResumeId
+                ? request.RequestedAt.AddMinutes(delay) : (DateTimeOffset?)null;
+            var when = first ?? state?.NextAt ?? state?.Slot ?? (item.RotatingHour
                 ? LeagueHourRotation.NextSlot(item.GameKey, DateTimeOffset.Now) : item.CreatedAt + item.Interval);
             draw.DrawFittedText($"次回 {when.ToLocalTime():MM/dd HH:mm:ss}", new(1190, y + 9, 355, 36), Color.White, .41f);
         }
@@ -192,6 +339,7 @@ internal sealed class EventScheduleWindow : Game
         var detail = state?.Error ?? (fixture is null ? "" : $"{fixture.First.Name} — {fixture.Second.Name}");
         draw.DrawDynamicText(detail, new(200, y + 51, 815, 34), Color.White, .38f);
         draw.DrawFittedText($"完了 {state?.Completed ?? 0} 局", new(1050, y + 51, 475, 34), Muted, .38f);
-        StopButton(y).Draw(mouse, draw);
+        DrawTransport(draw, mouse, TransportBounds(y, true), true, row.CanResume);
+        DrawTransport(draw, mouse, TransportBounds(y, false), false, row.IsActive);
     }
 }

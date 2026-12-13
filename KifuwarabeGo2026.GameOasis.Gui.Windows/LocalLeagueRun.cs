@@ -12,52 +12,74 @@ using KifuwarabeGo2026.GameOasis.Application.Runtime;
 
 internal static class LocalLeagueRun
 {
+    private static readonly TimeSpan PauseCheckInterval = TimeSpan.FromMilliseconds(500);
+
     internal static async Task RunAsync(Guid id, CancellationToken token, TimeProvider? clock = null, SemaphoreSlim? rotation = null)
     {
         clock ??= TimeProvider.System;
         var reservation = LeagueEventStore.Read(id);
+        var resume = LeagueEventStore.ReadResume(id);
+        var customInterval = resume?.IntervalMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : (TimeSpan?)null;
+        var interval = customInterval ?? reservation.Interval;
+        var fixedWindow = reservation.RotatingHour && customInterval is null;
+        var jitter = customInterval is null ? reservation.Jitter : TimeSpan.Zero;
         var state = LeagueEventStore.Status(id) ??
             new LeagueEventStatus(reservation.RotatingHour
                 ? LeagueHourRotation.NextSlot(reservation.GameKey, TimeZoneInfo.ConvertTime(reservation.CreatedAt, clock.LocalTimeZone))
                 : reservation.CreatedAt + reservation.Interval, null, LeagueEventPhase.Queued, 0, 0, null, []);
+        if (resume is not null && state.ResumeId != resume.Id)
+        {
+            if (resume.FirstDelayMinutes is { } delay)
+            {
+                var first = resume.RequestedAt.AddMinutes(delay);
+                state = state with { Slot = first, NextAt = first, Phase = LeagueEventPhase.Waiting };
+            }
+            else if (state.ResumeId is not null)
+            {
+                var first = fixedWindow ? LeagueHourRotation.NextSlot(reservation.GameKey, clock.GetLocalNow())
+                    : NextAfter(state.Slot, clock.GetUtcNow(), interval);
+                state = state with { Slot = first, NextAt = null, Phase = LeagueEventPhase.Queued };
+            }
+            state = state with { ResumeId = resume.Id };
+        }
 
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            if (!LeagueEventStore.IsRequested(id)) return;
+            if (!LeagueEventStore.IsCurrent(id, resume?.Id)) return;
             var scheduledAt = state.Slot;
-            var due = reservation.RotatingHour ? scheduledAt : state.Phase == LeagueEventPhase.Waiting && state.NextAt is { } savedDue
-                ? savedDue : WithJitter(scheduledAt, reservation.Jitter, Random.Shared.NextDouble());
+            var due = fixedWindow ? scheduledAt : state.Phase == LeagueEventPhase.Waiting && state.NextAt is { } savedDue
+                ? savedDue : WithJitter(scheduledAt, jitter, Random.Shared.NextDouble());
             var now = clock.GetUtcNow();
-            if (reservation.RotatingHour && due + LeagueHourRotation.Window <= now)
+            if (fixedWindow && due + LeagueHourRotation.Window <= now)
                 scheduledAt = due = LeagueHourRotation.NextSlot(reservation.GameKey, clock.GetLocalNow());
-            if (!reservation.RotatingHour && due < now && (state.Phase != LeagueEventPhase.Waiting || now - due >= reservation.Interval))
+            if (!fixedWindow && due < now && (state.Phase != LeagueEventPhase.Waiting || now - due >= interval))
             {
-                scheduledAt = NextAfter(scheduledAt, now, reservation.Interval);
-                due = WithJitter(scheduledAt, reservation.Jitter, Random.Shared.NextDouble());
+                scheduledAt = NextAfter(scheduledAt, now, interval);
+                due = WithJitter(scheduledAt, jitter, Random.Shared.NextDouble());
                 if (due <= now)
                 {
-                    scheduledAt += reservation.Interval;
-                    due = WithJitter(scheduledAt, reservation.Jitter, Random.Shared.NextDouble());
+                    scheduledAt += interval;
+                    due = WithJitter(scheduledAt, jitter, Random.Shared.NextDouble());
                 }
             }
             state = state with { Slot = scheduledAt, NextAt = due, Phase = LeagueEventPhase.Waiting, Error = null };
             LeagueEventStore.Update(id, state);
-            await WaitUntilAsync(due, clock, token);
+            await WaitUntilAsync(id, resume?.Id, due, clock, token);
             token.ThrowIfCancellationRequested();
-            if (!LeagueEventStore.IsRequested(id)) return;
+            if (!LeagueEventStore.IsCurrent(id, resume?.Id)) return;
 
             var gate = reservation.RotatingHour ? rotation : null;
+            var windowEnd = due + (fixedWindow ? LeagueHourRotation.Window : interval);
             if (gate is not null)
             {
-                var remaining = due + LeagueHourRotation.Window - clock.GetUtcNow();
-                if (remaining <= TimeSpan.Zero || !await gate.WaitAsync(remaining, token)) continue;
+                if (!await WaitForRotationAsync(id, resume?.Id, gate, windowEnd, clock, token)) continue;
             }
             try
             {
                 token.ThrowIfCancellationRequested();
-                if (!LeagueEventStore.IsRequested(id)) return;
-                if (reservation.RotatingHour && clock.GetUtcNow() >= due + LeagueHourRotation.Window) continue;
+                if (!LeagueEventStore.IsCurrent(id, resume?.Id)) return;
+                if (gate is not null && clock.GetUtcNow() >= windowEnd) continue;
 
                 // Read the saved reservation at dispatch, independently of any editor window.
                 reservation = LeagueEventStore.Read(id);
@@ -81,7 +103,7 @@ internal static class LocalLeagueRun
                         Completed = state.Completed + 1,
                         Phase = reservation.RotatingHour && state.Completed + 1 == schedule.Length
                             ? LeagueEventPhase.Finished : LeagueEventPhase.Queued,
-                        Slot = NextAfter(scheduledAt, clock.GetUtcNow(), reservation.Interval),
+                        Slot = NextAfter(scheduledAt, clock.GetUtcNow(), interval),
                         ActiveIndex = (index + 1) % schedule.Length,
                     };
                 LeagueEventStore.Update(id, state);
@@ -115,10 +137,18 @@ internal static class LocalLeagueRun
         return previous + interval * (elapsed < TimeSpan.Zero ? 1 : (elapsed.Ticks / interval.Ticks) + 1);
     }
 
-    private static async Task WaitUntilAsync(DateTimeOffset due, TimeProvider clock, CancellationToken token)
+    private static async Task WaitUntilAsync(Guid id, Guid? resumeId, DateTimeOffset due, TimeProvider clock, CancellationToken token)
     {
-        while (due - clock.GetUtcNow() is { } delay && delay > TimeSpan.Zero)
-            await Task.Delay(delay, clock, token);
+        while (LeagueEventStore.IsCurrent(id, resumeId) && due - clock.GetUtcNow() is { } delay && delay > TimeSpan.Zero)
+            await Task.Delay(delay < PauseCheckInterval ? delay : PauseCheckInterval, clock, token);
+    }
+
+    private static async Task<bool> WaitForRotationAsync(Guid id, Guid? resumeId, SemaphoreSlim gate, DateTimeOffset end,
+        TimeProvider clock, CancellationToken token)
+    {
+        while (LeagueEventStore.IsCurrent(id, resumeId) && end - clock.GetUtcNow() is { } remaining && remaining > TimeSpan.Zero)
+            if (await gate.WaitAsync(remaining < PauseCheckInterval ? remaining : PauseCheckInterval, token)) return true;
+        return false;
     }
 
     private static async Task<LeagueGameResult> PlayAsync(string path, string executable, string archive,

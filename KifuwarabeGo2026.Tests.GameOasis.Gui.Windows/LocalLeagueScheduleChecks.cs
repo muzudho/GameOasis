@@ -70,28 +70,30 @@ internal static class LocalLeagueScheduleChecks
                     await Task.Delay(30, deadline.Token);
                 }
                 Check(sawPlaying, "playing is visible in the persistent status");
-                LeagueEventStore.Stop(go.Id);
+                LeagueEventStore.Pause(go.Id);
                 var records = Directory.GetFiles(Path.Combine(directory, "Kifu", "Go"), "match.txt", SearchOption.AllDirectories);
                 Check(records.Length >= 3, "completed fixtures retain their records across rounds");
                 Check(Directory.GetFiles(Path.Combine(directory, "Kifu", "Go"), "league.json", SearchOption.AllDirectories).Length >= 2,
                     "completing a round starts a new round");
-                Check(LeagueEventStore.Listed().Single().Reservation.Id == shogi.Id, "stopping one leaves the other scheduled");
-                Check(LeagueEventStore.Read(go.Id).Id == go.Id, "stopping keeps the saved reservation");
+                Check(LeagueEventStore.Listed().Single(row => row.IsActive).Reservation.Id == shogi.Id,
+                    "pausing one leaves the other scheduled");
+                Check(LeagueEventStore.Listed().Single(row => row.CanResume).Reservation.Id == go.Id,
+                    "a paused reservation stays visible and can be resumed");
             }
             finally
             {
                 shutdown.Cancel();
                 await worker;
             }
-            Check(LeagueEventStore.Listed().Single().Reservation.Id == shogi.Id,
+            Check(LeagueEventStore.Listed().Single(row => row.IsActive).Reservation.Id == shogi.Id,
                 "a worker shutdown keeps pending reservations available for restart");
             using var restartStop = new CancellationTokenSource();
             var restart = LeagueScheduleWorker.RunAsync(restartStop.Token);
             try
             {
                 Check(LeagueEventStore.Status(shogi.Id)?.Phase == LeagueEventPhase.Waiting, "the new worker resumes pending reservations");
-                LeagueEventStore.Stop(shogi.Id);
-                Check(LeagueEventStore.Listed().Length == 0, "stopping the final reservation clears the active list");
+                LeagueEventStore.Pause(shogi.Id);
+                Check(LeagueEventStore.Listed().All(row => row.CanResume), "both paused reservations stay visible");
             }
             finally
             {
@@ -116,8 +118,10 @@ internal static class LocalLeagueScheduleChecks
             rotation.Release();
             await finalFixture;
             Check(LeagueEventStore.Status(rotating.Id) is { Phase: LeagueEventPhase.Finished, Completed: 30 } &&
-                  !LeagueEventStore.Listed().Single().IsActive, "the rotation must stop after completing one round");
-            Console.WriteLine("PASS: persisted schedules, recurring rounds, independent stop, and exclusive hourly rotation.");
+                  LeagueEventStore.Listed().Single(row => row.Reservation.Id == rotating.Id).IsTerminal,
+                "the rotation must stop after completing one round");
+            await CheckResumeTiming(go, players, directory, deadline.Token);
+            Console.WriteLine("PASS: persisted schedules, recurring rounds, pause and resume timing, and exclusive hourly rotation.");
         }
         finally
         {
@@ -126,13 +130,57 @@ internal static class LocalLeagueScheduleChecks
         }
     }
 
-    internal static Task<LeagueGameResult> PlayFixture(LeagueGameRequest request, CancellationToken token)
+    private static async Task CheckResumeTiming(LeagueReservation template, LeaguePlayer[] players, string directory, CancellationToken token)
+    {
+        var release = Path.Combine(directory, "release-fixture");
+        var reservation = template with
+        {
+            Id = Guid.NewGuid(), GameKey = "Renju", Game = "Renju", Interval = TimeSpan.FromMinutes(15),
+            Players = [players[0] with { Options = new Dictionary<string, string> { ["fixtureRelease"] = release } }, players[1]],
+        };
+        var id = reservation.Id;
+        LeagueEventStore.Save(reservation);
+        LeagueEventStore.Pause(id);
+        LeagueEventStore.Resume(id, 3, 7);
+        var resume = LeagueEventStore.ReadResume(id)!;
+        var first = resume.RequestedAt.AddMinutes(3);
+        var runner = LocalLeagueRun.RunAsync(id, token, new FixedClock(resume.RequestedAt));
+        Check(LeagueEventStore.Status(id) is { Phase: LeagueEventPhase.Waiting } waiting && waiting.NextAt == first,
+            "the first fixture waits for the configured delay");
+        LeagueEventStore.Pause(id);
+        await runner;
+
+        LeagueEventStore.Resume(id, 0, 7);
+        resume = LeagueEventStore.ReadResume(id)!;
+        runner = LocalLeagueRun.RunAsync(id, token, new FixedClock(resume.RequestedAt));
+        try
+        {
+            Check(LeagueEventStore.Status(id)?.Phase == LeagueEventPhase.Playing, "a zero-minute delay dispatches immediately");
+            LeagueEventStore.Pause(id);
+        }
+        finally { File.WriteAllText(release, ""); }
+        await runner;
+        Check(LeagueEventStore.Status(id) is { Completed: 1, Results.Length: 1 } played &&
+              played.Slot == resume.RequestedAt.AddMinutes(7), "pause preserves the active fixture and the recurring interval");
+
+        LeagueEventStore.Resume(id, 5, 11);
+        resume = LeagueEventStore.ReadResume(id)!;
+        runner = LocalLeagueRun.RunAsync(id, token, new FixedClock(resume.RequestedAt));
+        Check(LeagueEventStore.Status(id) is { Completed: 1, ActiveIndex: 1, Results.Length: 1 } resumed &&
+              resumed.NextAt == resume.RequestedAt.AddMinutes(5), "resuming changes timing while keeping the round's progress");
+        LeagueEventStore.Pause(id);
+        await runner;
+    }
+
+    internal static async Task<LeagueGameResult> PlayFixture(LeagueGameRequest request, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (request.First.Options.TryGetValue("fixtureRelease", out var release))
+            while (!File.Exists(release)) await Task.Delay(30, token);
         Directory.CreateDirectory(request.RecordDirectory);
         var path = Path.Combine(request.RecordDirectory, "match.txt");
         File.WriteAllText(path, request.First.EntryId + " " + request.Second.EntryId);
-        return Task.FromResult(new LeagueGameResult(LeagueOutcome.FirstWin, path, null));
+        return new LeagueGameResult(LeagueOutcome.FirstWin, path, null);
     }
 
     private static void Check(bool condition, string message)

@@ -92,7 +92,7 @@ internal sealed class LocalLeagueWindow : Game
     private readonly Button fixtureNext = new(new(1620, 822, 98, 52), "NEXT", .34f);
     private readonly Button folder = new(new(1122, 923, 304, 56), "棋譜フォルダーを開く", .38f);
     private readonly Button start = new(new(1440, 923, 140, 56), "予約", .46f);
-    private readonly Button stop = new(new(1598, 923, 146, 56), "STOP", .46f);
+    private readonly Button stop = new(new(1598, 923, 146, 56), "一時停止", .42f);
     private readonly Button batchCheck = new(new(1066, 880, 340, 48), "一括確認", .34f);
     private readonly Button skipCheck = new(new(1422, 880, 228, 48), "スキップ", .34f);
     private readonly Button[] gameButtons;
@@ -645,7 +645,7 @@ internal sealed class LocalLeagueWindow : Game
             {
                 reservationId = null;
                 activeGame = -1;
-                status = "予約を停止しました。";
+                status = "予約を一時停止しました。";
                 return;
             }
             if (LeagueEventStore.Status(id) is not { } state) return;
@@ -678,7 +678,7 @@ internal sealed class LocalLeagueWindow : Game
         if (reservationId is not { } id) return;
         try
         {
-            LeagueEventStore.Stop(id);
+            LeagueEventStore.Pause(id);
             RefreshReservation(id);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

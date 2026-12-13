@@ -63,7 +63,7 @@ internal static class LeagueScheduleWorker
                         run.Cancellation.Dispose();
                         await run.Task;
                     }
-                    else if (!LeagueEventStore.IsRequested(id))
+                    else if (!LeagueEventStore.Exists(id))
                         run.Cancellation.Cancel();
                 }
 
@@ -94,9 +94,9 @@ internal static class LeagueScheduleWorker
         var id = row.Reservation.Id;
         try { await LocalLeagueRun.RunAsync(id, token, rotation: rotation); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or Win32Exception or ArgumentException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or Win32Exception or ArgumentException)
         {
-            if (!LeagueEventStore.IsRequested(id)) return;
+            if (!LeagueEventStore.Exists(id)) return;
             ApplicationErrorLog.Write("EVENT SCHEDULE", "The scheduled league failed.", error);
             var state = LeagueEventStore.Status(id) ?? row.Status ??
                 new LeagueEventStatus(row.Reservation.CreatedAt, null, LeagueEventPhase.Queued, 0, 0, null, []);
