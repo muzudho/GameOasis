@@ -40,9 +40,14 @@ internal static class GoLeagueMatchService
             WhitePlayerName = request.Second.Name,
             PlayedDate = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         };
-        Directory.CreateDirectory(request.RecordDirectory);
+        try { Directory.CreateDirectory(request.RecordDirectory); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return new(null, null, error.Message, FileOperationFailed: true);
+        }
         var path = Path.Combine(request.RecordDirectory, "game.sgf");
         LeagueOutcome? outcome = null;
+        Exception? saveError = null;
 
         try
         {
@@ -84,8 +89,10 @@ internal static class GoLeagueMatchService
         }
         finally
         {
-            await File.WriteAllTextAsync(path, SgfGameRecordConverter.ToSgf(record));
+            try { await File.WriteAllTextAsync(path, SgfGameRecordConverter.ToSgf(record)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { saveError = error; }
         }
+        if (saveError is not null) return new(null, null, saveError.Message, FileOperationFailed: true);
         return new(outcome, path, null);
     }
 }

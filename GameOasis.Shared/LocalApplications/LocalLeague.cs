@@ -17,10 +17,13 @@ public sealed record LeagueGameRequest(int SchemaVersion, int ParentProcessId, L
 
 public enum LeagueOutcome { FirstWin, SecondWin, Draw }
 
-public sealed record LeagueGameResult(LeagueOutcome? Outcome, string? RecordPath, string? Error);
+public sealed record LeagueGameResult(LeagueOutcome? Outcome, string? RecordPath, string? Error, bool FileOperationFailed = false);
 
 public static class LocalLeague
 {
+    private const int PublishRetryCount = 10;
+    private const int PublishRetryDelayMilliseconds = 100;
+
     public static IEnumerable<LeagueFixture> RoundRobin(IReadOnlyList<LeaguePlayer> players, bool reverse)
     {
         for (var i = 0; i < players.Count - 1; i++)
@@ -35,11 +38,25 @@ public static class LocalLeague
 
     public static void Write<T>(string path, T value)
     {
-        var temporary = path + ".tmp";
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             File.WriteAllText(temporary, JsonSerializer.Serialize(value, LocalApplicationRequest.Json));
-            File.Move(temporary, path, true);
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temporary, path, overwrite: true);
+                    return;
+                }
+                catch (Exception error) when (OperatingSystem.IsWindows() && attempt < PublishRetryCount &&
+                    (error is IOException && (error.HResult & 0xffff) is 32 or 33 ||
+                     error is UnauthorizedAccessException && File.Exists(path)))
+                {
+                    // Windows can reject replacing an existing file until a reader closes its handle.
+                    Thread.Sleep(PublishRetryDelayMilliseconds);
+                }
+            }
         }
         finally { File.Delete(temporary); }
     }

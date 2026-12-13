@@ -64,7 +64,9 @@ internal static class LocalLeagueRun
                 }
             }
             state = state with { Slot = scheduledAt, NextAt = due, Phase = LeagueEventPhase.Waiting, Error = null };
-            LeagueEventStore.Update(id, state);
+            Exception? preparationError = null;
+            try { LeagueEventStore.Update(id, state); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { preparationError = error; }
             await WaitUntilAsync(id, resume?.Id, due, clock, token);
             token.ThrowIfCancellationRequested();
             if (!LeagueEventStore.IsCurrent(id, resume?.Id)) return;
@@ -84,33 +86,56 @@ internal static class LocalLeagueRun
                 // Read the saved reservation at dispatch, independently of any editor window.
                 reservation = LeagueEventStore.Read(id);
                 var schedule = LocalLeague.RoundRobin(reservation.Players, reservation.Reverse).ToArray();
-                var index = (int)(state.Completed % schedule.Length);
-                if (index == 0 || state.Archive is null)
+                var processed = state.Completed + state.Discarded;
+                var index = (int)(processed % schedule.Length);
+                if (index == 0) state = state with { Archive = null, Results = [] };
+                if (preparationError is null)
                 {
-                    state = state with { Archive = CreateArchive(reservation.GameKey, clock.GetLocalNow()), Results = [] };
+                    try
+                    {
+                        if (state.Archive is null) state = state with { Archive = CreateArchive(reservation.GameKey, clock.GetLocalNow()) };
+                        state = state with { Phase = LeagueEventPhase.Playing, NextAt = null, ActiveIndex = index };
+                        LeagueEventStore.Update(id, state);
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { preparationError = error; }
                 }
 
-                state = state with { Phase = LeagueEventPhase.Playing, NextAt = null, ActiveIndex = index };
-                LeagueEventStore.Update(id, state);
-                var path = LeagueEventStore.MatchPath(id);
-                var result = await PlayAsync(path, reservation.Executable, state.Archive!, schedule[index], index + 1, token);
+                var result = preparationError is null
+                    ? await PlayAsync(LeagueEventStore.MatchPath(id), reservation.Executable, state.Archive!, schedule[index], index + 1, token)
+                    : new LeagueGameResult(null, null, preparationError.Message, FileOperationFailed: true);
                 state = state with { Results = [.. state.Results, new LeagueCompletedGame(index + 1, result)] };
-                if (result.Outcome is null)
+                if (result.Outcome is null && !result.FileOperationFailed)
                     state = state with { Phase = LeagueEventPhase.Error, Error = result.Error ?? "対局結果を取得できませんでした。" };
                 else
                     state = state with
                     {
-                        Completed = state.Completed + 1,
-                        Phase = reservation.RotatingHour && state.Completed + 1 == schedule.Length
+                        Completed = state.Completed + (result.FileOperationFailed ? 0 : 1),
+                        Discarded = state.Discarded + (result.FileOperationFailed ? 1 : 0),
+                        LastFileIssue = result.FileOperationFailed ? $"第 {index + 1} 局を破棄 · {result.Error}" : state.LastFileIssue,
+                        Phase = reservation.RotatingHour && processed + 1 == schedule.Length
                             ? LeagueEventPhase.Finished : LeagueEventPhase.Queued,
                         Slot = NextAfter(scheduledAt, clock.GetUtcNow(), interval),
+                        NextAt = null,
                         ActiveIndex = (index + 1) % schedule.Length,
                     };
                 LeagueEventStore.Update(id, state);
-                LocalLeague.Write(Path.Combine(state.Archive!, "league.json"), new
+                if (state.Archive is { } archive)
                 {
-                    schemaVersion = 1, game = reservation.GameKey, players = reservation.Players, schedule, completed = state.Results,
-                });
+                    try
+                    {
+                        LocalLeague.Write(Path.Combine(archive, "league.json"), new
+                        {
+                            schemaVersion = 1, game = reservation.GameKey, players = reservation.Players, schedule,
+                            completed = state.Results.Where(game => !game.Result.FileOperationFailed),
+                            discarded = state.Results.Where(game => game.Result.FileOperationFailed),
+                        });
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        state = state with { LastFileIssue = $"リーグ集計の保存エラー · {error.Message}" };
+                        LeagueEventStore.Update(id, state);
+                    }
+                }
                 if (state.Phase is LeagueEventPhase.Error or LeagueEventPhase.Finished) return;
             }
             finally { gate?.Release(); }
@@ -156,10 +181,19 @@ internal static class LocalLeagueRun
     {
         var resultPath = LocalLeague.ResultPath(path);
         var stopPath = LocalLeague.StopPath(path);
-        LocalLeague.Write(path, new LeagueGameRequest(LeagueGameRequest.Version, Environment.ProcessId,
-            fixture.First, fixture.Second, Path.Combine(archive, $"game-{number:D4}-{Guid.NewGuid():N}")));
+        var recordDirectory = Path.GetFullPath(Path.Combine(archive, $"game-{number:D4}-{Guid.NewGuid():N}"));
         try
         {
+            try
+            {
+                LocalLeague.Write(path, new LeagueGameRequest(LeagueGameRequest.Version, Environment.ProcessId,
+                    fixture.First, fixture.Second, recordDirectory));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                File.Delete(path);
+                return new(null, null, error.Message, FileOperationFailed: true);
+            }
             var startInfo = new ProcessStartInfo(executable)
             {
                 WorkingDirectory = Path.GetDirectoryName(executable),
@@ -187,11 +221,16 @@ internal static class LocalLeagueRun
                 }
                 throw;
             }
-            var result = File.Exists(resultPath) ? LocalLeague.Read<LeagueGameResult>(resultPath)
-                : new(null, null, $"対局サービスが結果を返さず終了しました（終了コード {worker.ExitCode}）。");
-            if (result.Outcome.HasValue && (worker.ExitCode != 0 || !File.Exists(result.RecordPath)))
-                return new(null, result.RecordPath, "対局サービスが正常終了しなかったか、棋譜が見つかりません。");
-            return result;
+            var result = ReadGameResult(resultPath, worker.ExitCode);
+            if (result.FileOperationFailed && result.Outcome is null)
+            {
+                DeleteDiscardedGame(recordDirectory);
+                File.Delete(path);
+                File.Delete(resultPath);
+                File.Delete(stopPath);
+                return result with { Outcome = null, RecordPath = null };
+            }
+            return result with { FileOperationFailed = false };
         }
         finally
         {
@@ -199,6 +238,40 @@ internal static class LocalLeagueRun
             DeleteTemporary(resultPath);
             DeleteTemporary(stopPath);
         }
+    }
+
+    private static LeagueGameResult ReadGameResult(string resultPath, int exitCode)
+    {
+        LeagueGameResult result;
+        try { result = LocalLeague.Read<LeagueGameResult>(resultPath); }
+        catch (FileNotFoundException)
+        {
+            return new(null, null, $"対局サービスが結果を返さず終了しました（終了コード {exitCode}）。");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return new(null, null, error.Message, FileOperationFailed: true);
+        }
+        if (result.Outcome.HasValue && exitCode != 0)
+            return new(null, result.RecordPath, "対局サービスが正常終了しませんでした。");
+        if (result.Outcome.HasValue && !File.Exists(result.RecordPath))
+            return new(null, null, "棋譜が見つかりません。", FileOperationFailed: true);
+        return result;
+    }
+
+    private static void DeleteDiscardedGame(string recordDirectory)
+    {
+        FileAttributes attributes;
+        try { attributes = File.GetAttributes(recordDirectory); }
+        catch (FileNotFoundException) { return; }
+        catch (DirectoryNotFoundException) { return; }
+        if (!attributes.HasFlag(FileAttributes.Directory) || attributes.HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException("破棄する対局フォルダーを確認できませんでした。");
+        var entries = new DirectoryInfo(recordDirectory).GetFileSystemInfos();
+        if (entries.Any(entry => (entry.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0))
+            throw new IOException("対局フォルダーに別のフォルダーやリンクがあるため、破棄できませんでした。");
+        foreach (var entry in entries) File.Delete(entry.FullName);
+        Directory.Delete(recordDirectory);
     }
 
     internal static void DeleteTemporary(string path)

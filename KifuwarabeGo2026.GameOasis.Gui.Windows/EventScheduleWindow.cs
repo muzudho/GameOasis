@@ -448,8 +448,12 @@ internal sealed class EventScheduleWindow : Game
         var fixture = state?.Phase == LeagueEventPhase.Finished ? null :
             LocalLeague.RoundRobin(item.Players, item.Reverse).ElementAtOrDefault(state?.ActiveIndex ?? 0);
         var detail = state?.Error ?? (fixture is null ? "" : $"{fixture.First.Name} — {fixture.Second.Name}");
+        if (state?.LastFileIssue is { } issue)
+            draw.DrawDynamicText(issue, new(200, y + 46, 775, 36), Color.Orange, .39f);
         draw.DrawDynamicText(detail, new(200, y + 88, 775, 34), Color.White, .38f);
-        draw.DrawFittedText($"完了 {state?.Completed ?? 0} 局", new(1155, y + 88, 279, 34), Muted, .38f);
+        var progress = $"完了 {state?.Completed ?? 0} 局";
+        if (state is { Discarded: > 0 }) progress += $" · 破棄 {state.Discarded} 局";
+        draw.DrawFittedText(progress, new(1155, y + 88, 279, 34), Muted, .38f);
         DrawTransport(draw, mouse, y, Transport.Resume, row.CanResume);
         DrawTransport(draw, mouse, y, Transport.Pause, row.IsActive);
         DrawTransport(draw, mouse, y, Transport.Exclude, true);

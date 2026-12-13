@@ -13,6 +13,9 @@ using KifuwarabeGo2026.GameOasis.Gui;
 
 internal static class LocalLeagueScheduleChecks
 {
+    // Leave room for antivirus scanning before each fixture process starts.
+    private static readonly TimeSpan FixtureStartupBudget = TimeSpan.FromSeconds(75);
+
     internal static async Task Run()
     {
         var origin = DateTimeOffset.Parse("2026-12-13T12:00:00Z");
@@ -41,7 +44,7 @@ internal static class LocalLeagueScheduleChecks
                 executable = Assembly.GetEntryAssembly()!.Location;
             LeaguePlayer Player(string id) => new(id, id, executable, "", null, new Dictionary<string, string>());
             var players = new[] { Player("first"), Player("second") };
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+            using var deadline = new CancellationTokenSource(3 * FixtureStartupBudget);
             var now = DateTimeOffset.UtcNow;
             var go = new LeagueReservation(LeagueReservation.Version, Guid.NewGuid(), executable, "Go", "Go",
                 players, true, TimeSpan.FromMilliseconds(1200), TimeSpan.Zero, now);
@@ -49,6 +52,7 @@ internal static class LocalLeagueScheduleChecks
             CheckScheduleDisplay(go, shogi, origin);
             LeagueEventStore.Save(go);
             LeagueEventStore.Save(shogi);
+            await CheckStatusUpdateWithReader(go, deadline.Token);
             var unsupported = go with { Id = Guid.NewGuid(), SchemaVersion = 99 };
             LocalLeague.Write(Path.Combine(LeagueEventStore.DirectoryPath, $"{unsupported.Id:N}.reservation.json"), unsupported);
             Check(LeagueEventStore.Listed().Length == 2, "an unsupported reservation must not hide other schedules or crash the monitor");
@@ -112,7 +116,7 @@ internal static class LocalLeagueScheduleChecks
             LeagueEventStore.Save(rotating);
             LeagueEventStore.Update(rotating.Id, new(origin, origin, LeagueEventPhase.Waiting, 29, 29, null, []));
             using var rotation = new SemaphoreSlim(0, 1);
-            using var roundDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+            using var roundDeadline = new CancellationTokenSource(FixtureStartupBudget);
             var finalFixture = LocalLeagueRun.RunAsync(rotating.Id, roundDeadline.Token, new FixedClock(origin.AddMinutes(1)), rotation);
             Check(!finalFixture.IsCompleted && LeagueEventStore.Status(rotating.Id)?.Phase == LeagueEventPhase.Waiting,
                 "a rotation fixture must wait while the shared match slot is occupied");
@@ -121,14 +125,40 @@ internal static class LocalLeagueScheduleChecks
             Check(LeagueEventStore.Status(rotating.Id) is { Phase: LeagueEventPhase.Finished, Completed: 30 } &&
                   LeagueEventStore.Listed().Single(row => row.Reservation.Id == rotating.Id).IsTerminal,
                 "the rotation must stop after completing one round");
-            await CheckResumeAndExclude(go, players, directory, deadline.Token);
-            Console.WriteLine("PASS: persisted schedules, recurring rounds, pause, resume, exclusion, and exclusive hourly rotation.");
+            using var resumeDeadline = new CancellationTokenSource(2 * FixtureStartupBudget);
+            await CheckResumeAndExclude(go, players, directory, resumeDeadline.Token);
+            using var discardDeadline = new CancellationTokenSource(2 * FixtureStartupBudget);
+            await CheckFileDiscard(rotating, players, origin, discardDeadline.Token);
+            Console.WriteLine("PASS: persisted schedules, recurring rounds, pause, resume, exclusion, file failure discard, and exclusive hourly rotation.");
         }
         finally
         {
             Environment.SetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable, previous);
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static async Task CheckStatusUpdateWithReader(LeagueReservation league, CancellationToken token)
+    {
+        var scheduled = league.CreatedAt + league.Interval;
+        var state = new LeagueEventStatus(scheduled, scheduled, LeagueEventPhase.Waiting, 0, 0, null, []);
+        var id = league.Id;
+        var statusFile = Path.Combine(LeagueEventStore.DirectoryPath, $"{id:N}.status.json");
+        LeagueEventStore.Update(id, state);
+
+        Task update;
+        using (new FileStream(statusFile, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+        {
+            update = Task.Run(() => LeagueEventStore.Update(id, state with { Completed = 1 }), token);
+            while (!update.IsCompleted &&
+                   !Directory.EnumerateFiles(LeagueEventStore.DirectoryPath, $"{id:N}.status.json.*.tmp").Any())
+                await Task.Delay(10, token);
+            await Task.Delay(150, token);
+            Check(!update.IsCompleted, "a status update waits while another process reads the old state");
+        }
+        await update.WaitAsync(token);
+        Check(LeagueEventStore.Status(id)?.Completed == 1, "the status is published after the reader releases the file");
+        File.Delete(statusFile);
     }
 
     private static void CheckScheduleDisplay(LeagueReservation go, LeagueReservation shogi, DateTimeOffset now)
@@ -231,6 +261,37 @@ internal static class LocalLeagueScheduleChecks
             "the saved setup can be registered again with a fresh schedule");
     }
 
+    private static async Task CheckFileDiscard(LeagueReservation template, LeaguePlayer[] players, DateTimeOffset start,
+        CancellationToken token)
+    {
+        var reservation = template with
+        {
+            Id = Guid.NewGuid(),
+            Players = [players[0] with { Options = new Dictionary<string, string> { ["failRecord"] = "true" } }, players[1]],
+        };
+        var id = reservation.Id;
+        LeagueEventStore.Save(reservation);
+        LeagueEventStore.Update(id, new(start, start, LeagueEventPhase.Waiting, 0, 0, null, []));
+        var first = LocalLeagueRun.RunAsync(id, token, new FixedClock(start));
+        LeagueEventStatus? waiting;
+        while ((waiting = LeagueEventStore.Status(id)) is not { Discarded: 1, Phase: LeagueEventPhase.Waiting })
+        {
+            Check(waiting?.Phase != LeagueEventPhase.Error, waiting?.Error ?? "the first fixture could not be discarded");
+            await Task.Delay(30, token);
+        }
+        LeagueEventStore.Pause(id);
+        await first;
+        Check(waiting.Completed == 0 && waiting.ActiveIndex == 1 && waiting.LastFileIssue?.Contains("fixture storage error") == true,
+            "a storage failure advances the fixture and leaves a visible error without a completed result");
+        Check(!Directory.EnumerateDirectories(waiting.Archive!, "game-*").Any(), "the partial fixture files were removed");
+
+        LeagueEventStore.Resume(id);
+        await LocalLeagueRun.RunAsync(id, token, new FixedClock(waiting.Slot));
+        Check(LeagueEventStore.Status(id) is { Phase: LeagueEventPhase.Finished, Completed: 1, Discarded: 1 } finished &&
+              finished.LastFileIssue == waiting.LastFileIssue && File.Exists(finished.Results[1].Result.RecordPath),
+            "the next fixture completes and the previous error remains visible");
+    }
+
     internal static async Task<LeagueGameResult> PlayFixture(LeagueGameRequest request, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -239,6 +300,8 @@ internal static class LocalLeagueScheduleChecks
         Directory.CreateDirectory(request.RecordDirectory);
         var path = Path.Combine(request.RecordDirectory, "match.txt");
         File.WriteAllText(path, request.First.EntryId + " " + request.Second.EntryId);
+        if (request.First.Options.ContainsKey("failRecord"))
+            return new(null, null, "fixture storage error", FileOperationFailed: true);
         return new LeagueGameResult(LeagueOutcome.FirstWin, path, null);
     }
 

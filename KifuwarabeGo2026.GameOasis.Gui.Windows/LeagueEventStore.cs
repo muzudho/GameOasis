@@ -21,7 +21,8 @@ internal sealed record LeagueCompletedGame(int Number, LeagueGameResult Result);
 internal sealed record LeagueResume(Guid Id, DateTimeOffset RequestedAt, int? FirstDelayMinutes, int? IntervalMinutes);
 
 internal sealed record LeagueEventStatus(DateTimeOffset Slot, DateTimeOffset? NextAt, LeagueEventPhase Phase,
-    long Completed, int ActiveIndex, string? Archive, LeagueCompletedGame[] Results, string? Error = null, Guid? ResumeId = null);
+    long Completed, int ActiveIndex, string? Archive, LeagueCompletedGame[] Results, string? Error = null, Guid? ResumeId = null,
+    long Discarded = 0, string? LastFileIssue = null);
 
 internal sealed record LeagueEventRow(LeagueReservation Reservation, LeagueEventStatus? Status, bool IsPaused, LeagueResume? Resume)
 {
@@ -101,13 +102,7 @@ internal static class LeagueEventStore
         if (!Exists(id) || IsExcluded(id) || !File.Exists(StopPath(id)) ||
             Status(id)?.Phase is LeagueEventPhase.Error or LeagueEventPhase.Finished) return;
         var command = new LeagueResume(Guid.NewGuid(), DateTimeOffset.UtcNow, firstDelayMinutes, intervalMinutes);
-        var pending = ResumePath(id) + "." + command.Id.ToString("N");
-        try
-        {
-            File.WriteAllText(pending, JsonSerializer.Serialize(command, LocalApplicationRequest.Json));
-            File.Move(pending, ResumePath(id), overwrite: true);
-        }
-        finally { LocalLeagueRun.DeleteTemporary(pending); }
+        LocalLeague.Write(ResumePath(id), command);
         File.Delete(StopPath(id));
     }
 
