@@ -27,14 +27,21 @@ internal static class LocalLeagueRun
             new LeagueEventStatus(reservation.RotatingHour
                 ? LeagueHourRotation.NextSlot(reservation.GameKey, TimeZoneInfo.ConvertTime(reservation.CreatedAt, clock.LocalTimeZone))
                 : reservation.CreatedAt + reservation.Interval, null, LeagueEventPhase.Queued, 0, 0, null, []);
+        var finishedRound = state.Phase == LeagueEventPhase.Finished;
+        if (finishedRound)
+        {
+            if (LeagueEventStore.ReadRepetition(id) is not { } repetition) return;
+            var first = NextRoundStart(reservation, state, repetition, resume, clock.GetLocalNow());
+            state = state with { Slot = first, NextAt = first, Phase = LeagueEventPhase.Waiting };
+        }
         if (resume is not null && state.ResumeId != resume.Id)
         {
-            if (resume.FirstDelayMinutes is { } delay)
+            if (resume.FirstDelayMinutes is { } delay && !finishedRound)
             {
                 var first = resume.RequestedAt.AddMinutes(delay);
                 state = state with { Slot = first, NextAt = first, Phase = LeagueEventPhase.Waiting };
             }
-            else if (state.ResumeId is not null)
+            else if (state.ResumeId is not null && !finishedRound)
             {
                 var first = fixedWindow ? LeagueHourRotation.NextSlot(reservation.GameKey, clock.GetLocalNow())
                     : NextAfter(state.Slot, clock.GetUtcNow(), interval);
@@ -107,17 +114,21 @@ internal static class LocalLeagueRun
                 if (result.Outcome is null && !result.FileOperationFailed)
                     state = state with { Phase = LeagueEventPhase.Error, Error = result.Error ?? "対局結果を取得できませんでした。" };
                 else
+                {
+                    var endedAt = clock.GetUtcNow();
+                    var completedRound = reservation.RotatingHour && (processed + 1) % schedule.Length == 0;
                     state = state with
                     {
                         Completed = state.Completed + (result.FileOperationFailed ? 0 : 1),
                         Discarded = state.Discarded + (result.FileOperationFailed ? 1 : 0),
                         LastFileIssue = result.FileOperationFailed ? $"第 {index + 1} 局を破棄 · {result.Error}" : state.LastFileIssue,
-                        Phase = reservation.RotatingHour && processed + 1 == schedule.Length
-                            ? LeagueEventPhase.Finished : LeagueEventPhase.Queued,
-                        Slot = NextAfter(scheduledAt, clock.GetUtcNow(), interval),
+                        Phase = completedRound ? LeagueEventPhase.Finished : LeagueEventPhase.Queued,
+                        RoundEndedAt = completedRound ? endedAt : null,
+                        Slot = NextAfter(scheduledAt, endedAt, interval),
                         NextAt = null,
                         ActiveIndex = (index + 1) % schedule.Length,
                     };
+                }
                 LeagueEventStore.Update(id, state);
                 if (state.Archive is { } archive)
                 {
@@ -140,6 +151,24 @@ internal static class LocalLeagueRun
             }
             finally { gate?.Release(); }
         }
+    }
+
+    internal static DateTimeOffset NextRoundStart(LeagueReservation reservation, LeagueEventStatus state,
+        LeagueRepetition repetition, LeagueResume? resume, DateTimeOffset now)
+    {
+        var earliest = (state.RoundEndedAt ?? repetition.ConfiguredAt).AddMinutes(repetition.DelayMinutes);
+        if (resume is { FirstDelayMinutes: { } delay } && resume.Id != state.ResumeId)
+        {
+            var requestedStart = resume.RequestedAt.AddMinutes(delay);
+            if (requestedStart > earliest) earliest = requestedStart;
+        }
+        if (resume?.IntervalMinutes is not null)
+        {
+            var first = earliest > state.Slot ? earliest : state.Slot;
+            return first > now ? first : now;
+        }
+        if (state.Slot >= earliest && state.Slot + LeagueHourRotation.Window > now) return state.Slot;
+        return LeagueHourRotation.NextSlot(reservation.GameKey, (earliest > now ? earliest : now).ToOffset(now.Offset));
     }
 
     private static string CreateArchive(string game, DateTimeOffset now)

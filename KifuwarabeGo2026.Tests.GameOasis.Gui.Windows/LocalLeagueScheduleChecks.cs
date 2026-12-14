@@ -125,6 +125,32 @@ internal static class LocalLeagueScheduleChecks
             Check(LeagueEventStore.Status(rotating.Id) is { Phase: LeagueEventPhase.Finished, Completed: 30 } &&
                   LeagueEventStore.Listed().Single(row => row.Reservation.Id == rotating.Id).IsTerminal,
                 "the rotation must stop after completing one round");
+            var finished = LeagueEventStore.Status(rotating.Id)!;
+            LeagueEventStore.SetRepetition(rotating.Id, 90);
+            var repeating = LeagueEventStore.Listed().Single(row => row.Reservation.Id == rotating.Id);
+            Check(repeating.IsActive && repeating.Repetition?.DelayMinutes == 90 &&
+                EventScheduleWindow.NextStart(repeating, origin.AddMinutes(1)) == origin.AddHours(2),
+                "repeat reactivates a finished league and waits for the next slot after the configured break");
+            using (var cancelRepeat = new CancellationTokenSource())
+            {
+                var restartRound = LocalLeagueRun.RunAsync(rotating.Id, cancelRepeat.Token, new FixedClock(origin.AddMinutes(1)), rotation);
+                Check(LeagueEventStore.Status(rotating.Id) is { Phase: LeagueEventPhase.Waiting, Completed: 30 } nextRound &&
+                    nextRound.NextAt == origin.AddHours(2) && nextRound.Archive == finished.Archive,
+                    "a saved repeat schedules another round and preserves the finished archive");
+                cancelRepeat.Cancel();
+                try { await restartRound; }
+                catch (OperationCanceledException) when (cancelRepeat.IsCancellationRequested) { }
+            }
+            LeagueEventStore.SetRepetition(rotating.Id, null);
+            LeagueEventStore.Update(rotating.Id, finished with
+            {
+                Slot = origin.AddHours(2), NextAt = origin.AddHours(2), Phase = LeagueEventPhase.Waiting,
+                Completed = 59, ActiveIndex = 29,
+            });
+            await LocalLeagueRun.RunAsync(rotating.Id, roundDeadline.Token,
+                new FixedClock(origin.AddHours(2).AddMinutes(1)), rotation);
+            Check(LeagueEventStore.Status(rotating.Id) is { Phase: LeagueEventPhase.Finished, Completed: 60 },
+                "disabling repetition stops at the end of the second round");
             using var resumeDeadline = new CancellationTokenSource(2 * FixtureStartupBudget);
             await CheckResumeAndExclude(go, players, directory, resumeDeadline.Token);
             using var discardDeadline = new CancellationTokenSource(2 * FixtureStartupBudget);

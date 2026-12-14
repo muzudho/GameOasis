@@ -20,13 +20,16 @@ internal sealed record LeagueReservation(int SchemaVersion, Guid Id, string Exec
 internal sealed record LeagueCompletedGame(int Number, LeagueGameResult Result);
 internal sealed record LeagueResume(Guid Id, DateTimeOffset RequestedAt, int? FirstDelayMinutes, int? IntervalMinutes);
 
+internal sealed record LeagueRepetition(DateTimeOffset ConfiguredAt, int DelayMinutes);
 internal sealed record LeagueEventStatus(DateTimeOffset Slot, DateTimeOffset? NextAt, LeagueEventPhase Phase,
     long Completed, int ActiveIndex, string? Archive, LeagueCompletedGame[] Results, string? Error = null, Guid? ResumeId = null,
-    long Discarded = 0, string? LastFileIssue = null);
+    long Discarded = 0, string? LastFileIssue = null, DateTimeOffset? RoundEndedAt = null);
 
-internal sealed record LeagueEventRow(LeagueReservation Reservation, LeagueEventStatus? Status, bool IsPaused, LeagueResume? Resume)
+internal sealed record LeagueEventRow(LeagueReservation Reservation, LeagueEventStatus? Status, bool IsPaused, LeagueResume? Resume,
+    LeagueRepetition? Repetition = null)
 {
-    internal bool IsTerminal => Status?.Phase is LeagueEventPhase.Error or LeagueEventPhase.Finished;
+    internal bool IsTerminal => Status?.Phase == LeagueEventPhase.Error ||
+        Status?.Phase == LeagueEventPhase.Finished && Repetition is null;
     internal bool IsActive => !IsPaused && !IsTerminal;
     internal bool CanResume => IsPaused && !IsTerminal;
 }
@@ -40,6 +43,7 @@ internal static class LeagueEventStore
     private static string StopPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".stop");
     private static string ExclusionPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".excluded");
     private static string ResumePath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".resume.json");
+    private static string RepetitionPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".repetition.json");
     internal static string MatchPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + "-" + Guid.NewGuid().ToString("N") + ".match.json");
 
     internal static void Save(LeagueReservation reservation)
@@ -94,13 +98,35 @@ internal static class LeagueEventStore
         catch (FileNotFoundException) { return null; }
     }
 
+    internal static LeagueRepetition? ReadRepetition(Guid id)
+    {
+        try
+        {
+            using var stream = new FileStream(RepetitionPath(id), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return JsonSerializer.Deserialize<LeagueRepetition>(stream, LocalApplicationRequest.Json)
+                is { DelayMinutes: >= 0 and <= 1440 } repetition ? repetition : null;
+        }
+        catch (FileNotFoundException) { return null; }
+    }
+
+    internal static void SetRepetition(Guid id, int? delayMinutes)
+    {
+        if (delayMinutes is < 0 or > 1440) throw new ArgumentOutOfRangeException(nameof(delayMinutes));
+        if (!Exists(id) || IsExcluded(id) || !Read(id).RotatingHour) return;
+        if (delayMinutes is { } delay)
+            LocalLeague.Write(RepetitionPath(id), new LeagueRepetition(DateTimeOffset.UtcNow, delay));
+        else
+            File.Delete(RepetitionPath(id));
+    }
+
     internal static void Resume(Guid id, int? firstDelayMinutes = null, int? intervalMinutes = null)
     {
         if ((firstDelayMinutes is null) != (intervalMinutes is null) ||
             firstDelayMinutes is < 0 or > 1440 || intervalMinutes is < 1 or > 1440)
             throw new ArgumentOutOfRangeException(nameof(intervalMinutes));
-        if (!Exists(id) || IsExcluded(id) || !File.Exists(StopPath(id)) ||
-            Status(id)?.Phase is LeagueEventPhase.Error or LeagueEventPhase.Finished) return;
+        if (!Exists(id) || IsExcluded(id) || !File.Exists(StopPath(id))) return;
+        var phase = Status(id)?.Phase;
+        if (phase == LeagueEventPhase.Error || phase == LeagueEventPhase.Finished && ReadRepetition(id) is null) return;
         var command = new LeagueResume(Guid.NewGuid(), DateTimeOffset.UtcNow, firstDelayMinutes, intervalMinutes);
         LocalLeague.Write(ResumePath(id), command);
         File.Delete(StopPath(id));
@@ -116,7 +142,7 @@ internal static class LeagueEventStore
         {
             var name = Path.GetFileName(file);
             if (!Guid.TryParseExact(name[..^".reservation.json".Length], "N", out var id) || IsExcluded(id)) continue;
-            try { rows.Add(new(Read(id), Status(id), File.Exists(StopPath(id)), ReadResume(id))); }
+            try { rows.Add(new(Read(id), Status(id), File.Exists(StopPath(id)), ReadResume(id), ReadRepetition(id))); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { }
         }
         return rows.OrderBy(row => row.Reservation.CreatedAt).ToArray();

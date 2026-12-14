@@ -34,6 +34,8 @@ internal sealed class EventScheduleWindow : Game
     private readonly Button specifyTiming = new(new(965, 398, 380, 55), "間隔を指定する", .43f);
     private readonly Button cancelResume = new(new(945, 720, 190, 56), "キャンセル", .42f);
     private readonly Button confirmResume = new(new(1155, 720, 190, 56), "再開", .47f);
+    private readonly Button stopRepetition = new(new(565, 720, 340, 56), "繰り返しを解除", .42f);
+    private readonly Button saveRepetition = new(new(1155, 720, 190, 56), "設定する", .47f);
     private ScreenCanvas? canvas;
     private KfwStationeryDrawingTools? drawing;
     private LeagueEventRow[] rows = [];
@@ -44,6 +46,8 @@ internal sealed class EventScheduleWindow : Game
     private DateTime refreshAt;
     private string? readError;
     private Guid? resumeTarget;
+    private Guid? repetitionTarget;
+    private int repetitionDelay;
     private bool customTiming;
     private int firstDelay;
     private int intervalMinutes;
@@ -112,13 +116,15 @@ internal sealed class EventScheduleWindow : Game
         {
             if (keyboard.IsKeyDown(Keys.Escape) && oldKeyboard.IsKeyUp(Keys.Escape))
             {
-                if (resumeTarget.HasValue) resumeTarget = null;
+                if (repetitionTarget.HasValue) repetitionTarget = null;
+                else if (resumeTarget.HasValue) resumeTarget = null;
                 else Exit();
             }
             else if (mouse.LeftButton == ButtonState.Pressed && oldMouse.LeftButton == ButtonState.Released)
             {
                 var point = drawing.ToVirtualPoint(mouse.Position);
-                if (resumeTarget.HasValue) ClickResumePanel(point);
+                if (repetitionTarget.HasValue) ClickRepetitionPanel(point);
+                else if (resumeTarget.HasValue) ClickResumePanel(point);
                 else if (close.IsHit(point)) Exit();
                 else if (page > 0 && previous.IsHit(point)) page--;
                 else if (page + 1 < PageCount && next.IsHit(point)) page++;
@@ -174,7 +180,8 @@ internal sealed class EventScheduleWindow : Game
             draw.DrawFittedText($"{page + 1} / {PageCount}", new(180, 886, 400, 56), Muted, .4f);
         }
         if (readError is not null) draw.DrawDynamicText(readError, new(180, 951, 1520, 40), Color.Orange, .39f);
-        if (resumeTarget.HasValue) DrawResumePanel(draw, mouse);
+        if (repetitionTarget.HasValue) DrawRepetitionPanel(draw, mouse);
+        else if (resumeTarget.HasValue) DrawResumePanel(draw, mouse);
         else if (TransportAt(mouse) is { } hovered)
         {
             var label = hovered.Action switch
@@ -221,6 +228,14 @@ internal sealed class EventScheduleWindow : Game
 
     private void ClickTransport(Point point)
     {
+        for (var slot = 0; slot < PageSize && page * PageSize + slot < rows.Length; slot++)
+        {
+            var candidate = rows[page * PageSize + slot];
+            if (!candidate.Reservation.RotatingHour || !RepetitionBounds(RowY(slot)).Contains(point)) continue;
+            repetitionTarget = candidate.Reservation.Id;
+            repetitionDelay = candidate.Repetition?.DelayMinutes ?? 0;
+            return;
+        }
         if (TransportAt(point) is not { } transport) return;
         var row = transport.Row;
         switch (transport.Action)
@@ -281,6 +296,50 @@ internal sealed class EventScheduleWindow : Game
                 if (StepBounds(580, step).Contains(point)) intervalMinutes = Math.Clamp(intervalMinutes + MinuteSteps[step], 1, 1440);
             }
         }
+    }
+
+    private static Rectangle RepetitionBounds(int y) => new(1446, y + 97, 234, 31);
+
+    private void ClickRepetitionPanel(Point point)
+    {
+        var target = rows.FirstOrDefault(row => row.Reservation.Id == repetitionTarget);
+        if (cancelResume.IsHit(point))
+        {
+            repetitionTarget = null;
+            return;
+        }
+        if (target is null) return;
+        var enable = saveRepetition.IsHit(point);
+        if (enable || target.Repetition is not null && stopRepetition.IsHit(point))
+        {
+            ApplyScheduleChange(() =>
+            {
+                LeagueEventStore.SetRepetition(target.Reservation.Id, enable ? repetitionDelay : null);
+                if (enable) LeagueScheduleWorker.EnsureStarted();
+            });
+            repetitionTarget = null;
+            return;
+        }
+        for (var step = 0; step < MinuteSteps.Length; step++)
+            if (StepBounds(500, step).Contains(point))
+                repetitionDelay = Math.Clamp(repetitionDelay + MinuteSteps[step], 0, 1440);
+    }
+
+    private void DrawRepetitionPanel(KfwStationeryDrawingTools draw, Point mouse)
+    {
+        var target = rows.FirstOrDefault(row => row.Reservation.Id == repetitionTarget);
+        draw.FillRectangle(new(0, 0, 1920, 1080), new Color(0, 0, 0, 170));
+        draw.FillRectangle(ResumePanel, new Color(22, 32, 38));
+        draw.DrawRectangle(ResumePanel, 2, new Color(103, 146, 148));
+        draw.DrawFittedText("リーグを繰り返す", new(565, 287, 780, 60), Color.White, .68f);
+        draw.DrawFittedText(target?.Reservation.Game ?? "", new(565, 350, 780, 36), Accent, .47f);
+        DrawMinuteSetting(draw, mouse, 500, "リーグ間の待ち時間（分）", repetitionDelay, 0);
+        draw.DrawFittedText("待ち時間のあと、次の対局枠から始めます。", new(565, 580, 780, 44), Muted, .41f);
+        cancelResume.Draw(mouse, draw);
+        stopRepetition.IsEnabled = target?.Repetition is not null;
+        stopRepetition.Draw(mouse, draw);
+        saveRepetition.IsEnabled = target is not null;
+        saveRepetition.Draw(mouse, draw);
     }
 
     private static Rectangle StepBounds(int y, int step) => new(960 + step * 74 + (step >= 2 ? 94 : 0), y, 64, 49);
@@ -360,6 +419,8 @@ internal sealed class EventScheduleWindow : Game
         if (!row.IsActive) return null;
         var item = row.Reservation;
         var state = row.Status;
+        if (state?.Phase == LeagueEventPhase.Finished && row.Repetition is { } repetition)
+            return LocalLeagueRun.NextRoundStart(item, state, repetition, row.Resume, now);
         if (row.Resume is { } request && request.Id != state?.ResumeId)
         {
             if (request.FirstDelayMinutes is { } delay) return request.RequestedAt.AddMinutes(delay);
@@ -457,5 +518,11 @@ internal sealed class EventScheduleWindow : Game
         DrawTransport(draw, mouse, y, Transport.Resume, row.CanResume);
         DrawTransport(draw, mouse, y, Transport.Pause, row.IsActive);
         DrawTransport(draw, mouse, y, Transport.Exclude, true);
+        if (item.RotatingHour)
+        {
+            var label = row.Repetition is { } repetition
+                ? $"繰り返し ON · {repetition.DelayMinutes} 分" : "リーグを繰り返す";
+            new Button(RepetitionBounds(y), label, .36f).Draw(mouse, draw);
+        }
     }
 }
