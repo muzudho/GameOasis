@@ -727,6 +727,9 @@ internal sealed class CgosClient
             async (message, token) =>
             {
                 if (message is CgosLoginAccepted) return;
+                if (message is CgosInfoMessage info && info.Payload.Equals(
+                    "another login is being attempted using this user name", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("CGOS replaced this connection with another login for the same user name.");
                 var command = await player.HandleAsync(message, session.ServerSupportsAnalyze, token);
                 EmitNotification(message, command);
                 if (command is not null) await session.SendAsync(command);
@@ -734,9 +737,10 @@ internal sealed class CgosClient
             passwordSentAsync: null,
             cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        if (session.IsAuthenticated)
-            throw new CgosTransportException("The CGOS server closed the connection.");
-        throw new InvalidOperationException("The CGOS server closed the connection before accepting the login.");
+        // CGOS may leave a player waiting without sending an explicit login acknowledgement.
+        throw new CgosTransportException(session.IsAuthenticated
+            ? "The CGOS server closed the connection."
+            : "The CGOS server closed the connection without an explicit login confirmation.");
     }
 
     private void EmitRuntime(CgosRuntimeState state, string? detail = null) =>

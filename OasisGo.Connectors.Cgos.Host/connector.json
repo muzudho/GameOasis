@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.muzudho.gameoasis.connectors.cgos",
   "displayName": "CGOS Connector",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "executable": "KifuwarabeGo2026.Reference.Communication.Cgos.Host.exe",
   "protocol": "CGOS",
   "transport": "game-oasis.cgos-stdio.v1",
