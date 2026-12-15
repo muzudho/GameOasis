@@ -47,20 +47,53 @@ public partial class Game1
                 LoadConnectorGuiModule(package);
             }
             catch(Exception error) when(error is not OutOfMemoryException)
-            { _connectorModuleErrors[package.Id]="GUI モジュールを読み込めませんでした："+error.GetType().Name;GuiOperationLog.App("Connector GUI load failed",error.GetType().Name); }
+            {
+                _connectorModuleErrors[package.Id] = "GUI モジュールを読み込めませんでした：" + error.GetType().Name;
+            }
         }
     }
 
-    private static LoadedConnectorGuiModule? ReadConnectorGuiModule(ConnectorRegistration package)
+    private static LoadedConnectorGuiModule? ReadConnectorGuiModule(ConnectorRegistration package, out string manifestPath)
     {
         var isCgos = package.Id == ConnectorRegistrationCatalog.CgosId;
-        var handle = string.IsNullOrEmpty(package.ManifestPath) ? null :
-            ConnectorGuiModuleLoader.LoadOwned(package.ManifestPath, isCgos ? CgosGuiHost.SharedAssemblies : null);
-        if (handle is null && isCgos && FindBundledCgosGuiManifest() is { } bundled)
-            handle = ConnectorGuiModuleLoader.LoadOwned(bundled, CgosGuiHost.SharedAssemblies);
-        if (handle is null || handle.Module.Id == package.Id) return handle;
-        handle.Dispose();
-        throw new InvalidDataException("Connector GUI identity does not match the registered package.");
+        manifestPath = package.ManifestPath;
+        try
+        {
+            var handle = string.IsNullOrEmpty(manifestPath) ? null :
+                ConnectorGuiModuleLoader.LoadOwned(manifestPath, isCgos ? CgosGuiHost.SharedAssemblies : null);
+            if (handle is null && isCgos && FindBundledCgosGuiManifest() is { } bundled)
+            {
+                manifestPath = bundled;
+                handle = ConnectorGuiModuleLoader.LoadOwned(manifestPath, CgosGuiHost.SharedAssemblies);
+            }
+            if (handle is null || handle.Module.Id == package.Id) return handle;
+            handle.Dispose();
+            throw new InvalidDataException("Connector GUI identity does not match the registered package.");
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            LogConnectorFailure("Connector GUI load failed", package.Id, manifestPath, error);
+            throw;
+        }
+    }
+
+    private static void LogConnectorFailure(string action, string connectorId, string manifestPath, Exception error)
+    {
+        var detail = $"connector={connectorId}; manifest={manifestPath}; error={error.GetType().Name}";
+        for (Exception? cause = error; cause is not null; cause = cause.InnerException)
+        {
+            var fileName = cause switch
+            {
+                FileNotFoundException missing => missing.FileName,
+                FileLoadException load => load.FileName,
+                _ => null,
+            };
+            if (string.IsNullOrWhiteSpace(fileName)) continue;
+            var field = Path.IsPathFullyQualified(fileName) ? "filePath" : "fileOrAssemblyName";
+            detail += $"; cause={cause.GetType().Name}; {field}={fileName}";
+            break;
+        }
+        GuiOperationLog.App(action, detail);
     }
 
     private static string? FindBundledCgosGuiManifest()
@@ -83,11 +116,11 @@ public partial class Game1
 
     private void LoadConnectorGuiModule(ConnectorRegistration package)
     {
-        var handle = ReadConnectorGuiModule(package);
-        if (handle is not null) AttachConnectorGuiModule(package, handle);
+        var handle = ReadConnectorGuiModule(package, out var manifestPath);
+        if (handle is not null) AttachConnectorGuiModule(package, handle, manifestPath);
     }
 
-    private void AttachConnectorGuiModule(ConnectorRegistration package, LoadedConnectorGuiModule handle)
+    private void AttachConnectorGuiModule(ConnectorRegistration package, LoadedConnectorGuiModule handle, string manifestPath)
     {
         var id = package.Id;
         var lifetime = new ModuleLifetime(handle, []);
@@ -98,9 +131,11 @@ public partial class Game1
             _connectorModuleLifetimes.Add(id, lifetime);
             _connectorModuleErrors.Remove(id);
         }
-        catch
+        catch (Exception error)
         {
             ReleaseConnectorGuiModule(id, lifetime);
+            if (error is not OutOfMemoryException)
+                LogConnectorFailure("Connector GUI load failed", id, manifestPath, error);
             throw;
         }
     }
@@ -137,12 +172,12 @@ public partial class Game1
         var catalog = _lobbyGuiController.Connectors!;
         var previous = catalog.Registrations.FirstOrDefault(item => item.Id == package.Id);
         if (IsConnectorBusy(package.Id)) throw new InvalidOperationException("Connector is still active.");
-        var candidate = ReadConnectorGuiModule(package);
+        var candidate = ReadConnectorGuiModule(package, out var manifestPath);
         try { UnloadConnectorGuiModule(package.Id); }
         catch { candidate?.Dispose(); throw; }
         try
         {
-            if (candidate is not null) AttachConnectorGuiModule(package, candidate);
+            if (candidate is not null) AttachConnectorGuiModule(package, candidate, manifestPath);
             catalog.Register(package);
             _connectorModuleErrors.Remove(package.Id);
         }
@@ -180,11 +215,7 @@ public partial class Game1
                     : package.Protocol == protocol ? package : null;
                 if (item is null) return null;
                 if (item.ExecutablePath.Length > 0)
-                {
-                    var current = KifuwarabeGo2026.GameOasis.Storage.ConnectorManifestFile.LoadForExecutable(item.ExecutablePath);
-                    if (current.Id != item.Id || current.Protocol != item.Protocol || current.Transport != item.Transport)
-                        throw new InvalidDataException("Connector identity changed. Register it again.");
-                }
+                    ValidateRegisteredConnector(item);
                 return new(item.Id,item.DisplayName,item.Protocol,item.Transport,item.Version,item.ExecutablePath,item.ManifestPath);
             },
             OpenServerSelector=(catalog, selectedId, readOnly, accept) =>
@@ -206,6 +237,26 @@ public partial class Game1
             CanStart=id=>_connectorModules.ContainsKey(registrationId) && _remoteConnections.CanStart(id),
             Started=(id,info)=>{_remoteConnections.Started(id,new(info.Connector,info.Game,info.Destination,info.Entry));}
         };
+    }
+
+    private static void ValidateRegisteredConnector(ConnectorRegistration registration)
+    {
+        var executablePath = Path.GetFullPath(registration.ExecutablePath);
+        var manifestPath = Path.Combine(Path.GetDirectoryName(executablePath)!, "connector.json");
+        try
+        {
+            if (!File.Exists(executablePath))
+                throw new FileNotFoundException("The registered connector executable was not found.", executablePath);
+
+            var current = KifuwarabeGo2026.GameOasis.Storage.ConnectorManifestFile.LoadForExecutable(executablePath);
+            if (current.Id != registration.Id || current.Protocol != registration.Protocol || current.Transport != registration.Transport)
+                throw new InvalidDataException("Connector identity changed. Register it again.");
+        }
+        catch (FileNotFoundException error)
+        {
+            LogConnectorFailure("Connector file lookup failed", registration.Id, manifestPath, error);
+            throw;
+        }
     }
 
     private bool RememberEngineProtocol(string engineId, string protocol, string fingerprint)
