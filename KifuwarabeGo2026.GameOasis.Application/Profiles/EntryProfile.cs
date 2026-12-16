@@ -13,6 +13,13 @@ public sealed class EntryProfile
     public EntryProfileKind Kind { get; set; } = EntryProfileKind.Human;
     public string EngineProfileId { get; set; } = "";
     public Dictionary<string, string> EngineOptionOverrides { get; set; } = new(StringComparer.Ordinal);
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EngineOptionPreset? LocalLeagueOptionPreset { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EngineOptionPreset? RemoteMatchOptionPreset { get; set; }
+
+    public IReadOnlyDictionary<string, string> GetEngineOptions(bool remote) =>
+        (remote ? RemoteMatchOptionPreset : LocalLeagueOptionPreset)?.Options ?? EngineOptionOverrides;
 
     // 既存player-list.jsonとの互換性を維持する永続キーです。
     [JsonPropertyName("targetProfileIds")]
@@ -26,6 +33,8 @@ public sealed class EntryProfile
         Kind = Kind,
         EngineProfileId = EngineProfileId,
         EngineOptionOverrides = new Dictionary<string, string>(EngineOptionOverrides ?? [], StringComparer.Ordinal),
+        LocalLeagueOptionPreset = LocalLeagueOptionPreset?.Copy(),
+        RemoteMatchOptionPreset = RemoteMatchOptionPreset?.Copy(),
         ClientIdentityProfileIds = new List<string>(ClientIdentityProfileIds ?? []),
     };
 }

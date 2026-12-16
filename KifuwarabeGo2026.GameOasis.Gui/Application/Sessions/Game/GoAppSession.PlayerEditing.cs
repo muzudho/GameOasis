@@ -128,7 +128,11 @@ public sealed partial class GoAppSession
         if (PlayerEditDraft.Kind != EntryProfileKind.Computer || FindGtpEngineIndex(engineProfileId) < 0)
             return false;
         if (PlayerEditDraft.EngineProfileId != engineProfileId)
+        {
             PlayerEditDraft.EngineOptionOverrides.Clear();
+            PlayerEditDraft.LocalLeagueOptionPreset = null;
+            PlayerEditDraft.RemoteMatchOptionPreset = null;
+        }
         PlayerEditDraft.EngineProfileId = engineProfileId;
         IsPlayerEditDirty = true;
         return true;

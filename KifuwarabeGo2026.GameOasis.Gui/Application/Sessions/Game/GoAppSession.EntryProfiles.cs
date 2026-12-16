@@ -170,11 +170,11 @@ public sealed partial class GoAppSession
     private static bool UsesEngine(EntryProfile? entry, GtpEngineProfile engine) =>
         entry?.Kind == EntryProfileKind.Computer && entry.EngineProfileId == engine.Id;
 
-    private static GtpEngineProfile CloneEngineWithEntryOptions(GtpEngineProfile engine, EntryProfile? entry)
+    private static GtpEngineProfile CloneEngineWithEntryOptions(GtpEngineProfile engine, EntryProfile? entry, bool remote = false)
     {
         var clone = engine.Clone();
         if (UsesEngine(entry, engine))
-            foreach (var (id, value) in entry!.EngineOptionOverrides)
+            foreach (var (id, value) in remote ? entry!.GetEngineOptions(remote: true) : entry!.EngineOptionOverrides)
                 clone.GuiOptions[id] = value;
         return clone;
     }

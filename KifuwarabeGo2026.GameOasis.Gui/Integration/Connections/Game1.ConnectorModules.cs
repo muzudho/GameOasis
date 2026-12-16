@@ -206,7 +206,7 @@ public partial class Game1
             Engines=()=>_session.GtpEngineProfiles.Select(e=>new ConnectorEngine(e.Id,e.DisplayName,e.ExecutablePath,e.WorkingDirectoryStr,e.Arguments)
                 { VerifiedEngineProtocols = EngineProtocolConfirmations.GetVerifiedProtocols(e) }).ToArray(),
             ConfirmEngineProtocol=RememberEngineProtocol,
-            Entries=()=>_session.EntryProfiles.Select(e=>new ConnectorEntry(e.Id,e.DisplayName,e.Kind==EntryProfileKind.Computer,e.EngineProfileId,e.EngineOptionOverrides,e.ClientIdentityProfileIds.ToArray())).ToArray(),
+            Entries=()=>_session.EntryProfiles.Select(e=>new ConnectorEntry(e.Id,e.DisplayName,e.Kind==EntryProfileKind.Computer,e.EngineProfileId,e.GetEngineOptions(remote: true),e.ClientIdentityProfileIds.ToArray())).ToArray(),
             Identities=()=>_session.ClientIdentityProfiles.Select(e=>new ConnectorIdentity(e.Id,e.DisplayName,e.ConnectionProfileId,e.LoginName,e.LoginPass)).ToArray(),
             FindConnector=protocol=>
             {

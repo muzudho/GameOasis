@@ -21,7 +21,7 @@ public sealed partial class GoAppSession
         IsLobbyEngineSettings = true;
         _lobbyEngineSettingsKey = (cgos, stone, _gtpEngineProfiles[index].Id);
         var entry = cgos ? GetCgosSeedEntry(stone) : GetSelectedEntryProfile(stone);
-        GtpEngineEditDraft = ApplyLobbyEngineSettings(CloneEngineWithEntryOptions(_gtpEngineProfiles[index], entry), stone, cgos);
+        GtpEngineEditDraft = ApplyLobbyEngineSettings(CloneEngineWithEntryOptions(_gtpEngineProfiles[index], entry, remote: cgos), stone, cgos);
     }
 
     public void SaveLobbyEngineSettings(GtpEngineProfile draft)

@@ -259,7 +259,7 @@ internal sealed class LocalLeagueWindow : Game
         candidates = (from entry in request.Entries
                       join engine in request.Engines on entry.EngineId equals engine.Id
                       select new Candidate(new(entry.Id, entry.Name, engine.Executable, engine.Arguments,
-                          engine.WorkingDirectory, entry.Options), engine)).ToArray();
+                          engine.WorkingDirectory, entry.Options) { OptionsPreset = entry.OptionsPreset }, engine)).ToArray();
         Preview();
     }
 

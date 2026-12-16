@@ -33,6 +33,6 @@ public sealed partial class GoAppSession
     private GtpEngineProfile? GetCgosEngineWithEntryOptions(GoStone stone)
     {
         var engine = stone == GoStone.Black ? SelectedCgosBlackGtpEngineProfile : SelectedCgosWhiteGtpEngineProfile;
-        return engine is null ? null : ApplyLobbyEngineSettings(CloneEngineWithEntryOptions(engine, GetCgosSeedEntry(stone)), stone, true);
+        return engine is null ? null : ApplyLobbyEngineSettings(CloneEngineWithEntryOptions(engine, GetCgosSeedEntry(stone), remote: true), stone, true);
     }
 }

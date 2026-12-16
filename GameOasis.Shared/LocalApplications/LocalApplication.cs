@@ -7,7 +7,11 @@ public sealed record LocalApplicationEngine(string Id,string Name,string Executa
 {
     public string? LaunchFingerprint { get; init; }
 }
-public sealed record LocalApplicationEntry(string Id,string Name,string EngineId,IReadOnlyDictionary<string,string> Options);
+public sealed record LocalApplicationEntry(string Id,string Name,string EngineId,IReadOnlyDictionary<string,string> Options)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? OptionsPreset { get; init; }
+}
 /// <summary>Launch-only projection. No remote identities or credentials are part of this contract.</summary>
 public sealed record LocalApplicationRequest(int SchemaVersion,string RequestId,IReadOnlyList<LocalApplicationEngine> Engines,IReadOnlyList<LocalApplicationEntry> Entries)
 {

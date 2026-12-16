@@ -2410,6 +2410,8 @@ public partial class Game1 : Game
                 _session.SetPlayerEditKind(EntryProfileKind.Human);
             else if (entryEditor.EngineTypeButton.IsHit(point))
                 _session.SetPlayerEditKind(EntryProfileKind.Computer);
+            else if (_session.PlayerEditDraft.Kind == EntryProfileKind.Computer && HandleEntryOptionPresetClick(entryEditor, point))
+                return;
             else if (_session.PlayerEditDraft.Kind == EntryProfileKind.Computer &&
                       EditEntryProfile.Default.IsEngineChangeHit(point))
                 _session.OpenPlayerEditGtpEngineSelectionDialog();

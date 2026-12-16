@@ -74,7 +74,9 @@ public partial class Game1
                 return new LocalApplicationEngine(engine.Id, engine.DisplayName, executable, engine.Arguments, directory, protocols)
                 { LaunchFingerprint = fingerprint };
             }).ToArray();
-            var entries=_session.EntryProfiles.Where(e=>e.Kind==EntryProfileKind.Computer).Select(e=>new LocalApplicationEntry(e.Id,e.DisplayName,e.EngineProfileId,new Dictionary<string,string>(e.EngineOptionOverrides))).ToArray();
+            var entries = _session.EntryProfiles.Where(e => e.Kind == EntryProfileKind.Computer)
+                .Select(e => new LocalApplicationEntry(e.Id, e.DisplayName, e.EngineProfileId, new Dictionary<string, string>(e.GetEngineOptions(remote: false)))
+                { OptionsPreset = e.LocalLeagueOptionPreset?.DisplayLabel }).ToArray();
             var request=new LocalApplicationRequest(1,requestId,engines,entries);
             var directory=Path.Combine(LobbyDataDirectory.Root,"LocalApplications","Sessions",LobbyDataDirectory.InstanceId);Directory.CreateDirectory(directory);
             requestPath=Path.Combine(directory,requestId+".local.json");File.WriteAllText(requestPath,JsonSerializer.Serialize(request,LocalApplicationRequest.Json));

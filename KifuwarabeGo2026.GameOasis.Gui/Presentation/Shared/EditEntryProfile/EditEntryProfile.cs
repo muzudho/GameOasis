@@ -81,6 +81,10 @@ public sealed class EditEntryProfile
     public Button HumanTypeButton { get; } = new(EntryTypeHumanButtonBounds, "HUMAN", 0.34f);
     public Button EngineTypeButton { get; } = new(EntryTypeEngineButtonBounds, "ENGINE", 0.34f);
     public Button EngineOptionsButton { get; } = new(new Rectangle(1149, 365, 211, 46), "ENGINE OPTIONS", 0.29f);
+    public Button LeaguePresetButton { get; } = new(new Rectangle(548, 478, 346, 36), "LEAGUE OPTIONS", 0.27f);
+    public Button ClearLeaguePresetButton { get; } = new(new Rectangle(899, 478, 42, 36), "X", 0.31f);
+    public Button RemotePresetButton { get; } = new(new Rectangle(965, 478, 346, 36), "REMOTE OPTIONS", 0.27f);
+    public Button ClearRemotePresetButton { get; } = new(new Rectangle(1316, 478, 44, 36), "X", 0.31f);
 
     #endregion
 
@@ -226,7 +230,14 @@ public sealed class EditEntryProfile
         if (session.PlayerEditDraft.Kind == EntryProfileKind.Computer)
         {
             DrawPopupField(EngineLabel, session.PlayerEditEngineDisplayName, EngineTextBounds, mousePoint, FieldIcon.Engine, draw);
-            // Protocol-specific options are edited in the match lobby, after choosing a use.
+            var league = session.PlayerEditDraft.LocalLeagueOptionPreset;
+            var remote = session.PlayerEditDraft.RemoteMatchOptionPreset;
+            LeaguePresetButton.Label = league is null ? "LEAGUE OPTIONS" : $"LEAGUE  {league.DisplayLabel}";
+            RemotePresetButton.Label = remote is null ? "REMOTE OPTIONS" : $"REMOTE  {remote.DisplayLabel}";
+            LeaguePresetButton.Draw(mousePoint, draw.KfwStationeryDrawingTools);
+            RemotePresetButton.Draw(mousePoint, draw.KfwStationeryDrawingTools);
+            if (league is not null) ClearLeaguePresetButton.Draw(mousePoint, draw.KfwStationeryDrawingTools);
+            if (remote is not null) ClearRemotePresetButton.Draw(mousePoint, draw.KfwStationeryDrawingTools);
         }
         DrawClientIdentitySection(session, mousePoint, draw);
 

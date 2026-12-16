@@ -4,7 +4,11 @@ using System.Diagnostics;
 using System.Text.Json;
 
 public sealed record LeaguePlayer(string EntryId, string Name, string Executable, string Arguments,
-    string? WorkingDirectory, IReadOnlyDictionary<string, string> Options);
+    string? WorkingDirectory, IReadOnlyDictionary<string, string> Options)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? OptionsPreset { get; init; }
+}
 
 public sealed record LeagueFixture(LeaguePlayer First, LeaguePlayer Second);
 
