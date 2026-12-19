@@ -24,6 +24,24 @@ public sealed record LocalApplicationRequest(int SchemaVersion,string RequestId,
         return value;
     }
 }
+
+/// <summary>One independently configurable record-saving use advertised by a local application.</summary>
+public sealed record LocalApplicationRecordService(string Id, string Title)
+{
+    public string? GameRecordFolderKey { get; init; }
+    public GameRecordFolderSource? GameRecordFolders { get; init; }
+    public string? GameRecordDirectory { get; init; }
+
+    public string StorageId(string applicationId) => Id == "default"
+        ? "local-app:" + applicationId
+        : $"local-app-record-folder:{Uri.EscapeDataString(applicationId)}:{Id}";
+
+    internal bool IsValid => !string.IsNullOrWhiteSpace(Id) && Id.Length <= 80 &&
+        Id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') &&
+        !string.IsNullOrWhiteSpace(Title) && Title.Length <= 120 && !Title.Any(char.IsControl) &&
+        (GameRecordFolderKey is null || GameRecordFolderKey.Length > 0 && GameRecordFolderKey.All(char.IsAsciiLetterOrDigit));
+}
+
 public sealed record LocalApplicationManifest(int SchemaVersion,string Id,string Title,string Caption,string Executable)
 {
     // Omitted for apps that do not advertise records. An empty value declares saving without a fixed folder.
@@ -33,12 +51,18 @@ public sealed record LocalApplicationManifest(int SchemaVersion,string Id,string
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public GameRecordFolderSource? GameRecordFolders { get; init; }
     public string? GameRecordFolderKey { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<LocalApplicationRecordService>? GameRecordServices { get; init; }
     public string? LocalLeagueGame { get; init; }
 
     public static LocalApplicationManifest Read(string path)
     {
         var manifest=JsonSerializer.Deserialize<LocalApplicationManifest>(File.ReadAllText(path),LocalApplicationRequest.Json) ?? throw new FormatException("Empty local application manifest.");
         if(manifest.SchemaVersion!=1 || string.IsNullOrWhiteSpace(manifest.Id) || manifest.Id.Length>200 || string.IsNullOrWhiteSpace(manifest.Title) || manifest.Caption is null || string.IsNullOrWhiteSpace(manifest.Executable))throw new FormatException("Invalid local application manifest.");
+        if (manifest.GameRecordServices is { } services &&
+            (services.Any(service => service is null || !service.IsValid) ||
+             services.Select(service => service.Id).Distinct(StringComparer.Ordinal).Count() != services.Count))
+            throw new FormatException("Invalid or duplicate local application record services.");
         _=manifest.ExecutablePath(path);return manifest;
     }
     public string ExecutablePath(string manifestPath)

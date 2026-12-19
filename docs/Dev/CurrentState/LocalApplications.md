@@ -56,6 +56,29 @@ JSON は LocalApplications/Sessions/<ロビーID>/<要求ID>.local.json に置�
 
 `local-app.json` の従来項目 `gameRecordDirectory` も単一の固定パスとして使える。両方が指定されている場合、公開用 JSON を優先する。同じアプリが従来の保存場所を `default` として公開すると、ロビー側の登録済み保存候補を引き継ぐ。
 
+ローカルアプリが用途ごとに保存方法を設定できるよう協力する場合は、`local-app.json` に `gameRecordServices` を宣言できる。各要素を棋譜保存サービスの１行として表示する。
+
+```json
+{
+  "gameRecordServices": [
+    {
+      "id": "default",
+      "title": "ローカル対局",
+      "gameRecordFolderKey": "Shogi",
+      "gameRecordFolders": { "relativeTo": "lobbyData", "file": "ExamplePlayRoom/local-folders.json" }
+    },
+    {
+      "id": "review",
+      "title": "棋譜レビュー",
+      "gameRecordFolderKey": "Shogi",
+      "gameRecordDirectory": "Records/Review"
+    }
+  ]
+}
+```
+
+用途 ID はアプリ内で一意にする。`default` の保存設定 ID は従来の `local-app:<アプリID>` を引き継ぐ。追加用途では `LocalApplicationRecordService.StorageId(アプリID)` で得られる `local-app-record-folder:<URLエスケープしたアプリID>:<用途ID>` を `GameRecordStorage.Read` と使用実績の報告に用いる。`gameRecordFolderKey` を省略すると保存方法を指定しない報告用の行になる。`gameRecordServices` を省略したマニフェストには従来の１行表示を適用する。
+
 公開用 JSON のバージョンは起動要求と独立している。読み手は未知の項目を読み飛ばし、未対応の `schemaVersion` の公開ファイルは一覧から外す。
 
 保存先の指定に対応するアプリやコネクターは、マニフェストの `gameRecordFolderKey` に `Go`、`Shogi`、`Renju` または `Chess` を指定する。独自のゲームを登録する場合も英数字のフォルダー名を使える。対応側は保存時または対局開始時に共有の `GameRecordStorage` から保存方針を読み取る。保存場所を報告するだけのアプリでは、従来のリンクを表示する。

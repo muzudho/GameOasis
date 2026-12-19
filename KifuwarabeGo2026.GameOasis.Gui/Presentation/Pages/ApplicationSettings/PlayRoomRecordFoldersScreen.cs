@@ -27,7 +27,7 @@ internal sealed class PlayRoomRecordFoldersScreen
 
     internal readonly Button Back = new(new Rectangle(1516, 135, 140, 48), "BACK", 0.39f);
     internal readonly Button Help = new(new Rectangle(1346, 135, 154, 48), "使い方", 0.41f);
-    internal readonly Button CommonSgf = new(new Rectangle(1410, 236, 246, 44), "共通設定を変更", 0.36f);
+    internal readonly Button PrimaryRootButton = new(new Rectangle(1410, 236, 246, 44), "共通設定を変更", 0.36f);
     internal readonly Button Previous = new(new Rectangle(1250, 892, 190, 46), "前へ", 0.40f);
     internal readonly Button Next = new(new Rectangle(1450, 892, 206, 46), "次へ", 0.40f);
     internal readonly Button[] Browse = new Button[PageSize];
@@ -123,7 +123,7 @@ internal sealed class PlayRoomRecordFoldersScreen
         Help.Draw(mouse, drawing);
         drawing.DrawFittedText("ゲームオアシスのデフォルトの棋譜フォルダー", new Rectangle(LabelX, 190, 1140, 39), Accent, 0.44f);
         DrawFolderLink(drawing, mouse, primaryRoot, CommonFolderBounds);
-        if (canEdit) CommonSgf.Draw(mouse, drawing);
+        if (canEdit) PrimaryRootButton.Draw(mouse, drawing);
 
         for (var i = 0; i < PageSize && page * PageSize + i < rows.Count; i++)
         {

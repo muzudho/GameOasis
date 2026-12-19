@@ -93,6 +93,26 @@ internal static class LocalApplicationChecks
         Require(configuredSource.Read(manifestPath, dataRoot).Single().Directory == Path.Combine(dataRoot, "new location"),
             "reopening the list reads the latest report");
 
+        var services = new LocalApplicationRecordService[]
+        {
+            new("default", "練習対局") { GameRecordFolderKey = "Shogi", GameRecordFolders = source },
+            new("review", "棋譜レビュー") { GameRecordFolderKey = "Shogi", GameRecordDirectory = "reviews" },
+        };
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(
+            definition with { GameRecordServices = services }, LocalApplicationRequest.Json));
+        var declared = LocalApplicationManifest.Read(manifestPath).GameRecordServices!;
+        Require(declared.Count == 2 && declared[0].Title == "練習対局" &&
+            declared[0].GameRecordFolders!.Read(manifestPath, dataRoot).Single().Directory == Path.Combine(dataRoot, "new location") &&
+            declared[1].GameRecordDirectory == "reviews", "Each record service controls its own row and folder source");
+        Require(declared[0].StorageId(definition.Id) == "local-app:" + definition.Id &&
+            declared[1].StorageId(definition.Id) == $"local-app-record-folder:{definition.Id}:review",
+            "The default service retains the old storage ID and additional services have distinct IDs");
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(
+            definition with { GameRecordServices = [services[0], services[0]] }, LocalApplicationRequest.Json));
+        Reject(() => LocalApplicationManifest.Read(manifestPath), "Duplicate record service IDs must be rejected");
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(
+            definition with { GameRecordServices = services }, LocalApplicationRequest.Json));
+
         WriteReport(new("same", "Local", "one"), new("same", "League", "two"));
         foreach (var invalid in new[] { configuredSource, configuredSource with { File = "../outside.json" } })
         {

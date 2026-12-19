@@ -350,8 +350,8 @@ public partial class Game1 : Game
             _restoredAppProviderCheckTask = PonnukiPositionProvider.CheckCapabilityAsync(_session.SelectedAppProviderEngine);
         }
         _session.SetCgosConnectionProfiles(_lobbyViewState.CgosConnections);
-        RefreshSgfAutoSaveState();
-        ApplicationSettings.PublishSgfFolders();
+        RefreshBuiltInRecordStorage();
+        PublishBuiltInRecordFolders();
         _tournamentRulesSetting = new TournamentRulesSetting(
             _session,
             tournamentRules,
@@ -3189,10 +3189,6 @@ public partial class Game1 : Game
             _session.SetLocalResultSgfSaved(true);
         }
     }
-
-    private static IEnumerable<string> GoRecordFolders(string use) =>
-        global::GameOasis.Shared.GameRecords.GameRecordStorage.Read("builtin.oasis-go." + use, "Go")
-            .Candidates(ApplicationSettings.Current.SgfSaveDirectory);
 
     private void ShowMessage(string message, string caption)
     {
