@@ -19,7 +19,6 @@ using global::StationeryUI.Windows;
 using KifuwarabeGo2026.GameOasis.Application.Runtime;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Logging;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Windows;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.RightSidePanel;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.SelectEntry;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -70,7 +69,7 @@ internal sealed class LocalLeagueWindow : Game
     private readonly LocalApplicationRequest request;
     private readonly LocalLeagueSetupStore setups = new(Path.Combine(LobbyDataDirectory.Root, "LocalApplications", "LeagueSetups"));
     private readonly Provider[] providers;
-    private readonly RightSidePanelPlayerSelector playerSelector = new();
+    private readonly PlayerSelectorRenderer playerSelector = new();
     private readonly SelectEntryScreen entryScreen = SelectEntryScreen.Default;
     private readonly List<Candidate> players = [];
     private readonly Dictionary<int, LeagueOutcome> outcomes = [];

@@ -10,7 +10,6 @@ public sealed class TournamentRulesScreen
 
     private TournamentRulesScreen()
     {
-        BrowseButton = new Button(new Rectangle(1144, 184, 320, 56), "TOURNAMENT SELECT", 0.32f);
         SelectionCancelButton = new Button(new Rectangle(1368, 156, 132, 48), "CANCEL", 0.34f);
         SelectionOkButton = new Button(new Rectangle(1518, 156, 132, 48), "SELECT", 0.34f);
         AddButton = new Button(new Rectangle(270, 874, 100, 44), "ADD", 0.42f);
@@ -33,7 +32,6 @@ public sealed class TournamentRulesScreen
     public Rectangle AddPanelDisplayNameRowBounds { get; } = new(626, 244, 668, 56);
     public Rectangle AddPanelDisplayNameTextBounds { get; } = new(758, 251, 520, 42);
     public Rectangle AddPanelFileRowBounds { get; } = new(626, 676, 668, 56);
-    public Button BrowseButton { get; }
     public Button SelectionCancelButton { get; }
     public Button SelectionOkButton { get; }
     public Button AddButton { get; }

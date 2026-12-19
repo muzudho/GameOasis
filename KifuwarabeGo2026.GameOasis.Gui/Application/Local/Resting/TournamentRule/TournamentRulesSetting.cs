@@ -6,6 +6,7 @@ using KifuwarabeGo2026.GameOasis.Gui.Application;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Logging;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.EditTournamentRule;
+using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.LocalMatch;
 using StationeryUI.MonoGame.Controls;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -218,7 +219,7 @@ public sealed class TournamentRulesSetting
             return TryHandleTournamentRulesAddPanelClick(point, getDisplayNameCaretIndex, getNumericCaretIndex);
         }
 
-        if (TournamentRulesScreen.Default.BrowseButton.IsHit(point))
+        if (LocalMatchScreen.Default.TournamentSelectButton.IsHit(point))
         {
             _browseTournamentRules();
             return true;

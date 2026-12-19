@@ -15,15 +15,11 @@ public sealed class BoardAndReviewScreen
 
     private BoardAndReviewScreen()
     {
-        StartReviewingButton = new Button(new Rectangle(1315, 920, 154, 56), "KIFU REVIEW", 0.32f);
-        StartBoardEditingButton = new Button(new Rectangle(1486, 920, 154, 56), "EDIT BOARD", 0.36f);
         BoardEditing = new BoardEditingControls();
         VariationEditing = new VariationEditingControls();
         Review = new ReviewControls();
     }
 
-    public Button StartReviewingButton { get; }
-    public Button StartBoardEditingButton { get; }
     public BoardEditingControls BoardEditing { get; }
     public VariationEditingControls VariationEditing { get; }
     public ReviewControls Review { get; }

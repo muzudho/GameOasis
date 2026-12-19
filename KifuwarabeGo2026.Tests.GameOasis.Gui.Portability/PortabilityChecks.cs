@@ -8,6 +8,8 @@ using KifuwarabeGo2026.GameOasis.Gui.Application.GameOasis;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.GameOasis;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.Title;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.PonnukiProviderSelection;
+using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.LocalMatch;
+using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.RandomSeedRow;
 using KifuwarabeGo2026.GameOasis.Contracts.Common;
 using KifuwarabeGo2026.GameOasis.Contracts.ProtocolG;
 using KifuwarabeGo2026.GameOasis.Concierge;
@@ -128,6 +130,7 @@ internal static class PortabilityChecks
         VerifyGameOasisCatalogLayering(gameOasisApplicationAssembly, gameOasisStorageAssembly);
         VerifyLobbyGuiBoundary();
         VerifyGoPlayRoomGuiBoundary();
+        VerifyLocalMatchSetupScreen();
         VerifyGuiMatchIntegration();
         VerifyGtpMatchAdapter();
         VerifyPortableFallbacks();
@@ -152,6 +155,37 @@ internal static class PortabilityChecks
         VerifyComposition();
         VerifyGameOasisGuiComposition();
         VerifyGameOasisPlayerParticipation();
+    }
+
+    private static void VerifyLocalMatchSetupScreen()
+    {
+        Require(typeof(LocalMatchScreen).Assembly == typeof(GoBoardPrimitiveRenderer).Assembly &&
+                typeof(LocalMatchSetupView).Assembly == typeof(LocalMatchScreen).Assembly,
+            "The Go local match setup must be owned by the Oasis Go presentation assembly.");
+
+        var screen = LocalMatchScreen.Default;
+        var player = new LocalMatchPlayerView("Player", true, "Handle", false, 0, 0, 0);
+        var view = new LocalMatchSetupView("Test rules", "Japanese", 9, 6.5m, 100,
+            false, false, false, true, player, player,
+            new RandomSeedRowModel(false, "", true, "", true, ""));
+
+        Require(screen.GetSetupAction(screen.BackToTitleButton.Bounds.Center, view) == LocalMatchSetupAction.Back &&
+                screen.GetSetupAction(screen.ImportSgfButton.Bounds.Center, view) == LocalMatchSetupAction.ImportRecord &&
+                screen.GetSetupAction(screen.StartBoardEditingButton.Bounds.Center, view) == LocalMatchSetupAction.EditBoard &&
+                screen.GetSetupAction(screen.StartPlayingButton.Bounds.Center, view) == LocalMatchSetupAction.StartMatch,
+            "The migrated Go setup buttons must retain their actions.");
+        Require(screen.GetSetupAction(screen.StartReviewingButton.Bounds.Center, view) is null &&
+                screen.GetSetupAction(screen.StartPlayingButton.Bounds.Center, view with { CanStart = false }) is null,
+            "The setup screen must reject unavailable review and start actions.");
+        var withRecord = view with { HasReviewGameRecord = true };
+        Require(screen.GetSetupAction(screen.ImportSgfButton.Bounds.Center, withRecord) == LocalMatchSetupAction.ClearRecord &&
+                screen.GetSetupAction(screen.StartReviewingButton.Bounds.Center, withRecord) == LocalMatchSetupAction.ReviewRecord,
+            "The setup screen must retain SGF clearing and review actions.");
+        Require(screen.GetSetupAction(new Point(1350, 886), view) == LocalMatchSetupAction.EditBlackSeed &&
+                screen.GetSetupAction(new Point(1660, 886), view) == LocalMatchSetupAction.EditWhiteSeed &&
+                screen.GetHandleHit(screen.GetHandleTextBounds(GoStone.Black, false).Center, false) == GoStone.Black &&
+                screen.GetHandleHit(screen.GetHandleTextBounds(GoStone.White, false).Center, false) == GoStone.White,
+            "Random-seed and handle hit tests must stay aligned with the local match layout.");
     }
 
     private static void VerifyGoPlayRoomGuiBoundary()

@@ -2071,7 +2071,7 @@ public partial class Game1 : Game
                 _previousMouse = mouse;
                 return;
             }
-            if ((isSetupMode || isLocalAppsIntermission) && localMatchScreen.BackToTitleButton.IsHit(point))
+            if (isLocalAppsIntermission && localMatchScreen.BackToTitleButton.IsHit(point))
             {
                 _session.ReturnToUseSelection();
             }
@@ -2091,37 +2091,35 @@ public partial class Game1 : Game
             {
                 StartPonnukiApp();
             }
-            else if (isSetupMode && localMatchScreen.ImportSgfButton.IsHit(point))
+            else if (isSetupMode && localMatchScreen.GetSetupAction(point, LocalMatchSetupPresentation.Create(_session)) is { } setupAction)
             {
-                if (_session.HasReviewGameRecord)
+                switch (setupAction)
                 {
-                    _session.ClearSgfGameRecord();
+                    case LocalMatchSetupAction.Back:
+                        _session.ReturnToUseSelection();
+                        break;
+                    case LocalMatchSetupAction.ImportRecord:
+                        ImportSgf();
+                        break;
+                    case LocalMatchSetupAction.ClearRecord:
+                        _session.ClearSgfGameRecord();
+                        break;
+                    case LocalMatchSetupAction.ReviewRecord:
+                        StartReviewingStoredGameRecord();
+                        break;
+                    case LocalMatchSetupAction.EditBoard:
+                        StartWhiteboardFromLocalSetup();
+                        break;
+                    case LocalMatchSetupAction.EditBlackSeed:
+                        EditLocalMatchRandomSeed(GoStone.Black);
+                        break;
+                    case LocalMatchSetupAction.EditWhiteSeed:
+                        EditLocalMatchRandomSeed(GoStone.White);
+                        break;
+                    case LocalMatchSetupAction.StartMatch:
+                        StartLocalMatch();
+                        break;
                 }
-                else
-                {
-                    ImportSgf();
-                }
-            }
-            else if (isSetupMode && _session.HasReviewGameRecord && BoardAndReviewScreen.Default.StartReviewingButton.IsHit(point))
-            {
-                StartReviewingStoredGameRecord();
-            }
-            else if (isSetupMode && BoardAndReviewScreen.Default.StartBoardEditingButton.IsHit(point))
-            {
-                StartWhiteboardFromLocalSetup();
-            }
-            else if (isSetupMode && RandomSeedRowComponent.LocalMatch.GetHit(point, new RandomSeedRowModel(
-                         false, "",
-                         _session.SupportsLocalMatchRandomSeed(GoStone.Black), _session.GetLocalMatchRandomSeedText(GoStone.Black),
-                         _session.SupportsLocalMatchRandomSeed(GoStone.White), _session.GetLocalMatchRandomSeedText(GoStone.White))) is { } localSeedTarget)
-            {
-                EditLocalMatchRandomSeed(localSeedTarget == RandomSeedRowTarget.Black ? GoStone.Black : GoStone.White);
-            }
-            else if (isSetupMode &&
-                     _session.CanStartPlaying &&
-                     localMatchScreen.StartPlayingButton.IsHit(point))
-            {
-                StartLocalMatch();
             }
             else if (isPlayerSelectionIntermission &&
                      localMatchScreen.GetHandleHit(point, _session.UseKind == GoAppUseKind.LocalApps) is { } handleStone)

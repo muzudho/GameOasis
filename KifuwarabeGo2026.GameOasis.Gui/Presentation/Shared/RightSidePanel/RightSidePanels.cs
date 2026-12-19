@@ -9,13 +9,7 @@ using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.LocalMatch.Intermission;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.LocalMatch.Play;
 using KifuwarabeGo2026.Reference.PlayDomain.Go;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.BoardLens;
-using StationeryUI.MonoGame.Controls.LinkUnderline;
-using StationeryUI.MonoGame.Controls.Shared.Underline;
-using StationeryUI.MonoGame.Controls.ActionBadge;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.SelectEntry;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.PlayersComponent;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.EditTournamentRule;
-using StationeryUI.MonoGame.Controls.Shared;
 using StationeryUI.MonoGame.Controls.Headline;
 using StationeryUI.MonoGame;
 using StationeryUI.MonoGame.Controls.Button;
@@ -25,7 +19,6 @@ using System;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.LiveBoardPreview;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.MoveTrendChart;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.PopupTrendChart;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.RandomSeedRow;
 
 public static class RightSidePanelLayout
 {
@@ -50,6 +43,7 @@ public static class RightSidePanelFrame
 public sealed class RightSidePanel
 {
     public static RightSidePanel Default { get; } = new();
+    private readonly InitialPositionConciergeRightSidePanel _initialPositionConcierge = new();
 
     private RightSidePanel()
     {
@@ -63,7 +57,7 @@ public sealed class RightSidePanel
 
         if (initialPositionConcierge is { IsVisible: true })
         {
-            LocalMatchScreen.Default.InitialPositionConciergeRightSidePanel.Draw(drawingContext, initialPositionConcierge, mousePoint);
+            _initialPositionConcierge.Draw(drawingContext, initialPositionConcierge, mousePoint);
             return;
         }
 
@@ -89,7 +83,7 @@ public sealed class RightSidePanel
         if (session.UseKind == GoAppUseKind.LocalApps)
             LocalMatchIntermissionPage.Default.RightSidePanel.Draw(drawingContext, session, mousePoint);
         else
-            LocalMatchScreen.Default.SetupRightSidePanel.Draw(drawingContext, session, mousePoint);
+            LocalMatchScreen.Default.DrawSetup(drawingContext, LocalMatchSetupPresentation.Create(session), mousePoint);
     }
 }
 
@@ -172,148 +166,11 @@ public sealed class LocalMatchPlayRightSidePanel
 
 public sealed class LocalMatchIntermissionRightSidePanel
 {
-    internal const int BlackPlayerKindButtonY = LocalMatchScreen.SetupBlackPlayerRowY;
     internal const int BlackEngineButtonY = 704;
-    internal const int WhitePlayerKindButtonY = LocalMatchScreen.SetupWhitePlayerRowY;
     internal const int WhiteEngineButtonY = 808;
-
-    internal RightSidePanelPlayerSelector PlayerSelector { get; } = new();
 
     public void Draw(KfwStationeryDrawingTools drawingContext, GoAppSession session, Point mousePoint) =>
         LocalMatchIntermissionPage.Default.DrawRightSidePanelContent(drawingContext, session, mousePoint);
-}
-
-public sealed class SetupRightSidePanel
-{
-    internal const int BlackPlayerKindButtonY = 646;
-    internal const int BlackEngineButtonY = 704;
-    internal const int WhitePlayerKindButtonY = 750;
-    internal const int WhiteEngineButtonY = 808;
-
-    internal RightSidePanelPlayerSelector PlayerSelector { get; } = new();
-
-    public void Draw(KfwStationeryDrawingTools drawingContext, GoAppSession session, Point mousePoint)
-    {
-        var renderer = drawingContext;
-        var screen = LocalMatchScreen.Default;
-        screen.BackToTitleButton.Draw(mousePoint, drawingContext);
-
-        renderer.DrawVerticalResultSection(new Rectangle(1144, 184, 668, 176), "TOURNAMENT", new Color(62, 112, 105));
-        TournamentRulesScreen.Default.BrowseButton.Draw(mousePoint, drawingContext);
-        screen.ImportSgfButton.Label = session.HasReviewGameRecord ? "KIFU CLEAR (SGF)" : "KIFU INPUT (SGF)";
-        screen.ImportSgfButton.Draw(mousePoint, drawingContext);
-        renderer.DrawResultRow(new Rectangle(1164, 292, 628, 56), "RULES", session.TournamentDisplayName, new Color(39, 68, 65), Color.White);
-
-        renderer.DrawVerticalResultSection(new Rectangle(1144, 376, 668, 240), "RULES", new Color(66, 104, 116));
-        renderer.DrawInfoStrip(1144, 384, "RULE", session.RuleKind.ToString());
-        renderer.DrawInfoStrip(1144, 440, "BOARD", $"{session.BoardSize} x {session.BoardSize}");
-        renderer.DrawInfoStrip(1144, 496, "KOMI", session.Komi.ToString("0.0"));
-        renderer.DrawInfoStrip(1144, 552, "MOVES", session.MoveLimit <= 0 ? "UNLIMITED" : session.MoveLimit.ToString());
-
-        renderer.DrawVerticalResultSection(new Rectangle(1144, 632, 668, 216), "PLAYERS", new Color(76, 91, 126));
-        PlayerSelector.DrawPlayerRow(drawingContext, session, GoStone.Black, mousePoint, BlackPlayerKindButtonY);
-        PlayerSelector.DrawPlayerRow(drawingContext, session, GoStone.White, mousePoint, WhitePlayerKindButtonY);
-
-        RandomSeedRowComponent.LocalMatch.Draw(drawingContext, mousePoint, new RandomSeedRowModel(
-            false, "",
-            session.SupportsLocalMatchRandomSeed(GoStone.Black), session.GetLocalMatchRandomSeedText(GoStone.Black),
-            session.SupportsLocalMatchRandomSeed(GoStone.White), session.GetLocalMatchRandomSeedText(GoStone.White)));
-
-        renderer.DrawVerticalResultSection(new Rectangle(1144, 916, 668, 76), "ACTION", new Color(91, 82, 105));
-        var boardAndReviewScreen = BoardAndReviewScreen.Default;
-        boardAndReviewScreen.StartReviewingButton.IsEnabled = session.HasReviewGameRecord;
-        boardAndReviewScreen.StartReviewingButton.Draw(mousePoint, drawingContext);
-        boardAndReviewScreen.StartBoardEditingButton.Draw(mousePoint, drawingContext);
-        screen.StartPlayingButton.Label = session.IsLocalMatchStarting ? "STARTING..." :
-            session.IsLocalMatchProcessRunning ? "RUNNING" : session.CanStartPlaying ? "START" : "ENGINE REQUIRED";
-        screen.StartPlayingButton.LabelScale = session.CanStartPlaying ? 0.48f : 0.28f;
-        screen.StartPlayingButton.IsEnabled = session.CanStartPlaying;
-        screen.StartPlayingButton.Draw(mousePoint, drawingContext);
-        if (session.IsLocalMatchStarting)
-        {
-            var bounds = screen.StartPlayingButton.Bounds;
-            var center = new Vector2(bounds.Left + 13, bounds.Center.Y);
-            const int segments = 12;
-            var head = (int)(System.Environment.TickCount64 / 70 % segments);
-            for (var index = 0; index < segments; index++)
-            {
-                var angle = System.MathF.Tau * index / segments;
-                var direction = new Vector2(System.MathF.Cos(angle), System.MathF.Sin(angle));
-                var distance = (head - index + segments) % segments;
-                var alpha = System.Math.Clamp(235 - distance * 15, 70, 235);
-                drawingContext.DrawLine(center + direction * 4, center + direction * 9, 2,
-                    new Color(91, 218, 211, alpha));
-            }
-        }
-    }
-
-}
-
-public sealed class RightSidePanelPlayerSelector
-{
-    internal LinkUnderline Underline { get; } = new(
-        new RoundUnderline { TopOffset = 2, Thickness = 5, Radius = 2 });
-
-    public void DrawPlayerRow(KfwStationeryDrawingTools drawingContext, GoAppSession session, GoStone stone, Point mousePoint, int y)
-    {
-        var player = session.GetSelectedEntryProfile(stone);
-        var label = stone == GoStone.Black ? "BLACK PLAYER" : "WHITE PLAYER";
-        DrawEntryField(drawingContext,
-            PlayerSelectorLayout.CreatePlayerSelector(y) with
-            {
-                Label = label,
-                Value = player?.DisplayName ?? "SELECT PLAYER",
-                IsComputer = player is null ? null : player.Kind == EntryProfileKind.Computer,
-            },
-            mousePoint, stone == GoStone.Black);
-
-        var isPonnuki = y is LocalMatchIntermissionRightSidePanel.BlackPlayerKindButtonY or LocalMatchIntermissionRightSidePanel.WhitePlayerKindButtonY;
-        var handleBounds = LocalMatchScreen.Default.GetHandleBounds(stone, isPonnuki);
-        drawingContext.DrawFittedText("HANDLE", new Rectangle(1156, handleBounds.Y + 4, 118, 32), UiLabel.TextColor, 0.34f);
-        var textBounds = LocalMatchScreen.Default.GetHandleTextBounds(stone, isPonnuki);
-        var active = session.ActiveLocalMatchHandleStone == stone;
-        var hovered = textBounds.Contains(mousePoint);
-        var text = session.GetLocalMatchHandleDraft(stone);
-        drawingContext.DrawFittedText(text, textBounds, Color.White, 0.32f);
-        drawingContext.FillRoundedRectangle(
-            new Rectangle(textBounds.X, textBounds.Bottom + 2, textBounds.Width, 5),
-            2,
-            active ? new Color(147, 244, 200) : hovered ? new Color(185, 196, 255) : new Color(100, 110, 145));
-        if (active)
-        {
-            drawingContext.DrawTextSelection(text, session.LocalMatchHandleSelectionStart,
-                session.LocalMatchHandleSelectionLength, textBounds, 0.32f);
-            drawingContext.DrawTextCaret(text, session.LocalMatchHandleCaretIndex, textBounds, 0.32f);
-        }
-        if (hovered && !active)
-        {
-            var hintBounds = new Rectangle(textBounds.Right - 76, textBounds.Bottom - 25, 70, 23);
-            drawingContext.FillRoundedRectangle(hintBounds, 6, new Color(185, 196, 255));
-            drawingContext.DrawCenteredFittedText("EDIT", hintBounds, new Color(15, 20, 31), 0.34f);
-        }
-    }
-
-    public void DrawEntryField(KfwStationeryDrawingTools drawingContext, PlayerSelector selector, Point mousePoint,
-        bool? black = null)
-    {
-        if (black.HasValue)
-            drawingContext.DrawIconStone(new Vector2(selector.Bounds.X + 34, selector.Bounds.Center.Y), 13, black.Value);
-        else
-            drawingContext.DrawFittedText(selector.Label, selector.LabelBounds, UiLabel.TextColor, .38f);
-
-        if (selector.IsComputer is { } isComputer)
-            drawingContext.DrawPlayerRoleFaceIcon(new Vector2(selector.Bounds.X + 76, selector.Bounds.Center.Y), isComputer);
-        var valueX = selector.Bounds.X + (RightSidePanelLayout.PrimaryValueX - 1144);
-        var fieldBounds = new Rectangle(valueX, selector.Bounds.Y + 6,
-            selector.Bounds.Right - valueX - 34, selector.Bounds.Height - 12);
-        var hovered = selector.Enabled && selector.Bounds.Contains(mousePoint);
-        var valueBounds = hovered ? fieldBounds with { Width = fieldBounds.Width - 122 } : fieldBounds;
-        drawingContext.DrawDynamicText(selector.Value, valueBounds, Color.White, 0.42f);
-        Underline.Bounds = fieldBounds;
-        Underline.SetActionBadge(ActionBadgeComponent.Create("CHANGE", fieldBounds));
-        Underline.UpdatePointer(selector.Enabled ? mousePoint : new Point(-1, -1));
-        Underline.Draw(drawingContext);
-    }
 }
 
 public sealed class SgfAutoSaveCheckBox

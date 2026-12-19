@@ -22,6 +22,7 @@ using System.Linq;
 using StationeryUI.MonoGame.Controls.ActionBadge;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.PopupFilePathTooltip;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.RightSidePanel;
+using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.LocalMatch;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.HeadUpDisplay;
 
 /// <summary>
@@ -245,11 +246,11 @@ public sealed class GtpEngineRenderer
 
 
     public static bool GetBlackGtpEngineBrowseButtonHit(Point point) =>
-        PlayerSelectorLayout.CreateComputerEngineSelector(SetupRightSidePanel.BlackEngineButtonY).ContainsBrowseButton(point);
+        PlayerSelectorLayout.CreateComputerEngineSelector(LocalMatchScreen.SetupBlackEngineButtonY).ContainsBrowseButton(point);
 
 
     public static bool GetWhiteGtpEngineBrowseButtonHit(Point point) =>
-        PlayerSelectorLayout.CreateComputerEngineSelector(SetupRightSidePanel.WhiteEngineButtonY).ContainsBrowseButton(point);
+        PlayerSelectorLayout.CreateComputerEngineSelector(LocalMatchScreen.SetupWhiteEngineButtonY).ContainsBrowseButton(point);
 
     public static bool GetPonnukiBlackGtpEngineBrowseButtonHit(Point point) =>
         PlayerSelectorLayout.CreateComputerEngineSelector(LocalMatchIntermissionRightSidePanel.BlackEngineButtonY).ContainsBrowseButton(point);

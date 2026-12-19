@@ -53,8 +53,8 @@ public sealed class LocalMatchIntermissionPage
         ChangeAppProviderButton.Draw(mousePoint, drawingContext);
 
         renderer.DrawVerticalResultSection(new Rectangle(1144, 632, 668, 216), "PLAYERS", new Color(76, 91, 126));
-        RightSidePanel.PlayerSelector.DrawPlayerRow(drawingContext, session, GoStone.Black, mousePoint, LocalMatchIntermissionRightSidePanel.BlackPlayerKindButtonY);
-        RightSidePanel.PlayerSelector.DrawPlayerRow(drawingContext, session, GoStone.White, mousePoint, LocalMatchIntermissionRightSidePanel.WhitePlayerKindButtonY);
+        screen.DrawPlayerRow(drawingContext, LocalMatchSetupPresentation.CreatePlayer(session, GoStone.Black), GoStone.Black, mousePoint, true);
+        screen.DrawPlayerRow(drawingContext, LocalMatchSetupPresentation.CreatePlayer(session, GoStone.White), GoStone.White, mousePoint, true);
 
         RandomSeedRowComponent.Ponnuki.Draw(drawingContext, mousePoint, CreateRandomSeedModel(session));
 

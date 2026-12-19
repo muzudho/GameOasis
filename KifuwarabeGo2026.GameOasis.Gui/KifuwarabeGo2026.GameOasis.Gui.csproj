@@ -13,6 +13,7 @@
     <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../KifuwarabeGo2026.LobbyGui.MonoGame" />
     <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../KifuwarabeGo2026.StationeryUI" />
     <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.Shared.Gui" />
+    <UiFontSourceDirectory Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayRoomGui.Go.MonoGame" />
     <UiFontSourceDirectory Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Gui" />
     <UiFontSourceDirectory Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Gui.Module" />
     <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../KifuwarabeGo2026.InstallerGui" />
