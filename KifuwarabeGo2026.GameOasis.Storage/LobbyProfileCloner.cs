@@ -7,11 +7,14 @@ using System.Linq;
 using System.Collections.Generic;
 using global::GameOasis.Shared.Connectors;
 using KifuwarabeGo2026.GameOasis.Application.Catalogs;
+using KifuwarabeGo2026.GameOasis.Application.Storage;
 
 public static class LobbyProfileCloner
 {
     /// <summary>Copies explicit user catalogs only; never copies live sessions, logs, or executable files.</summary>
-    public static string Create(string sourceRoot, string profilesRoot, IEnumerable<ConnectorProfileFile>? profileFiles = null)
+    public static string Create(string sourceRoot, string profilesRoot,
+        Func<ICatalogDocumentStore, string, IEngineRegistrationCatalog> loadEngineCatalog,
+        IEnumerable<ConnectorProfileFile>? profileFiles = null)
     {
         var destination = Path.Combine(Path.GetFullPath(profilesRoot), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(destination);
@@ -31,8 +34,7 @@ public static class LobbyProfileCloner
         if (File.Exists(engineFile))
         {
             var target = Path.Combine(destination, "GtpEngines", "gtp-engine-list.json");
-            var engines = GoEngineCatalog.Load(documents, engineFile);
-            GoEngineCatalog.Load(documents, target).Save(engines.Profiles);
+            loadEngineCatalog(documents, engineFile).CopyTo(target);
         }
         var settingsFile = Path.Combine(sourceRoot, "application-settings.json");
         var settings = File.Exists(settingsFile) ? JsonNode.Parse(File.ReadAllText(settingsFile))!.AsObject() : new JsonObject();

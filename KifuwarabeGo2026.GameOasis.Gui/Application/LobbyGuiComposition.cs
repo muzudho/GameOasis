@@ -8,17 +8,18 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using KifuwarabeGo2026.GameOasis.Application.Catalogs;
 
 /// <summary>互換GUI向けのLobby GUI実装を組み立てる構成点です。</summary>
 internal static class LobbyGuiComposition
 {
-    public static LobbyGuiController CreateDefault(Func<IReadOnlyDictionary<string, string>> readConnectionNames)
+    public static LobbyGuiController CreateDefault(Func<IReadOnlyDictionary<string, string>> readConnectionNames,
+        Func<IEngineRegistrationCatalog> loadEngineCatalog,
+        Func<string, (string LoginName, string LoginPass)?>? readLegacyIdentity = null)
     {
-        var releaseDefaultDirectory = Path.GetDirectoryName(ReleaseDefaultSettings.FilePath) ?? AppContext.BaseDirectory;
         ILobbyEngine engine = InProcessLobbyEngine.CreateDefault(
             readConnectionNames,
-            ReleaseDefaultSettings.Current.EngineSettings.GtpEngines,
-            releaseDefaultDirectory, KifuwarabeGo2026.GameOasis.Application.Catalogs.GoEngineCatalogFormat.Instance);
+            loadEngineCatalog, readLegacyIdentity);
         if (TryCreateHostStartInfo(out var hostStartInfoFactory))
             engine = new JsonLinesLobbyEngine(hostStartInfoFactory, engine);
 

@@ -81,7 +81,7 @@ public partial class Game1
     private void StartAnotherLobby()
     {
         if (IsCatalogSaveInProgress) { ShowMessage("設定を保存しています。完了後にもう一度開いてください。", "別のロビー"); return; }
-        try { var directory = LobbyProcessLauncher.StartNewLobby(_connectorModules.Values.SelectMany(module=>module.ProfileFiles)); GuiOperationLog.User("Started independent lobby", directory); }
+        try { var directory = LobbyProcessLauncher.StartNewLobby(LoadStoredEngineCatalog, _connectorModules.Values.SelectMany(module=>module.ProfileFiles)); GuiOperationLog.User("Started independent lobby", directory); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception or JsonException)
         { ShowMessage(error.Message, "別のロビー"); }
     }

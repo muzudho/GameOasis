@@ -12,6 +12,7 @@ public sealed class EngineRegistrationCatalogFormat : IEngineCatalogFormat<Engin
     private sealed record Document(IReadOnlyList<EngineRegistration> Engines);
 
     public EngineRegistration Copy(EngineRegistration profile) => profile.ToRegistration();
+    public EngineRegistration WithRegistration(EngineRegistration registration, EngineRegistration? existing) => registration.ToRegistration();
 
     public EngineRegistration Normalize(EngineRegistration profile, string directory)
     {

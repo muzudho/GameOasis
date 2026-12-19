@@ -90,6 +90,8 @@ JSON は LocalApplications/Sessions/<ロビーID>/<要求ID>.local.json に置�
 
 共通の `EngineCatalog<TProfile>` は登録の読み込み、保存、識別子の修復結果、初期設定の取り込みを管理する。`IEngineCatalogFormat<TProfile>` がプロファイルの正規化と永続化形式を提供し、競技固有の参加設定は各プレイルーム側の形式で扱える。標準の `EngineRegistrationCatalogFormat` は `EngineRegistration` の起動情報と確認済みプロトコルを保存する。従来の囲碁参加設定とパスワードの移行は OasisGo 側の互換形式が担当する。
 
+ロビーのインターフェースは `IEngineRegistrationCatalog` を利用して `EngineRegistration` の一覧を受け取る。コネクターの登録・ローカルアプリの起動要求もこの共通の登録情報を利用する。ロビー設定を複製するときは、選択した永続化形式が必要な互換データを含めて登録をコピーする。
+
 ## 棋譜保存サービス
 
 外部プレイルームは、`local-app.json` または `connector.json` に任意の `gameRecordFolders` を追加すると、［設定］→［SERVICES］→［棋譜保存サービス］に保存場所を表示できる。

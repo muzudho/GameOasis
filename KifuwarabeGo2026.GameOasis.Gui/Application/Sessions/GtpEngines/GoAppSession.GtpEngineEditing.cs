@@ -5,10 +5,12 @@ using KifuwarabeGo2026.Reference.PlayerEngine.Go.GtpExtensions.InitialPosition;
 using KifuwarabeGo2026.GameOasis.Gui.Domain;
 using System;
 using System.IO;
+using KifuwarabeGo2026.GameOasis.Application.Catalogs;
 
 /// <summary>GTP エンジン編集パネルの開始・終了を管理します。</summary>
 public sealed partial class GoAppSession
 {
+    public EngineRegistrationCopy? PendingEngineRegistrationCopy { get; private set; }
     public void SetGtpEngineEditSelection(int start, int length) =>
         (GtpEngineEditSelectionStart, GtpEngineEditSelectionLength) = (start, length);
 
@@ -96,6 +98,7 @@ public sealed partial class GoAppSession
         }
 
         GtpEngineEditDraft = _gtpEngineProfiles[GtpEngineEditProfileIndex].Clone();
+        PendingEngineRegistrationCopy = null;
         GtpEngineEditSaveMessage = "SAVED";
         IsGtpEngineEditDirty = false;
         GtpEngineEditWarning = "";
@@ -164,6 +167,7 @@ public sealed partial class GoAppSession
         ActivateWindow(ActiveWindowId.GtpEngineEdit);
         IsLobbyEngineSettings = false;
         IsGtpEngineAddPanelMode = false;
+        PendingEngineRegistrationCopy = null;
         GtpEngineEditProfileIndex = index;
         CloseGtpEngineDeleteConfirmation();
         GtpEngineEditDraft = _gtpEngineProfiles[index].Clone();
@@ -200,6 +204,7 @@ public sealed partial class GoAppSession
         ActivateWindow(ActiveWindowId.GtpEngineEdit);
         IsLobbyEngineSettings = false;
         IsGtpEngineAddPanelMode = true;
+        PendingEngineRegistrationCopy = null;
         CloseGtpEngineDeleteConfirmation();
         GtpEngineEditDraft = new GtpEngineProfile { DisplayName = "New Engine" };
         ActiveGtpEngineEditField = null;
@@ -232,6 +237,7 @@ public sealed partial class GoAppSession
         GtpEngineEditDraft = _gtpEngineProfiles[index].Clone();
         // A duplicated profile must be independently addressable by EntryProfile references.
         GtpEngineEditDraft.Id = Guid.NewGuid().ToString("N");
+        PendingEngineRegistrationCopy = new(_gtpEngineProfiles[index].Id, GtpEngineEditDraft.Id);
         GtpEngineEditDraft.DisplayName = string.IsNullOrWhiteSpace(GtpEngineEditDraft.DisplayName)
             ? "Unnamed Engine Copy"
             : $"{GtpEngineEditDraft.DisplayName.Trim()} Copy";
@@ -254,6 +260,7 @@ public sealed partial class GoAppSession
         IsGtpEngineEditPanelOpen = false;
         DeactivateWindow(ActiveWindowId.GtpEngineEdit);
         IsGtpEngineAddPanelMode = false;
+        PendingEngineRegistrationCopy = null;
         ActiveGtpEngineEditField = null;
         GtpEngineEditWarning = "";
         GtpEngineEditSaveMessage = "";

@@ -467,8 +467,9 @@ internal static class PortabilityChecks
             "GameOasis.Application must not depend on its Storage implementation.");
         Require(storageReferences.Contains("KifuwarabeGo2026.GameOasis.Application"),
             "GameOasis.Storage must implement the Application-owned persistence boundary.");
-        Require(typeof(EngineCatalog<GtpEngineProfile>).Assembly == applicationAssembly,
-            "The persistent GTP engine catalog use cases must be owned by GameOasis.Application.");
+        Require(typeof(EngineCatalog<EngineRegistration>).Assembly == applicationAssembly &&
+                typeof(IEngineRegistrationCatalog).Assembly == applicationAssembly,
+            "The neutral engine catalog and its registration boundary must be owned by GameOasis.Application.");
         Require(typeof(EntryCatalog).Assembly == applicationAssembly &&
                 typeof(ClientIdentityCatalog).Assembly == applicationAssembly,
             "Persistent entry and client identity catalog use cases must be owned by GameOasis.Application.");
@@ -482,9 +483,10 @@ internal static class PortabilityChecks
             "The catalog path boundary must be owned by GameOasis.Application.");
 
         var paths = CatalogDocumentStorage.Paths;
-        Require(paths.EntryListPath.EndsWith(Path.Combine("Players", "player-list.json"), StringComparison.Ordinal) &&
+        Require(paths.EngineListPath.EndsWith(Path.Combine("GtpEngines", "gtp-engine-list.json"), StringComparison.Ordinal) &&
+                paths.EntryListPath.EndsWith(Path.Combine("Players", "player-list.json"), StringComparison.Ordinal) &&
                 paths.ClientIdentityListPath.EndsWith(Path.Combine("Targets", "target-list.json"), StringComparison.Ordinal),
-            "GameOasis.Storage must provide the compatible entry and client identity catalog locations.");
+            "GameOasis.Storage must provide the compatible engine, entry and client identity catalog locations.");
     }
 
     private static void VerifyLobbyGuiBoundary()
@@ -512,14 +514,15 @@ internal static class PortabilityChecks
         ILobbyGuiCommands controller = new LobbyGuiController(engine, ApplicationSettings.FilePath);
         var state = controller.LoadViewState();
 
-        Require(state.GtpEngines.Count == 1 &&
+        Require(state.Engines.Count == 1 &&
                 state.Entries.Count == 1 && state.ClientIdentities.Count == 1,
             "Lobby GUI state must project all start-before catalogs through one boundary.");
+        Require(state.Engines.Single().GetType() == typeof(EngineRegistration), "The lobby view must expose only the neutral registration type.");
         Require(state.ApplicationSettingsPath == ApplicationSettings.FilePath &&
-                state.GtpEngineSettingsPath == "/catalog/engines.json",
+                state.EngineSettingsPath == "/catalog/engines.json",
             "Lobby GUI state must expose settings paths without exposing storage implementations.");
 
-        controller.SaveGtpEngines(state.GtpEngines);
+        controller.SaveEngines(state.Engines);
         controller.SaveEntries(state.Entries);
         controller.SaveClientIdentities(state.ClientIdentities);
         controller.SaveEntriesAndClientIdentities(state.Entries, state.ClientIdentities);
@@ -722,7 +725,7 @@ internal static class PortabilityChecks
         public int SaveCallCount { get; private set; }
 
         public LobbyState LoadState() => new(
-            [new GtpEngineProfile { Id = "engine", DisplayName = "Engine" }],
+            [new EngineRegistration { Id = "engine", DisplayName = "Engine" }],
             [new EntryProfile { Id = "entry", DisplayName = "Player" }],
             [new ClientIdentityProfile { Id = "identity", DisplayName = "Identity" }],
             "/catalog/engines.json",
@@ -730,7 +733,7 @@ internal static class PortabilityChecks
             "/catalog/identities.json",
             false);
 
-        public void SaveGtpEngines(IEnumerable<GtpEngineProfile> profiles) => SaveCallCount++;
+        public void SaveEngines(IEnumerable<EngineRegistration> profiles, EngineRegistrationCopy? copy = null) => SaveCallCount++;
         public void SaveEntries(IEnumerable<EntryProfile> profiles) => SaveCallCount++;
         public void SaveClientIdentities(IEnumerable<ClientIdentityProfile> profiles) => SaveCallCount++;
         public void SaveEntriesAndClientIdentities(

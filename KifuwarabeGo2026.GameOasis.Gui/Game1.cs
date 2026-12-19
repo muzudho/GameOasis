@@ -336,14 +336,14 @@ public partial class Game1 : Game
             ? null
             : new LocalMatchProcessLaunchCoordinator(playRoomProcessLauncher);
         _gameOasisCompositionTask = GameOasisGuiComposition.CreateAsync().AsTask();
-        _lobbyGuiController = LobbyGuiComposition.CreateDefault(LoadPlayRoomConnectionNames);
+        _lobbyGuiController = LobbyGuiComposition.CreateDefault(LoadPlayRoomConnectionNames, LoadLobbyEngineCatalog, ReadLegacyEngineIdentity);
         RefreshConnectorRegistration();
         _lobbyViewState = _lobbyGuiController.LoadViewState();
         if (!string.IsNullOrWhiteSpace(_lobbyViewState.CommunicationWarning))
             GuiOperationLog.App("Lobby engine communication fallback", _lobbyViewState.CommunicationWarning);
         var tournamentRules = TournamentRulesCatalog.LoadFromDefaultLocation();
         _session.SetTournamentRules(tournamentRules.Rules);
-        _session.SetGtpEngineProfiles(_lobbyViewState.GtpEngines);
+        InitializePlayRoomEngineProfiles(_lobbyViewState.Engines);
         _session.SetEntryProfiles(_lobbyViewState.Entries);
         _session.SetClientIdentityProfiles(_lobbyViewState.ClientIdentities);
         ApplicationSettings.Current.LastSelectedAppProviderEnginePaths.TryGetValue("ponnuki", out var lastPonnukiProviderPath);
@@ -367,7 +367,7 @@ public partial class Game1 : Game
         _playingScene = new PlayingScene(
             _session,
             PlayPlaceStoneSound,
-            () => _lobbyGuiController.SaveGtpEngines(_session.GtpEngineProfiles),
+            () => SaveGoParticipationProfiles(_session.GtpEngineProfiles),
             OpenGtpLog);
         var playRoomInstaller = GoPlayRoomComposition.CreateInProcessLauncher(
             LaunchLocalMatchInProcess,
@@ -390,7 +390,7 @@ public partial class Game1 : Game
         Window.ClientSizeChanged += OnWindowClientSizeChanged;
         Deactivated += OnGameDeactivated;
         RefreshGuiLogFiles();
-        if (_lobbyViewState.DuplicateGtpEngineIdsRepaired)
+        if (_lobbyViewState.DuplicateEngineIdsRepaired)
         {
             _messageDialog = new MessageDialog(
                 "ENGINE PROFILE IDS REPAIRED",
@@ -793,7 +793,7 @@ public partial class Game1 : Game
                         ApplicationSettingsScreen.Default.Draw(_presentationServices.Stationery, backgroundMousePosition,
                             _applicationSettingsPage, ApplicationSettings.Current.LogRootDirectory,
                             ApplicationSettings.Current.ScreenshotSaveDirectory, _lobbyViewState.ApplicationSettingsPath,
-                            _lobbyViewState.GtpEngineSettingsPath, _guiLogFiles, _selectedGuiLogIndex, _applicationSettingsMessage);
+                            _lobbyViewState.EngineSettingsPath, _guiLogFiles, _selectedGuiLogIndex, _applicationSettingsMessage);
                 }
                 else
                     _presentationServices.Presentation.DrawTitle(_session, backgroundMousePosition,
@@ -3005,8 +3005,8 @@ public partial class Game1 : Game
         {
             if (editor.HasChanges)
             {
-                var profiles = _session.CommitGtpEngineOrderEditor();
-                _lobbyGuiController.SaveGtpEngines(profiles);
+                _session.CommitGtpEngineOrderEditor();
+                _lobbyGuiController.SaveEngines(_session.EngineRegistrations);
                 RefreshCurrentGtpEngineAppCompatibilities();
             }
             else _session.CancelGtpEngineOrderEditor();
@@ -3037,7 +3037,7 @@ public partial class Game1 : Game
         if (GtpEngineRenderer.GetGtpEngineDeleteConfirmationConfirmButtonHit(point))
         {
             _session.RemoveSelectedGtpEngine();
-            _lobbyGuiController.SaveGtpEngines(_session.GtpEngineProfiles);
+            _lobbyGuiController.SaveEngines(_session.EngineRegistrations);
             RefreshCurrentGtpEngineAppCompatibilities();
             return true;
         }
@@ -3557,9 +3557,23 @@ public partial class Game1 : Game
         if (_session.IsLobbyEngineSettings) _session.SaveLobbyEngineSettings(profile);
         else
         {
+            var copy = _session.PendingEngineRegistrationCopy;
+            var registration = profile.ToRegistration();
+            var registrations = _session.EngineRegistrations.ToList();
+            if (_session.IsGtpEngineAddPanelMode) registrations.Add(registration);
+            else
+            {
+                var index = registrations.FindIndex(item => item.Id == registration.Id);
+                if (index < 0)
+                {
+                    _session.SetGtpEngineEditWarning("ENGINE PROFILE IS NO LONGER REGISTERED.");
+                    return false;
+                }
+                registrations[index] = registration;
+            }
+            _lobbyGuiController.SaveEngines(registrations, copy);
             _session.SaveGtpEngineEditDraft(profile);
             _session.CompleteNewEngineProfileForPlayerEdit(profile.Id);
-            _lobbyGuiController.SaveGtpEngines(_session.GtpEngineProfiles);
         }
         return true;
     }
@@ -3765,7 +3779,7 @@ public partial class Game1 : Game
 
         if (_applicationSettingsPage == ApplicationSettingsPage.Other && settingsScreen.EngineSettingsFileLink.IsHit(point))
         {
-            OpenSettingsFolder(_lobbyViewState.GtpEngineSettingsPath, "engine settings");
+            OpenSettingsFolder(_lobbyViewState.EngineSettingsPath, "engine settings");
             return;
         }
 

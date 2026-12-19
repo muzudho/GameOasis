@@ -20,7 +20,7 @@ internal static class EngineRegistrationChecks
         {
             if (!KifuwarabeGo2026.GameOasis.Application.Runtime.LobbyDataDirectory.IsIsolated)
             {
-                var developmentCatalog = new DefaultCatalogPathProvider().FindDevelopmentGtpEngineListPath();
+                var developmentCatalog = GoEngineCatalog.FindDevelopmentListPath();
                 Check(developmentCatalog is not null && developmentCatalog.EndsWith(
                     Path.Combine("OasisGo", "Compatibility", "GameOasis.Gui", "Content", "GtpEngines", "gtp-engine-list.json"),
                     StringComparison.OrdinalIgnoreCase), "Development engine catalog must be discovered inside OasisGo");
@@ -39,6 +39,11 @@ internal static class EngineRegistrationChecks
             session.SetGtpEngineEditField(GtpEngineProfileEditField.DisplayName, "Registered USI", 0);
             session.SaveGtpEngineEditDraft(session.GtpEngineEditDraft); session.CloseGtpEngineEditPanel();
             Check(session.GtpEngineProfiles[0].GuiOptions.Count == 0 && !File.Exists(marker), "Saving must not attach Go defaults or execute an engine");
+            session.OpenGtpEngineManagementDialog(); session.SelectGtpEngineDialogItem(0); session.OpenGtpEngineDuplicatePanel();
+            Check(session.PendingEngineRegistrationCopy is { } copy && copy.SourceId == engine.Id && copy.TargetId == session.GtpEngineEditDraft.Id && copy.TargetId != copy.SourceId,
+                "The duplicate editor must identify its source and new registration independently of Go settings.");
+            session.CloseGtpEngineEditPanel();
+            Check(session.PendingEngineRegistrationCopy is null, "Canceling duplication must clear the copy operation.");
             session.SetEntryProfiles([new EntryProfile { Id = "shogi-entry", Kind = EntryProfileKind.Computer, EngineProfileId = engine.Id }]);
             session.OpenEntryProfileManagementDialog(); Check(session.OpenSelectedPlayerEditPanel(), "Entry editor opens");
             session.OpenPlayerEditGtpEngineSelectionDialog(); session.SelectGtpEngineDialogItem(0);

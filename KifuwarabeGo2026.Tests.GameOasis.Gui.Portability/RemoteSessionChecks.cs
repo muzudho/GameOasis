@@ -70,11 +70,11 @@ internal static class RemoteSessionChecks
             Directory.CreateDirectory(Path.Combine(source, "Sessions")); File.WriteAllText(Path.Combine(source, "Sessions", "active.local.json"), "{}");
             var profileFile = Path.Combine(root,"module.local.json"); File.WriteAllText(profileFile,"{}");
             var moduleFiles = new global::GameOasis.Shared.Connectors.ConnectorProfileFile[] { new(profileFile,"SampleConnector/connections.local.json") };
-            var copy = LobbyProfileCloner.Create(source, Path.Combine(root, "profiles"), moduleFiles);
-            var other = LobbyProfileCloner.Create(source, Path.Combine(root, "profiles"), moduleFiles);
+            var copy = LobbyProfileCloner.Create(source, Path.Combine(root, "profiles"), GoEngineCatalog.Load, moduleFiles);
+            var other = LobbyProfileCloner.Create(source, Path.Combine(root, "profiles"), GoEngineCatalog.Load, moduleFiles);
             Check(copy != other && !Directory.Exists(Path.Combine(copy, "Sessions")), "Independent profiles never inherit live session files");
             Check(File.ReadAllText(Path.Combine(copy,"SampleConnector","connections.local.json"))=="{}", "External module profile files are cloned through the neutral contract");
-            ExpectIOException(()=>LobbyProfileCloner.Create(source,Path.Combine(root,"profiles"),[new global::GameOasis.Shared.Connectors.ConnectorProfileFile(profileFile,"../escape.local.json")]));
+            ExpectIOException(()=>LobbyProfileCloner.Create(source,Path.Combine(root,"profiles"),GoEngineCatalog.Load,[new global::GameOasis.Shared.Connectors.ConnectorProfileFile(profileFile,"../escape.local.json")]));
             var copiedEngineFile = Path.Combine(copy, "GtpEngines", "gtp-engine-list.json");
             var copiedEngine = GoEngineCatalog.Load(new FileCatalogDocumentStore(), copiedEngineFile).Profiles.Single();
             Check(copiedEngine.Id == engine.Id && copiedEngine.ExecutablePath == engine.ExecutablePath && copiedEngine.WorkingDirectoryStr == source && copiedEngine.Arguments == engine.Arguments,

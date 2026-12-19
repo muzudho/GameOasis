@@ -8,12 +8,15 @@ using KifuwarabeGo2026.GameOasis.Application.Runtime;
 using KifuwarabeGo2026.GameOasis.Storage;
 using System.Collections.Generic;
 using global::GameOasis.Shared.Connectors;
+using KifuwarabeGo2026.GameOasis.Application.Catalogs;
+using KifuwarabeGo2026.GameOasis.Application.Storage;
 
 public static class LobbyProcessLauncher
 {
-    public static string StartNewLobby(IEnumerable<ConnectorProfileFile>? profileFiles = null)
+    public static string StartNewLobby(Func<ICatalogDocumentStore, string, IEngineRegistrationCatalog> loadEngineCatalog,
+        IEnumerable<ConnectorProfileFile>? profileFiles = null)
     {
-        var directory = LobbyProfileCloner.Create(LobbyDataDirectory.Root, Path.Combine(LobbyDataDirectory.DefaultRoot, "LobbyInstances"), profileFiles);
+        var directory = LobbyProfileCloner.Create(LobbyDataDirectory.Root, Path.Combine(LobbyDataDirectory.DefaultRoot, "LobbyInstances"), loadEngineCatalog, profileFiles);
         using var process = Process.Start(CreateStartInfo(directory, Environment.ProcessPath!, Assembly.GetEntryAssembly()!.Location))
             ?? throw new IOException("ロビーを起動できませんでした。");
         return directory;

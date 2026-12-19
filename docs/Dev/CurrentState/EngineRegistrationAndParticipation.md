@@ -21,9 +21,13 @@ CSA の USI 確認では最大２分待機し、待機中のダイアログに�
 
 共通の `EngineCatalog<TProfile>` と `IEngineCatalogFormat<TProfile>` が登録の永続化を担当する。標準形式では `EngineRegistration` のみを扱い、OasisGo は従来の参加設定と認証情報を保つ互換形式を提供する。独立したプレイルームのプロトコル確認サービスは [ローカルアプリ登録仕様](LocalApplications.md#エンジンプロトコル確認サービス) に従って宣言できる。
 
+`ILobbyEngine` と `ILobbyGuiCommands` は `EngineRegistration` の一覧を読み書きする。`IEngineRegistrationCatalog` が登録一覧と保存先を公開し、永続化形式は内部のアダプターへ委任する。登録の編集・並べ替え・削除・複製、コネクターによるプロトコル確認結果の登録、ローカルアプリへの起動情報の受け渡しは、この共通データ型を使用する。
+
+既存の Go 参加設定を保持する形式では、ID を使って最新の登録と参加設定を結合する。複製には元の ID と新しい ID を渡すことができ、形式固有の設定も引き継ぐ。囲碁の対局設定による更新では、既存のエンジン登録情報を保ったまま参加設定を保存する。旧プロファイルから対局者のログイン情報を移行する場合は、OasisGo が移行用の値を供給する。
+
 既存の `GtpEngines/gtp-engine-list.json` という保存先はアップグレード用に維持します。
 読込は旧 `gtpEngines` 形式と、新しい `engines` 形式に対応します。確認済みのプロトコルがある場合、登録に `verifiedEngineProtocols` が加わります。
 旧 GTP 固有設定は、新形式では `gtpParticipationDefaults` に ID ごとに分けて保存します。新規登録に囲碁用オプションを自動で補いません。
-`GtpEngineProfile` は囲碁側アダプターと既存のプロセス通信の互換用です。登録用の起動情報は基底の `EngineRegistration` が定義します。
+`GtpEngineProfile` は囲碁側アダプターと既存の囲碁GUIの互換用です。登録用の起動情報は基底の `EngineRegistration` が定義し、ロビーの公開データ型にも使用します。
 初めて旧形式を新形式で保存する前に、元ファイルを `.before-neutral-registration.bak` として同じ保存先に一度だけ退避します。
 旧バージョンは新形式を読めないため、新形式の一覧を保存した後のダウングレードは避けてください。

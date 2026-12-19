@@ -37,13 +37,14 @@ public sealed class ClientIdentityCatalog
 
     public static ClientIdentityCatalog LoadFromDefaultLocation(
         ICatalogDocumentStore store, ICatalogPathProvider paths,
-        IEnumerable<EntryProfile> entries, IEnumerable<GtpEngineProfile> engines,
-        IReadOnlyDictionary<string, string> connectionNamesById)
+        IEnumerable<EntryProfile> entries, IEnumerable<EngineRegistration> engines,
+        IReadOnlyDictionary<string, string> connectionNamesById,
+        Func<string, (string LoginName, string LoginPass)?>? readLegacyIdentity = null)
     {
         var loaded = Load(store, paths.ClientIdentityListPath);
         var targets = loaded.Profiles.Select(profile => profile.Clone()).ToList();
         var entryProfiles = entries.Select(profile => profile.Clone()).ToList();
-        var enginesById = engines.ToDictionary(profile => profile.Id, StringComparer.Ordinal);
+        var engineIds = engines.Select(engine => engine.Id).ToHashSet(StringComparer.Ordinal);
         var entriesChanged = false;
         foreach (var entry in entryProfiles)
         {
@@ -51,7 +52,7 @@ public sealed class ClientIdentityCatalog
             entry.ClientIdentityProfileIds = entry.ClientIdentityProfileIds
                 .Where(id => targets.Any(target => string.Equals(target.Id, id, StringComparison.Ordinal)))
                 .Distinct(StringComparer.Ordinal).ToList();
-            EnsureClientIdentity(entry, targets, enginesById.GetValueOrDefault(entry.EngineProfileId));
+            EnsureClientIdentity(entry, targets, engineIds.Contains(entry.EngineProfileId) ? readLegacyIdentity : null);
             entriesChanged |= !originalIds.SequenceEqual(entry.ClientIdentityProfileIds, StringComparer.Ordinal);
         }
 
@@ -86,14 +87,16 @@ public sealed class ClientIdentityCatalog
             () => _store.WriteAllText(ListPath, content));
     }
 
-    private static void EnsureClientIdentity(EntryProfile entry, ICollection<ClientIdentityProfile> targets, GtpEngineProfile? engine)
+    private static void EnsureClientIdentity(EntryProfile entry, ICollection<ClientIdentityProfile> targets,
+        Func<string, (string LoginName, string LoginPass)?>? readLegacyIdentity)
     {
         if (targets.Any(target => entry.ClientIdentityProfileIds.Contains(target.Id, StringComparer.Ordinal))) return;
+        var legacy = readLegacyIdentity?.Invoke(entry.EngineProfileId);
         var target = new ClientIdentityProfile
         {
             DisplayName = "Client Identity",
-            LoginName = engine?.DefaultCgosLoginName ?? new(entry.Identifier.Where(character => !char.IsWhiteSpace(character)).ToArray()),
-            LoginPass = engine?.DefaultCgosPlainTextPassword ?? "",
+            LoginName = legacy?.LoginName ?? new(entry.Identifier.Where(character => !char.IsWhiteSpace(character)).ToArray()),
+            LoginPass = legacy?.LoginPass ?? "",
         };
         targets.Add(target);
         entry.ClientIdentityProfileIds.Add(target.Id);

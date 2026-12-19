@@ -21,17 +21,27 @@ var defaults = new[]
         DisplayName = "Test Engine",
         ExecutablePath = "engine.exe",
         DefaultCgosLoginName = "test-login",
+        DefaultCgosPlainTextPassword = "fixture-only",
+        GuiOptions = new() { ["Threads"] = "3" },
     },
 };
 
 IReadOnlyDictionary<string, string> ReadConnectionNames() => CgosConnectionCatalog.Load(connections).Profiles.ToDictionary(profile => profile.Id, profile => profile.DisplayName);
-var engine = new InProcessLobbyEngine(documents, paths, ReadConnectionNames, defaults, "/release", GoEngineCatalogFormat.Instance);
+EngineCatalog<GtpEngineProfile>? goCatalog = null;
+IEngineRegistrationCatalog LoadCatalog() => goCatalog = EngineCatalog<GtpEngineProfile>.LoadFromDefaultLocation(
+    documents, paths.EngineListPath, null, defaults, "/release", GoEngineCatalogFormat.Instance);
+(string LoginName, string LoginPass)? ReadLegacyIdentity(string id) =>
+    goCatalog?.Profiles.FirstOrDefault(profile => profile.Id == id) is { } profile
+        ? (profile.DefaultCgosLoginName, profile.DefaultCgosPlainTextPassword) : null;
+var engine = new InProcessLobbyEngine(documents, paths, ReadConnectionNames, LoadCatalog, ReadLegacyIdentity);
 var state = engine.LoadState();
-Require(state.GtpEngines.Count == 1 && state.GtpEngines[0].Id == "engine-1", "Release default engine must load through ILobbyEngine.");
+Require(state.Engines.Count == 1 && state.Engines[0].Id == "engine-1" && state.Engines[0].GetType() == typeof(EngineRegistration),
+    "Release defaults must reach ILobbyEngine as neutral registrations.");
 Require(state.Entries.Any(entry => entry.Kind == EntryProfileKind.Computer && entry.EngineProfileId == "engine-1"), "A computer entry must be composed from the engine catalog.");
-Require(state.ClientIdentities.Count > 0, "Client identities must be composed without GUI participation.");
+Require(state.ClientIdentities.Any(identity => identity.LoginName == "test-login" && identity.LoginPass == "fixture-only"),
+    "The legacy provider must preserve the client identity migration without exposing Go participation fields in registrations.");
 Require(ReadConnectionNames().ContainsKey("practice"), "CGOS connections must load through the settings adapter.");
-Require(state.GtpEngineListPath == paths.GtpEngineListPath, "The GUI must receive the engine settings path as display state.");
+Require(state.EngineListPath == paths.EngineListPath, "The GUI must receive the engine settings path as display state.");
 
 var repositoryRoot = FindRepositoryRoot();
 var hostPath = Path.Combine(repositoryRoot, "KifuwarabeGo2026.LobbyEngine.JsonLinesHost", "bin", "Release", "net8.0",
@@ -63,9 +73,26 @@ finally
     Directory.Delete(protocolTestDirectory, recursive: true);
 }
 
-var changedEngines = state.GtpEngines.Select(profile => profile.Clone()).ToArray();
+var changedEngines = state.Engines.Select(profile => profile.ToRegistration()).ToArray();
 changedEngines[0].DisplayName = "Changed Engine";
-engine.SaveGtpEngines(changedEngines);
+changedEngines[0].Arguments = "--updated";
+engine.SaveEngines(changedEngines);
+var duplicate = changedEngines[0].ToRegistration();
+duplicate.Id = "engine-copy";
+engine.SaveEngines([changedEngines[0], duplicate], new("engine-1", duplicate.Id));
+engine.SaveEngines([changedEngines[0], duplicate], new("engine-1", duplicate.Id));
+var saved = GoEngineCatalog.Load(documents, paths.EngineListPath).Profiles;
+Require(saved.Count == 2 && saved.All(profile => profile.GuiOptions["Threads"] == "3" && profile.DefaultCgosPlainTextPassword == "fixture-only"),
+    "Editing or duplicating a neutral registration must preserve its legacy participation data and private password.");
+var participation = defaults[0].Clone();
+participation.GuiOptions["Threads"] = "5";
+GoEngineCatalog.SaveParticipationProfiles(documents, paths.EngineListPath, [participation]);
+saved = GoEngineCatalog.Load(documents, paths.EngineListPath).Profiles;
+Require(saved.Count == 2 && saved[0].Arguments == "--updated" && saved[0].GuiOptions["Threads"] == "5" && saved[1].GuiOptions["Threads"] == "3",
+    "A participation update must preserve the latest registrations and unrelated settings.");
+engine.SaveEngines(changedEngines);
+Require(GoEngineCatalog.Load(documents, paths.EngineListPath).Profiles.Count == 1,
+    "Deleting a registration through the common interface must remove it from the compatibility catalog.");
 var changedEntries = state.Entries.Select(profile => profile.Clone()).ToArray();
 changedEntries[0].DisplayName = "Changed Player";
 var changedTargets = state.ClientIdentities.Select(profile => profile.Clone()).ToArray();
@@ -75,17 +102,27 @@ CgosConnectionCatalog.Load(connections).Save([
     new CgosConnectionProfile("Local", "localhost", 6810, "2", "Changed") { Id = "local" },
 ]);
 
-var reloaded = new InProcessLobbyEngine(documents, paths, ReadConnectionNames, defaults, "/release", GoEngineCatalogFormat.Instance).LoadState();
-Require(reloaded.GtpEngines[0].DisplayName == "Changed Engine", "Engine changes must survive a new lobby engine instance.");
+var reloaded = new InProcessLobbyEngine(documents, paths, ReadConnectionNames, LoadCatalog, ReadLegacyIdentity).LoadState();
+Require(reloaded.Engines[0].DisplayName == "Changed Engine", "Engine changes must survive a new lobby engine instance.");
 Require(reloaded.Entries.Any(entry => entry.DisplayName == "Changed Player"), "Entry changes must survive a new lobby engine instance.");
 Require(reloaded.ClientIdentities.Any(target => target.DisplayName == "Changed Identity"), "Client identity changes must survive a new lobby engine instance.");
 Require(ReadConnectionNames().ContainsKey("local"), "CGOS changes must survive a new lobby engine instance.");
 
-var unloaded = new InProcessLobbyEngine(new MemoryDocumentStore(), paths, ReadConnectionNames, defaults, "/release", GoEngineCatalogFormat.Instance);
+var unloaded = new InProcessLobbyEngine(new MemoryDocumentStore(), paths, ReadConnectionNames, LoadCatalog);
 var rejectedBeforeLoad = false;
-try { unloaded.SaveGtpEngines(defaults); }
+try { unloaded.SaveEngines(defaults.Select(profile => profile.ToRegistration())); }
 catch (InvalidOperationException) { rejectedBeforeLoad = true; }
 Require(rejectedBeforeLoad, "Save before LoadState must be rejected deterministically.");
+
+var neutralDocuments = new MemoryDocumentStore();
+IEngineRegistrationCatalog LoadNeutralCatalog() => EngineCatalog<EngineRegistration>.LoadFromDefaultLocation(
+    neutralDocuments, paths.EngineListPath, null, [new EngineRegistration { Id = "neutral", ExecutablePath = "neutral.exe" }],
+    "/release", EngineRegistrationCatalogFormat.Instance);
+var neutralLobby = new InProcessLobbyEngine(neutralDocuments, paths, () => new Dictionary<string, string>(), LoadNeutralCatalog);
+var neutralState = neutralLobby.LoadState();
+neutralState.Engines[0].DisplayName = "Neutral engine";
+neutralLobby.SaveEngines(neutralState.Engines);
+Require(neutralLobby.LoadState().Engines.Single().DisplayName == "Neutral engine", "The lobby must operate with a native neutral catalog and no Go format.");
 
 Console.WriteLine("PASS: ILobbyEngine loaded and saved lobby catalogs without GUI or MonoGame dependencies.");
 
@@ -115,10 +152,9 @@ file sealed class MemoryDocumentStore : ICatalogDocumentStore
 
 file sealed class TestCatalogPaths : ICatalogPathProvider
 {
-    public string GtpEngineListPath => "/data/gtp-engines.json";
+    public string EngineListPath => "/data/gtp-engines.json";
     public string EntryListPath => "/data/entries.json";
     public string ClientIdentityListPath => "/data/client-identities.json";
-    public string? FindDevelopmentGtpEngineListPath() => null;
 }
 
 file sealed class MemoryCgosConnectionStore(IReadOnlyList<CgosConnectionProfile> profiles) : ICgosConnectionProfileStore

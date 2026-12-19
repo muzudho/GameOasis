@@ -77,7 +77,7 @@ public partial class Game1
             var manifest=registration is null?null:LocalApplicationManifest.Read(registration.ManifestPath);
             if(manifest is not null && manifest.Id!=registration!.Id)throw new InvalidDataException("アプリ定義の ID が変わっています。再登録してください。");
             var requestId=Guid.NewGuid().ToString("N");
-            var engines = _session.GtpEngineProfiles.Select(engine =>
+            var engines = _session.EngineRegistrations.Select(engine =>
             {
                 var launch = engine.GetLaunchConfiguration();
                 var fingerprint = launch.GetFingerprint();

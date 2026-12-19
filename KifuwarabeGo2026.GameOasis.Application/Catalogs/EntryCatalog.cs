@@ -28,7 +28,7 @@ public sealed class EntryCatalog
     public IReadOnlyList<EntryProfile> Profiles { get; }
 
     public static EntryCatalog LoadFromDefaultLocation(
-        ICatalogDocumentStore store, ICatalogPathProvider paths, IEnumerable<GtpEngineProfile> engines)
+        ICatalogDocumentStore store, ICatalogPathProvider paths, IEnumerable<EngineRegistration> engines)
     {
         var catalog = Load(store, paths.EntryListPath);
         var profiles = catalog.Profiles.Select(profile => profile.Clone()).ToList();

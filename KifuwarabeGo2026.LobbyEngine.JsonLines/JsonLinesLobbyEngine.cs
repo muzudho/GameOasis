@@ -1,6 +1,7 @@
 namespace KifuwarabeGo2026.LobbyEngine.JsonLines;
 
 using KifuwarabeGo2026.GameOasis.Application.Profiles;
+using KifuwarabeGo2026.GameOasis.Application.Catalogs;
 using KifuwarabeGo2026.LobbyEngine;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -38,7 +39,7 @@ public sealed class JsonLinesLobbyEngine : ILobbyEngine
         }
     }
 
-    public void SaveGtpEngines(IEnumerable<GtpEngineProfile> profiles) => _fallback.SaveGtpEngines(profiles);
+    public void SaveEngines(IEnumerable<EngineRegistration> profiles, EngineRegistrationCopy? copy = null) => _fallback.SaveEngines(profiles, copy);
     public void SaveEntries(IEnumerable<EntryProfile> profiles) => _fallback.SaveEntries(profiles);
     public void SaveClientIdentities(IEnumerable<ClientIdentityProfile> profiles) => _fallback.SaveClientIdentities(profiles);
     public void SaveEntriesAndClientIdentities(IEnumerable<EntryProfile> entries, IEnumerable<ClientIdentityProfile> clientIdentities) =>

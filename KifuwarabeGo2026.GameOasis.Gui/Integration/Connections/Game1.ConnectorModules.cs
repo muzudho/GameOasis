@@ -193,7 +193,7 @@ public partial class Game1
             },
             Drawing=()=>_presentationServices!.Stationery, DrawBackground=()=>_presentationServices!.Stationery.DrawBackground(), Clipboard=_clipboardService,
             OpenFile=(title,patterns)=>_fileDialogService.OpenFile(new OpenFileDialogOptions {Title=title,Filters=[new FileDialogFilter("Configuration",patterns)],CheckFileExists=true}),
-            Engines=()=>_session.GtpEngineProfiles.Select(e=>new ConnectorEngine(e.Id,e.DisplayName,e.ExecutablePath,e.WorkingDirectoryStr,e.Arguments)
+            Engines=()=>_session.EngineRegistrations.Select(e=>new ConnectorEngine(e.Id,e.DisplayName,e.ExecutablePath,e.WorkingDirectoryStr,e.Arguments)
                 { VerifiedEngineProtocols = EngineProtocolConfirmations.GetVerifiedProtocols(e) }).ToArray(),
             ConfirmEngineProtocol=RememberEngineProtocol,
             Entries=()=>_session.EntryProfiles.Select(e=>new ConnectorEntry(e.Id,e.DisplayName,e.Kind==EntryProfileKind.Computer,e.EngineProfileId,e.GetEngineOptions(remote: true),e.ClientIdentityProfileIds.ToArray())).ToArray(),
@@ -251,7 +251,8 @@ public partial class Game1
 
     private bool RememberEngineProtocol(string engineId, string protocol, string fingerprint)
     {
-        var profile = _session.GtpEngineProfiles.FirstOrDefault(item => item.Id == engineId);
+        var registrations = _session.EngineRegistrations;
+        var profile = registrations.FirstOrDefault(item => item.Id == engineId);
         if (profile is null || profile.GetLaunchConfiguration().GetFingerprint() != fingerprint)
             return false;
         if (global::GameOasis.Shared.LocalApplications.LocalApplicationEngineProtocolService.IsValidProtocolId(protocol.ToLowerInvariant()) &&
@@ -260,10 +261,9 @@ public partial class Game1
         if (profile.VerifiedEngineProtocols?.GetValueOrDefault(protocol) == fingerprint)
             return true;
 
-        var updated = profile.Clone();
-        (updated.VerifiedEngineProtocols ??= new())[protocol] = fingerprint;
-        _lobbyGuiController.SaveGtpEngines(_session.GtpEngineProfiles.Select(item => item == profile ? updated : item));
-        profile.VerifiedEngineProtocols = updated.VerifiedEngineProtocols;
+        (profile.VerifiedEngineProtocols ??= new())[protocol] = fingerprint;
+        _lobbyGuiController.SaveEngines(registrations);
+        _session.ApplyEngineRegistration(profile);
         return true;
     }
     private void OpenConnectorModule(string id)

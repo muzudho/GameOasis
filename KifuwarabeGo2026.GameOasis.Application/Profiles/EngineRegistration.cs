@@ -25,8 +25,20 @@ public class EngineRegistration
         return VerifiedEngineProtocols.Where(pair => pair.Value == fingerprint).Select(pair => pair.Key).ToArray();
     }
 
-    public EngineRegistration ToRegistration() => new()
-    { Id = Id, DisplayName = DisplayName, ExecutablePath = ExecutablePath,
-      WorkingDirectoryModel = WorkingDirectoryModel, Arguments = Arguments,
-      VerifiedEngineProtocols = VerifiedEngineProtocols is null ? null : new(VerifiedEngineProtocols) };
+    public EngineRegistration ToRegistration()
+    {
+        var registration = new EngineRegistration();
+        CopyRegistrationTo(registration);
+        return registration;
+    }
+
+    public void CopyRegistrationTo(EngineRegistration target)
+    {
+        target.Id = Id;
+        target.DisplayName = DisplayName;
+        target.ExecutablePath = ExecutablePath;
+        target.WorkingDirectoryModel = WorkingDirectoryModel;
+        target.Arguments = Arguments;
+        target.VerifiedEngineProtocols = VerifiedEngineProtocols is null ? null : new(VerifiedEngineProtocols);
+    }
 }

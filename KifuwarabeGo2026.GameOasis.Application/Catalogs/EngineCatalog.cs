@@ -10,13 +10,27 @@ public interface IEngineCatalogFormat<TProfile> where TProfile : EngineRegistrat
 {
     TProfile Normalize(TProfile profile, string directory);
     TProfile Copy(TProfile profile);
+    TProfile WithRegistration(EngineRegistration registration, TProfile? existing);
     EngineCatalogReadResult<TProfile> Read(ICatalogDocumentStore store, string path);
     void Write(ICatalogDocumentStore store, string path, IReadOnlyList<TProfile> profiles);
     void Maintain(ICatalogDocumentStore store, string path);
 }
 
+/// <summary>Identifies a registration copy whose format-specific settings are inherited from an existing engine.</summary>
+public sealed record EngineRegistrationCopy(string SourceId, string TargetId);
+
+/// <summary>The lobby only sees the common registration fields, regardless of the persisted format.</summary>
+public interface IEngineRegistrationCatalog
+{
+    string ListPath { get; }
+    IReadOnlyList<EngineRegistration> Registrations { get; }
+    bool DuplicateIdsRepaired { get; }
+    void SaveRegistrations(IEnumerable<EngineRegistration> registrations, EngineRegistrationCopy? copy = null);
+    void CopyTo(string targetPath);
+}
+
 /// <summary>Persistent engine registration, independent of game-specific participation settings.</summary>
-public sealed class EngineCatalog<TProfile> where TProfile : EngineRegistration
+public sealed class EngineCatalog<TProfile> : IEngineRegistrationCatalog where TProfile : EngineRegistration
 {
     private readonly ICatalogDocumentStore _store;
     private readonly IEngineCatalogFormat<TProfile> _format;
@@ -33,9 +47,10 @@ public sealed class EngineCatalog<TProfile> where TProfile : EngineRegistration
     }
 
     public string ListPath { get; }
-    public IReadOnlyList<TProfile> Profiles { get; }
+    public IReadOnlyList<TProfile> Profiles { get; private set; }
     public bool RequiresSave { get; }
     public bool DuplicateIdsRepaired { get; }
+    public IReadOnlyList<EngineRegistration> Registrations => Profiles.Select(profile => profile.ToRegistration()).ToArray();
 
     public static EngineCatalog<TProfile> LoadFromDefaultLocation(ICatalogDocumentStore store, string listPath,
         string? developmentListPath, IEnumerable<TProfile> releaseDefaultProfiles, string releaseDefaultDirectory,
@@ -79,5 +94,26 @@ public sealed class EngineCatalog<TProfile> where TProfile : EngineRegistration
         var directory = Path.GetDirectoryName(ListPath) ?? AppContext.BaseDirectory;
         var entries = profiles.Select(profile => _format.Normalize(profile, directory)).ToArray();
         _format.Write(_store, ListPath, entries);
+        Profiles = entries;
     }
+
+    public void SaveRegistrations(IEnumerable<EngineRegistration> registrations, EngineRegistrationCopy? copy = null)
+    {
+        var entries = registrations.Select(registration => registration.ToRegistration()).ToArray();
+        var existing = _format.Read(_store, ListPath).Profiles.ToDictionary(profile => profile.Id, StringComparer.Ordinal);
+        if (copy is { } requested && (requested.SourceId == requested.TargetId || !entries.Any(entry => entry.Id == requested.TargetId) ||
+            (!existing.ContainsKey(requested.SourceId) && !existing.ContainsKey(requested.TargetId))))
+            throw new InvalidOperationException("Invalid engine registration copy.");
+
+        var profiles = entries.Select(entry =>
+        {
+            var previous = existing.GetValueOrDefault(entry.Id);
+            if (previous is null && copy is { } requestedCopy && requestedCopy.TargetId == entry.Id)
+                previous = existing.GetValueOrDefault(requestedCopy.SourceId);
+            return _format.WithRegistration(entry, previous);
+        }).ToArray();
+        Save(profiles);
+    }
+
+    public void CopyTo(string targetPath) => Load(_store, targetPath, _format).Save(_format.Read(_store, ListPath).Profiles);
 }
