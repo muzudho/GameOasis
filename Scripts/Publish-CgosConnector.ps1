@@ -29,7 +29,6 @@ Archive-Package $connector "CGOS-Connector-v$version-win-x64.zip"
 if ($IncludeAllInOne) {
     $all = Join-Path $output 'GameOasis-Go-AllInOne'
     Publish-Project 'KifuwarabeGo2026.GameOasis.Gui.Windows/KifuwarabeGo2026.GameOasis.Gui.Windows.csproj' $all
-    Publish-Project 'OasisGo/KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows/KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj' $all
     Publish-Project 'KifuwarabeGo2026.LobbyEngine.JsonLinesHost/KifuwarabeGo2026.LobbyEngine.JsonLinesHost.csproj' (Join-Path $all 'Tools/LobbyEngine')
     Publish-Project 'OasisGo/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj' $all
     Copy-Item -LiteralPath (Join-Path $all 'KifuwarabeGo2026.GameOasis.Gui.Windows.exe') -Destination (Join-Path $all 'GameOasis.exe')

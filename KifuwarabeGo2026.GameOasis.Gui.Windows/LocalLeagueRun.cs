@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using global::GameOasis.Shared.GameRecords;
 using global::GameOasis.Shared.LocalApplications;
 using KifuwarabeGo2026.GameOasis.Application.Runtime;
+using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Windows;
 
 internal static class LocalLeagueRun
 {
@@ -108,7 +109,9 @@ internal static class LocalLeagueRun
                 }
 
                 var result = preparationError is null
-                    ? await PlayAsync(LeagueEventStore.MatchPath(id), reservation.Executable, state.Archive!, schedule[index], index + 1, token)
+                    ? await PlayAsync(LeagueEventStore.MatchPath(id),
+                        GoPlayRoomHostProcessStartInfoFactory.ResolveLeagueExecutable(reservation.GameKey, reservation.Executable),
+                        state.Archive!, schedule[index], index + 1, token)
                     : new LeagueGameResult(null, null, preparationError.Message, FileOperationFailed: true);
                 state = state with { Results = [.. state.Results, new LeagueCompletedGame(index + 1, result)] };
                 if (result.Outcome is null && !result.FileOperationFailed)

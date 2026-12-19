@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -220,12 +219,6 @@ internal sealed class LocalLeagueWindow : Game
     {
         problem = null;
         var byGame = new Dictionary<string, Provider>();
-        if (Environment.ProcessPath is { } executable)
-        {
-            if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-                executable = Assembly.GetEntryAssembly()!.Location;
-            byGame.Add("Go", new(Games[0], executable));
-        }
         try
         {
             var catalog = new LocalApplicationCatalog(Path.Combine(LobbyDataDirectory.Root, "local-applications.local.json"));
@@ -245,6 +238,8 @@ internal sealed class LocalLeagueWindow : Game
         {
             problem = error.Message;
         }
+        var bundledGo = GoPlayRoomHostProcessStartInfoFactory.ResolveExecutable();
+        if (File.Exists(bundledGo)) byGame.TryAdd("Go", new(Games[0], bundledGo));
         return Games.Where(game => byGame.ContainsKey(game.Key)).Select(game => byGame[game.Key]).ToArray();
     }
 

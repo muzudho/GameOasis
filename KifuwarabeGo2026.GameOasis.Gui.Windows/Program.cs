@@ -40,8 +40,8 @@ internal static class Program
 
         if (args is [global::GameOasis.Shared.LocalApplications.LeagueGameRequest.Command, var leagueJob])
         {
-            Environment.ExitCode = global::GameOasis.Shared.LocalApplications.LocalLeague.RunMatch(
-                leagueJob, GoLeagueMatchService.Play).GetAwaiter().GetResult();
+            // Compatibility with callers that used the old GUI executable as the Go service.
+            Environment.ExitCode = GoPlayRoomHostProcessStartInfoFactory.ForwardLeagueMatch(leagueJob);
             return;
         }
 

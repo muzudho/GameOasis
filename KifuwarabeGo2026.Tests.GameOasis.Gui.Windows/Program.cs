@@ -112,6 +112,20 @@ internal static class Program
             Require(startInfo.ArgumentList.Count == 1 && File.Exists(startInfo.ArgumentList[0]),
                 "The Windows Lobby resolved a missing development Go Play Room Host assembly.");
 
+        var goHost = GoPlayRoomHostProcessStartInfoFactory.ResolveExecutable();
+        Require(File.Exists(goHost), "The bundled OasisGo league provider was not built.");
+        foreach (var oldName in new[] { "GameOasis.exe", "KifuwarabeGo2026.Gui.exe", "KifuwarabeGo2026.GameOasis.Gui.Windows.dll" })
+            Require(GoPlayRoomHostProcessStartInfoFactory.ResolveLeagueExecutable("Go", oldName) == goHost,
+                "An old Go reservation must use the new OasisGo service.");
+        Require(GoPlayRoomHostProcessStartInfoFactory.ResolveLeagueExecutable("Shogi", "GameOasis.exe") == "GameOasis.exe" &&
+            GoPlayRoomHostProcessStartInfoFactory.ResolveLeagueExecutable("Go", "custom-go.exe") == "custom-go.exe",
+            "External league providers must retain their registered executable.");
+        var leagueRequest = Path.Combine(Path.GetTempPath(), "league-request.json");
+        var leagueStart = GoPlayRoomHostProcessStartInfoFactory.CreateLeagueMatch(leagueRequest);
+        Require(leagueStart.ArgumentList[^2] == global::GameOasis.Shared.LocalApplications.LeagueGameRequest.Command &&
+            leagueStart.ArgumentList[^1] == leagueRequest && leagueStart.WorkingDirectory == Path.GetDirectoryName(goHost),
+            "The compatibility route must forward the common league command to OasisGo.");
+
         try
         {
             GoPlayRoomHostProcessStartInfoFactory.Create(request with { RoomTypeId = PlayRoomIds.Review });

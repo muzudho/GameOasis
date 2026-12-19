@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.MatchRunner.Go\KifuwarabeGo2026.Reference.MatchRunner.Go.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows\KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj" ReferenceOutputAssembly="false" />
     <EmbeddedResource Include="..\KifuwarabeGo2026.GameOasis.Gui\Icon.ico">
       <Link>Icon.ico</Link>
       <LogicalName>Icon.ico</LogicalName>
@@ -48,6 +49,16 @@
   <ItemGroup>
     <InternalsVisibleTo Include="KifuwarabeGo2026.Tests.GameOasis.Gui.Windows" />
   </ItemGroup>
+  <Target Name="PublishGoPlayRoom" AfterTargets="Publish">
+    <PropertyGroup>
+      <GoPlayRoomProject>$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows\KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj</GoPlayRoomProject>
+      <GoPlayRoomPublishDir>$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))</GoPlayRoomPublishDir>
+      <GoPlayRoomArtifactsArgument Condition="'$(UseArtifactsOutput)' == 'true' And '$(ArtifactsPath)' != ''">--artifacts-path &quot;$(ArtifactsPath)&quot;</GoPlayRoomArtifactsArgument>
+    </PropertyGroup>
+    <Message Text="Publishing OasisGo play room and league service to $(GoPlayRoomPublishDir)" Importance="High" />
+    <Exec Condition="'$(RuntimeIdentifier)' == ''" Command="dotnet publish &quot;$(GoPlayRoomProject)&quot; --configuration $(Configuration) --framework net8.0 --self-contained $(SelfContained) -p:DebugType=$(DebugType) -p:DebugSymbols=$(DebugSymbols) --output &quot;$(GoPlayRoomPublishDir)&quot; $(GoPlayRoomArtifactsArgument)" />
+    <Exec Condition="'$(RuntimeIdentifier)' != ''" Command="dotnet publish &quot;$(GoPlayRoomProject)&quot; --configuration $(Configuration) --framework net8.0 --runtime $(RuntimeIdentifier) --self-contained $(SelfContained) -p:DebugType=$(DebugType) -p:DebugSymbols=$(DebugSymbols) --output &quot;$(GoPlayRoomPublishDir)&quot; $(GoPlayRoomArtifactsArgument)" />
+  </Target>
   <Target Name="PublishCgosCommunication" AfterTargets="Publish">
     <PropertyGroup>
       <CgosCommunicationProject>$(OasisGoRoot)OasisGo.Connectors.Cgos.Host\OasisGo.Connectors.Cgos.Host.csproj</CgosCommunicationProject>
