@@ -42,8 +42,9 @@ static (PlayRoomProcessResponse Response, string? SessionId, ContractDocument? P
         {
             if (sessionId is not null) throw new InvalidOperationException("Board Editorは既に開いています。");
             var launch = Read<PlayRoomLaunchRequest>(request);
-            if (launch.Version != 1 || launch.RoomTypeId != PlayRoomIds.BoardEditor || launch.GameId != GameOasisOfficialNames.Go)
-                throw new InvalidDataException("この実装は囲碁Board Editor起動要求だけを受理します。");
+            if (launch.Version != 1 || launch.RoomTypeId != PlayRoomIds.BoardEditor || string.IsNullOrWhiteSpace(launch.GameId) ||
+                string.IsNullOrWhiteSpace(launch.PlaySpaceTypeId.Value))
+                throw new InvalidDataException("Board Editor起動要求が不正です。");
             position = launch.InitialPosition ?? throw new InvalidDataException("Board Editorの初期局面文書がありません。");
             sessionId = Guid.NewGuid().ToString("N");
             result = new PlayRoomReady(launch.RequestId, sessionId, PlayRoomIds.BoardEditor);

@@ -1,34 +1,20 @@
 namespace KifuwarabeGo2026.LobbyGui.Application;
 
 /// <summary>Casual Appページの表示内容と、互換Hostへ委譲する画面種別を構成します。</summary>
-public static class LobbyCasualAppPresenter
+public static partial class LobbyCasualAppPresenter
 {
-    private const string ComingSoonMessage = "COMING SOON";
-    private const string ComingSoonDescription =
-        "問題集と問題一覧は、ここからディレクトリーのように開いていく予定です。";
+    static partial void AddBundledPresentations(List<LobbyCasualAppPresentation> presentations);
 
-    public static LobbyCasualAppPresentation? Create(LobbyPage page) => page switch
+    public static IReadOnlyList<LobbyCasualAppPresentation> Catalog { get; } = CreateCatalog();
+
+    private static IReadOnlyList<LobbyCasualAppPresentation> CreateCatalog()
     {
-        LobbyPage.CaptureGame => CreateProviderSelection(page, "ポン抜きゲーム", "CAPTURE GAME"),
-        LobbyPage.Tsumego => CreateComingSoon(page, "詰碁", "LIFE & DEATH"),
-        LobbyPage.NextMove => CreateComingSoon(page, "次の一手問題", "NEXT MOVE"),
-        _ => null,
-    };
+        var presentations = new List<LobbyCasualAppPresentation>();
+        AddBundledPresentations(presentations);
+        return presentations.AsReadOnly();
+    }
 
-    private static LobbyCasualAppPresentation CreateProviderSelection(
-        LobbyPage page,
-        string title,
-        string caption) =>
-        new(page, title, caption, CreateBreadcrumb(caption), LobbyCasualAppContent.ProviderSelection, null, null);
-
-    private static LobbyCasualAppPresentation CreateComingSoon(
-        LobbyPage page,
-        string title,
-        string caption) =>
-        new(page, title, caption, CreateBreadcrumb(caption), LobbyCasualAppContent.ComingSoon,
-            ComingSoonMessage, ComingSoonDescription);
-
-    private static string CreateBreadcrumb(string caption) => $"HOME  >  CASUAL APPS  >  {caption}";
+    public static LobbyCasualAppPresentation? Create(LobbyPage page) => Catalog.FirstOrDefault(item => item.Page == page);
 }
 
 public sealed record LobbyCasualAppPresentation(

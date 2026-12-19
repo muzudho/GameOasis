@@ -11,14 +11,9 @@ public sealed class LobbyNavigationController
 
     public bool TryOpenCasualApp(int appIndex)
     {
-        CurrentPage = appIndex switch
-        {
-            0 => LobbyPage.CaptureGame,
-            1 => LobbyPage.Tsumego,
-            2 => LobbyPage.NextMove,
-            _ => CurrentPage,
-        };
-        return appIndex is >= 0 and <= 2;
+        if (appIndex < 0 || appIndex >= LobbyCasualAppPresenter.Catalog.Count) return false;
+        CurrentPage = LobbyCasualAppPresenter.Catalog[appIndex].Page;
+        return true;
     }
 }
 

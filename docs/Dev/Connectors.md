@@ -18,6 +18,12 @@ removed after restart; only an absent registration document triggers initial
 bundled registration. Moving a package requires re-registering its new path.
 The manifest and executable are checked again before starting a connection.
 
+The optional `logFolder` is a single folder name under the Game Oasis log root.
+Connectors that write logs under that root can declare it to appear in the
+application settings LOG page. Existing bundled registrations inherit the
+declaration supplied by their package integration. Connectors with their own
+independent log locations can omit the field.
+
 Bundled registration defaults, the bundled GUI manifest lookup, and the
 connector-specific host services are supplied by the game integration. OasisGo
 supplies the CGOS registration and its legacy update publisher. The registration

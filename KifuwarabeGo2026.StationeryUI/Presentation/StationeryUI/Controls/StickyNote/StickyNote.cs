@@ -19,8 +19,17 @@ public sealed class StickyNote
         IReadOnlyList<string> bodyLines,
         int bodyLineSpacing = 40,
         Rectangle? anchorBounds = null)
+        : this(kind.ToString(), connectorStart, accentColor, borderColor, heading, bodyLines, bodyLineSpacing, anchorBounds)
     {
         Kind = kind;
+    }
+
+    public StickyNote(string kind, Vector2 connectorStart, Color accentColor, Color borderColor,
+        string heading, IReadOnlyList<string> bodyLines, int bodyLineSpacing = 40, Rectangle? anchorBounds = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(kind);
+        KindId = kind;
+        Kind = (StickyNoteKind)(-1);
         ConnectorStart = connectorStart;
         AccentColor = accentColor;
         BorderColor = borderColor;
@@ -31,6 +40,7 @@ public sealed class StickyNote
     }
 
     public StickyNoteKind Kind { get; }
+    public string KindId { get; }
     public Vector2 ConnectorStart { get; }
     public Color AccentColor { get; }
     public Color BorderColor { get; }
@@ -41,11 +51,13 @@ public sealed class StickyNote
     public Rectangle Bounds { get; private set; }
     public Vector2 ConnectorEnd { get; private set; }
 
-    public bool TryPlace(StickyNoteScreenId screen)
+    public bool TryPlace(StickyNoteScreenId screen) => TryPlace(screen.ToString());
+
+    public bool TryPlace(string screen)
     {
         if (!StickyNotePlacementStrategies.TryGetPlacement(
                 screen,
-                Kind,
+                KindId,
                 new StickyNotePlacementContext(ConnectorStart, AnchorBounds),
                 out var placement))
             return false;

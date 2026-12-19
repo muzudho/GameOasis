@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 /// <summary>エントリーとクライアントIDを選択するダイアログのUIを所有します。</summary>
 public sealed class SelectEntryScreen
 {
+    public const int PageSize = 6;
     public static SelectEntryScreen Default { get; } = new();
 
     private SelectEntryScreen()

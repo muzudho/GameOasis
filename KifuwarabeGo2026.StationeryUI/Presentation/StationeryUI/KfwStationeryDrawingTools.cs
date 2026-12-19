@@ -217,4 +217,12 @@ public sealed class KfwStationeryDrawingTools : StationeryDrawingTools
         if (!note.TryPlace(_getStickyNoteScreen())) return;
         note.Draw(new StickyNoteDrawingCallbacks(DrawLine, FillRectangle, DrawRectangle, DrawDynamicText));
     }
+
+    public void DrawStickyNote(string screen, string kind, Vector2 connectorStart, Color accent, Color borderColor,
+        string heading, IReadOnlyList<string> bodyLines, int bodyLineSpacing = 40, Rectangle? anchorBounds = null)
+    {
+        var note = new StickyNote(kind, connectorStart, accent, borderColor, heading, bodyLines, bodyLineSpacing, anchorBounds);
+        if (!note.TryPlace(screen)) return;
+        note.Draw(new StickyNoteDrawingCallbacks(DrawLine, FillRectangle, DrawRectangle, DrawDynamicText));
+    }
 }

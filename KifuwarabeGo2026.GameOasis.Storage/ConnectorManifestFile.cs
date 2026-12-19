@@ -32,14 +32,17 @@ public static class ConnectorManifestFile
             throw new InvalidDataException("The manifest executable must match the selected .exe in the same folder.");
         if (data.UpdateSource is not null && !ConnectorUpdateSources.IsValid(data.UpdateSource))
             throw new InvalidDataException("Invalid GitHub update source in connector.json.");
+        if (data.LogFolder is not null && !ConnectorRegistrationCatalog.IsValidLogFolder(data.LogFolder))
+            throw new InvalidDataException("logFolder must be a single folder name relative to the application log root.");
         return new(data.Id, data.DisplayName, data.Protocol!)
         {
             Version = data.Version, Transport = data.Transport!, ExecutablePath = executable,
             ManifestPath = manifest, UpdateSource = data.UpdateSource, GameRecordFolders = data.GameRecordFolders,
             GameRecordFolderKey = data.GameRecordFolderKey,
+            LogFolder = data.LogFolder,
         };
     }
     private sealed record Manifest(int SchemaVersion, string Id, string DisplayName, string Version,
         string Executable, string Protocol, string Transport, ConnectorUpdateSource? UpdateSource,
-        GameRecordFolderSource? GameRecordFolders, string? GameRecordFolderKey);
+        GameRecordFolderSource? GameRecordFolders, string? GameRecordFolderKey, string? LogFolder);
 }

@@ -50,7 +50,7 @@ internal sealed class LocalLeagueWindow : Game
     private static readonly int[] Jitters = [0, 10, 30, 60, 120, 300];
     private const int PlayerPageSize = 5;
     private const int FixturePageSize = 7;
-    private const int PickerPageSize = 6;
+    private const int PickerPageSize = SelectEntryScreen.PageSize;
     private const int GamePageSize = 4;
     private static readonly TimeSpan BatchProtocolTimeout = TimeSpan.FromSeconds(20);
     private static readonly Color Muted = new(180, 195, 195);
@@ -410,9 +410,9 @@ internal sealed class LocalLeagueWindow : Game
             RefreshEntryChoices(candidate);
             return false;
         }
-        if (GtpEngineExecutableGuard.IsGuiApplication(launch.Executable, launch.Arguments))
+        if (EngineExecutableGuard.IsGuiApplication(launch.Executable, launch.Arguments))
         {
-            protocolMessage = GtpEngineExecutableGuard.GuiSelectedMessage;
+            protocolMessage = EngineExecutableGuard.GuiSelectedMessage;
             return false;
         }
         var selectedProvider = provider!;
@@ -808,25 +808,28 @@ internal sealed class LocalLeagueWindow : Game
             new(box.X + 36, box.Y + 32, 860, 62), Color.White, .64f);
         draw.FillRectangle(entryScreen.EntryListBounds, new Color(15, 20, 26));
         draw.DrawRectangle(entryScreen.EntryListBounds, 1, new Color(67, 84, 92));
-        for (var slot = 0; slot < PickerPageSize; slot++)
+        if (picker == Picker.Entry)
         {
-            var index = pickerPage * PickerPageSize + slot;
-            if (index >= PickerCount) break;
-            var row = entryScreen.GetEntryItemBounds(slot);
-            if (picker == Picker.Entry)
+            var start = pickerPage * PickerPageSize;
+            var cards = selectionChoices.Skip(start).Take(PickerPageSize).Select((choice, slot) =>
             {
-                var choice = selectionChoices[index];
                 Color? statusColor = choice.Priority switch
                 {
                     0 => null,
                     3 => MissingExecutable,
                     _ => UnconfirmedEntry,
                 };
-                SelectEntryPresenter.DrawEntryCard(draw, row, mouse, choice.Candidate.Player.Name,
-                    choice.Status, isComputer: true, selected: index == pickerSelection, statusColor: statusColor);
-            }
-            else
+                return new EntryCardView(choice.Candidate.Player.Name, choice.Status, true, start + slot == pickerSelection, statusColor);
+            }).ToArray();
+            SelectEntryPresenter.DrawEntryCards(draw, entryScreen, cards, mouse);
+        }
+        else
+        {
+            for (var slot = 0; slot < PickerPageSize; slot++)
             {
+                var index = pickerPage * PickerPageSize + slot;
+                if (index >= PickerCount) break;
+                var row = entryScreen.GetEntryItemBounds(slot);
                 var saved = savedSetups[index];
                 var label = providers.FirstOrDefault(item => item.Game.GameKey == saved.Game)?.Game.DisplayName ?? saved.Game;
                 draw.DrawDataRowFrame(row, active: index == pickerSelection, hovered: row.Contains(mouse));

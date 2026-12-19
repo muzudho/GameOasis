@@ -42,6 +42,7 @@ public sealed class ApplicationSettingsScreen
         ShutterSoundTestButton = new Button(new Rectangle(1240, 614, 220, 54), "TEST", 0.34f);
         MatchAlarmSoundTestButton = new Button(new Rectangle(1240, 734, 220, 54), "TEST", 0.34f);
         LogRootLink = CreateLink(new Rectangle(440, 374, 1070, 58), "BROWSE");
+        NextLogFoldersButton = new Button(new Rectangle(1380, 478, 130, 42), "NEXT", 0.30f);
         RecordFoldersButton = new Button(new Rectangle(458, 376, 540, 60), "棋譜保存サービス", 0.37f);
         ScreenshotFolderLink = CreateLink(new Rectangle(440, 370, 1070, 70), "BROWSE");
         ApplicationSettingsFileLink = CreateLink(new Rectangle(440, 374, 1070, 70), "OPEN");
@@ -65,6 +66,9 @@ public sealed class ApplicationSettingsScreen
     public Button ShutterSoundTestButton { get; }
     public Button MatchAlarmSoundTestButton { get; }
     public LinkUnderline LogRootLink { get; }
+    public Button NextLogFoldersButton { get; }
+    private int _logFolderPage;
+    public void NextLogFolderPage(int count) => _logFolderPage = (_logFolderPage + 1) % Math.Max(1, (count + 1) / 2);
     public Button RecordFoldersButton { get; }
     public LinkUnderline ScreenshotFolderLink { get; }
     public LinkUnderline ApplicationSettingsFileLink { get; }
@@ -101,7 +105,7 @@ public sealed class ApplicationSettingsScreen
     public void Draw(KfwStationeryDrawingTools drawingContext, Point mousePosition, ApplicationSettingsPage page,
         string logRoot, string screenshotSaveDirectory,
         string applicationSettingsPath, string engineSettingsPath,
-        IReadOnlyList<string> logFiles, int selectedIndex, string message)
+        IReadOnlyList<string> logFiles, int selectedIndex, string message, IReadOnlyList<string>? connectorLogFolders = null)
     {
         var mousePoint = drawingContext.ToVirtualPoint(mousePosition);
         drawingContext.Begin();
@@ -120,7 +124,16 @@ public sealed class ApplicationSettingsScreen
             drawingContext.DrawVerticalResultSection(new Rectangle(440, 354, 1070, 180), "ROOT FOLDER", new Color(67, 112, 118));
             DrawValueField(drawingContext, "LogRoot", logRoot, LogRootLink, mousePoint);
             drawingContext.DrawFittedText("GUI   " + Path.Combine(logRoot, "Gui"), new Rectangle(440, 452, 1050, 24), new Color(180, 195, 195), 0.30f);
-            drawingContext.DrawFittedText("CGOS  " + Path.Combine(logRoot, "Cgos"), new Rectangle(440, 480, 1050, 24), new Color(180, 195, 195), 0.30f);
+            var folders = connectorLogFolders ?? [];
+            var pageCount = Math.Max(1, (folders.Count + 1) / 2);
+            _logFolderPage = Math.Clamp(_logFolderPage, 0, pageCount - 1);
+            for (var index = 0; index < 2 && _logFolderPage * 2 + index < folders.Count; index++)
+                drawingContext.DrawFittedText(folders[_logFolderPage * 2 + index], new Rectangle(440, 480 + index * 26, pageCount > 1 ? 920 : 1050, 24), new Color(180, 195, 195), 0.30f);
+            if (pageCount > 1)
+            {
+                NextLogFoldersButton.Label = $"{_logFolderPage + 1}/{pageCount} >";
+                NextLogFoldersButton.Draw(mousePoint, drawingContext);
+            }
             drawingContext.DrawVerticalResultSection(new Rectangle(440, 548, 1070, 282), "RECENT GUI LOGS", new Color(76, 91, 126));
             for (var index = 0; index < logFiles.Count; index++)
             {

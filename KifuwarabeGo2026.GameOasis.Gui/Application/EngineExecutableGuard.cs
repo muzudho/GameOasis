@@ -2,13 +2,14 @@ namespace KifuwarabeGo2026.GameOasis.Gui.Application;
 
 using System;
 using System.IO;
+using KifuwarabeGo2026.GameOasis.Application.Profiles;
 
-/// <summary>GUI自身をGTPエンジンとして起動しないための事前検査です。</summary>
-public static class GtpEngineExecutableGuard
+/// <summary>GUI自身を思考エンジンとして起動しないための事前検査です。</summary>
+public static class EngineExecutableGuard
 {
-    public const string GuiSelectedMessage = "This is the GUI. Select KifuwarabeGo2026.Engine.exe.";
+    public const string GuiSelectedMessage = "This is the Game Oasis GUI. Select an engine executable.";
 
-    public static bool IsGuiApplication(GtpEngineProfile profile) =>
+    public static bool IsGuiApplication(EngineRegistration profile) =>
         IsGuiApplication(profile.ExecutablePath, profile.Arguments);
 
     public static bool IsGuiApplication(string executablePath, string arguments = "")
@@ -29,7 +30,7 @@ public static class GtpEngineExecutableGuard
         }
     }
 
-    public static string? FindRuntimeSpecificSibling(GtpEngineProfile profile)
+    public static string? FindRuntimeSpecificSibling(EngineRegistration profile)
     {
         try
         {
@@ -49,7 +50,8 @@ public static class GtpEngineExecutableGuard
     {
         var fileName = Path.GetFileName(path);
         return fileName.Contains("KifuwarabeGo2026.GameOasis.Gui", StringComparison.OrdinalIgnoreCase) ||
-               fileName.Equals("KifuwarabeGo2026.exe", StringComparison.OrdinalIgnoreCase);
+               fileName.Equals("KifuwarabeGo2026.exe", StringComparison.OrdinalIgnoreCase) ||
+               fileName.Equals("GameOasis.exe", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool ContainsGuiAssemblyArgument(string arguments) =>

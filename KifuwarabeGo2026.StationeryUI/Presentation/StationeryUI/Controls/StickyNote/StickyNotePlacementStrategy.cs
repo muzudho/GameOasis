@@ -54,40 +54,79 @@ public interface IStickyNotePlacementStrategy
 /// パンくずに対応する画面IDから、案内付箋の表示位置を一意に解決します。
 /// 組み合わせが未登録なら非表示にするため、新画面追加時に付箋が漏れて表示されません。
 /// </summary>
-public static class StickyNotePlacementStrategies
+public static partial class StickyNotePlacementStrategies
 {
-    private static readonly IReadOnlyDictionary<(StickyNoteScreenId Screen, StickyNoteKind Kind), IStickyNotePlacementStrategy> Strategies =
-        new Dictionary<(StickyNoteScreenId, StickyNoteKind), IStickyNotePlacementStrategy>
+    static partial void AddBundledPlacements(Dictionary<(string Screen, string Kind), IStickyNotePlacementStrategy> strategies);
+
+    private static readonly Dictionary<(string Screen, string Kind), IStickyNotePlacementStrategy> Strategies = CreateBuiltInPlacements();
+
+    private static (string Screen, string Kind) Key(StickyNoteScreenId screen, StickyNoteKind kind) => (screen.ToString(), kind.ToString());
+
+    private static Dictionary<(string Screen, string Kind), IStickyNotePlacementStrategy> CreateBuiltInPlacements()
+    {
+        var strategies = new Dictionary<(string, string), IStickyNotePlacementStrategy>
         {
-            [(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleFormalAppsHint)] = Fixed(new Rectangle(70, 270, 390, 190), bounds => new Vector2(bounds.Right, bounds.Center.Y)),
-            [(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleCasualAppsHint)] = Fixed(new Rectangle(1412, 270, 420, 190), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
-            [(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleLocalMatchHint)] = Fixed(new Rectangle(70, 370, 400, 174), bounds => new Vector2(bounds.Right, bounds.Center.Y)),
-            [(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleOnlineMatchHint)] = Fixed(new Rectangle(70, 554, 400, 174), bounds => new Vector2(bounds.Right, bounds.Center.Y)),
-            [(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleSettingsHint)] = Fixed(new Rectangle(1412, 760, 400, 160), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
-            [(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleUpdateHint)] = Fixed(new Rectangle(1412, 760, 400, 160), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
-            [(StickyNoteScreenId.TitleHome, StickyNoteKind.TitlePonnukiPreview)] = Fixed(new Rectangle(1412, 390, 420, 174), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
-            [(StickyNoteScreenId.TitlePonnukiProviderSelection, StickyNoteKind.AppProviderEngineHint)] = Fixed(new Rectangle(1412, 420, 420, 146), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
-            [(StickyNoteScreenId.CgosConnection, StickyNoteKind.CgosEngineCommandHint)] = Fixed(new Rectangle(1650, 390, 240, 210), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
-            [(StickyNoteScreenId.EntryProfileEdit, StickyNoteKind.EntryProfileFieldHint)] = Fixed(new Rectangle(1452, 418, 408, 122), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
-            [(StickyNoteScreenId.ClientIdentityEdit, StickyNoteKind.ClientIdentityHandleHint)] = Fixed(new Rectangle(1452, 418, 408, 122), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
-            [(StickyNoteScreenId.QuickClientIdentitySelection, StickyNoteKind.QuickClientIdentityHandleHint)] = Fixed(new Rectangle(560, 824, 800, 130), bounds => new Vector2(bounds.Center.X, bounds.Top)),
-            [(StickyNoteScreenId.GtpEngineSelection, StickyNoteKind.GtpEnginePathHint)] = AtScreenBottom(),
-            [(StickyNoteScreenId.TournamentRulesSelection, StickyNoteKind.TournamentRulesPathHint)] = AtScreenBottom(),
-            [(StickyNoteScreenId.RecordFolders, StickyNoteKind.RecordFolderHelp)] = Fixed(
+            [Key(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleFormalAppsHint)] = Fixed(new Rectangle(70, 270, 390, 190), bounds => new Vector2(bounds.Right, bounds.Center.Y)),
+            [Key(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleCasualAppsHint)] = Fixed(new Rectangle(1412, 270, 420, 190), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
+            [Key(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleLocalMatchHint)] = Fixed(new Rectangle(70, 370, 400, 174), bounds => new Vector2(bounds.Right, bounds.Center.Y)),
+            [Key(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleOnlineMatchHint)] = Fixed(new Rectangle(70, 554, 400, 174), bounds => new Vector2(bounds.Right, bounds.Center.Y)),
+            [Key(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleSettingsHint)] = Fixed(new Rectangle(1412, 760, 400, 160), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
+            [Key(StickyNoteScreenId.TitleHome, StickyNoteKind.TitleUpdateHint)] = Fixed(new Rectangle(1412, 760, 400, 160), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
+            [Key(StickyNoteScreenId.EntryProfileEdit, StickyNoteKind.EntryProfileFieldHint)] = Fixed(new Rectangle(1452, 418, 408, 122), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
+            [Key(StickyNoteScreenId.ClientIdentityEdit, StickyNoteKind.ClientIdentityHandleHint)] = Fixed(new Rectangle(1452, 418, 408, 122), bounds => new Vector2(bounds.Left, bounds.Center.Y)),
+            [Key(StickyNoteScreenId.QuickClientIdentitySelection, StickyNoteKind.QuickClientIdentityHandleHint)] = Fixed(new Rectangle(560, 824, 800, 130), bounds => new Vector2(bounds.Center.X, bounds.Top)),
+            [("engine-selection", "engine-path-hint")] = AtScreenBottom(),
+            [Key(StickyNoteScreenId.TournamentRulesSelection, StickyNoteKind.TournamentRulesPathHint)] = AtScreenBottom(),
+            [Key(StickyNoteScreenId.RecordFolders, StickyNoteKind.RecordFolderHelp)] = Fixed(
                 new Rectangle(825, 200, 830, 176), bounds => new Vector2(bounds.Right - 230, bounds.Top)),
         };
+        AddBundledPlacements(strategies);
+        return strategies;
+    }
+
+    /// <summary>Registers a caller-owned placement for the lifetime of its returned handle.</summary>
+    public static IDisposable Register(string screen, string kind, IStickyNotePlacementStrategy strategy)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(screen);
+        ArgumentException.ThrowIfNullOrWhiteSpace(kind);
+        ArgumentNullException.ThrowIfNull(strategy);
+        lock (Strategies) Strategies.Add((screen, kind), strategy);
+        return new PlacementRegistration((screen, kind), strategy);
+    }
+
+    public static IDisposable RegisterFixed(string screen, string kind, Rectangle bounds, Func<Rectangle, Vector2> connectorEnd) =>
+        Register(screen, kind, Fixed(bounds, connectorEnd));
 
     public static bool TryGetPlacement(
         StickyNoteScreenId screen,
         StickyNoteKind kind,
         StickyNotePlacementContext context,
-        out StickyNotePlacement placement)
+        out StickyNotePlacement placement) => TryGetPlacement(screen.ToString(), kind.ToString(), context, out placement);
+
+    public static bool TryGetPlacement(string screen, string kind, StickyNotePlacementContext context, out StickyNotePlacement placement)
     {
-        if (Strategies.TryGetValue((screen, kind), out var strategy))
+        IStickyNotePlacementStrategy? strategy;
+        lock (Strategies) Strategies.TryGetValue((screen, kind), out strategy);
+        if (strategy is not null)
             return strategy.TryGetPlacement(context, out placement);
 
         placement = default;
         return false;
+    }
+
+    private sealed class PlacementRegistration((string Screen, string Kind) key, IStickyNotePlacementStrategy strategy) : IDisposable
+    {
+        private bool _disposed;
+        public void Dispose()
+        {
+            lock (Strategies)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                if (Strategies.TryGetValue(key, out var existing) && ReferenceEquals(existing, strategy))
+                    Strategies.Remove(key);
+            }
+        }
     }
 
     private static IStickyNotePlacementStrategy Fixed(Rectangle bounds, Func<Rectangle, Vector2> connectorEnd) =>

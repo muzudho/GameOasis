@@ -26,6 +26,7 @@ using KifuwarabeGo2026.LobbyEngine;
 using KifuwarabeGo2026.FormalAdapter.Gtp.PlayerEngine;
 using KifuwarabeGo2026.Reference.PlayerEngine.Go.GtpExtensions.Integration;
 using StationeryUI.MonoGame.Controls;
+using StationeryUI.MonoGame.Controls.StickyNote;
 using KifuwarabeGo2026.GameOasis.Gui.Sgf;
 using KifuwarabeGo2026.Reference.PlayerEngine.Go.GtpExtensions;
 using KifuwarabeGo2026.Reference.PlayerEngine.Go.GtpExtensions.Capabilities;
@@ -64,6 +65,7 @@ internal static class PortabilityChecks
 
     public static void Run()
     {
+        VerifyStickyNoteRegistration();
         LocalApplicationChecks.Run();
         TournamentRuleChecks.Run();
         EngineRegistrationChecks.Run();
@@ -3118,6 +3120,24 @@ internal static class PortabilityChecks
         var resultView = CgosPlayRoomViewStateAdapter.Create(observation);
         Require(resultView.Activity == GoPlayRoomActivity.GameOver && resultView.GameOverReason == "W+R",
             "The finished CGOS observation must project its result through the Go Play Room view boundary.");
+    }
+
+    private static void VerifyStickyNoteRegistration()
+    {
+        const string screen = "fixture.playroom";
+        const string kind = "fixture.help";
+        var bounds = new Rectangle(100, 200, 300, 400);
+        var context = new StickyNotePlacementContext(Vector2.Zero);
+        Require(!StickyNotePlacementStrategies.TryGetPlacement(screen, kind, context, out _), "Unregistered sticky notes are hidden");
+        var first = StickyNotePlacementStrategies.RegisterFixed(screen, kind, bounds, area => new Vector2(area.Left, area.Center.Y));
+        Require(StickyNotePlacementStrategies.TryGetPlacement(screen, kind, context, out var placement) && placement.Bounds == bounds,
+            "A playroom can register its own sticky note placement");
+        first.Dispose();
+        Require(!StickyNotePlacementStrategies.TryGetPlacement(screen, kind, context, out _), "Disposed sticky notes are no longer registered");
+        using var second = StickyNotePlacementStrategies.RegisterFixed(screen, kind, bounds, area => new Vector2(area.Right, area.Center.Y));
+        first.Dispose();
+        Require(StickyNotePlacementStrategies.TryGetPlacement(screen, kind, context, out placement) && placement.ConnectorEnd.X == bounds.Right,
+            "Disposing an old handle does not remove a later registration");
     }
 
     private static void Require(bool condition, string message)

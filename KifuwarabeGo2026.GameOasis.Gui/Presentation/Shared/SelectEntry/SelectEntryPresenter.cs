@@ -1,18 +1,15 @@
 namespace KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.SelectEntry;
 
-using KifuwarabeGo2026.GameOasis.Gui.Application;
-using KifuwarabeGo2026.Reference.PlayDomain.Go;
+using KifuwarabeGo2026.GameOasis.Application.Profiles;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.SelectEntry;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.CatalogOrder;
 using StationeryUI.MonoGame;
 using StationeryUI.MonoGame.Controls.Button;
 using static KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.SelectEntry.SelectEntryScreenBounds;
 
 /// <summary>［SELECT ENTRY］画面の表示と操作判定を担当します。</summary>
-public sealed class SelectEntryPresenter
+public sealed partial class SelectEntryPresenter
 {
     public static SelectEntryPresenter Default { get; } = new();
     private readonly HashSet<string> _visibleClientIdentityPasswords = new(StringComparer.Ordinal);
@@ -37,37 +34,26 @@ public sealed class SelectEntryPresenter
         return false;
     }
 
-    public void Draw(KfwStationeryDrawingTools drawingContext, GoAppSession session, Point mousePoint)
+    public void Draw(KfwStationeryDrawingTools drawingContext, SelectEntryView view, Point mousePoint)
     {
-        if (!session.IsPlayerSelectionDialogOpen) return;
         var screen = SelectEntryScreen.Default;
-        var management = session.PlayerSelectionPurpose == PlayerSelectionPurpose.Management;
-        var cgos = session.PlayerSelectionPurpose == PlayerSelectionPurpose.Cgos;
-        var order = session.PlayerSelectionOrder;
+        var management = view.Management;
         screen.SelectButton.Label = management ? "CLOSE" : "SELECT";
         screen.CancelButton.IsEnabled = !management;
-        var pageCount = Math.Max(1, (int)Math.Ceiling(session.EntryProfiles.Count / (double)GoAppSession.PlayerSelectionPageSize));
+        var pageCount = Math.Max(1, view.PageCount);
         screen.UpdateState(
-            management || session.CanCommitPlayerSelection,
-            session.PlayerDialogSelectionIndex >= 0,
-            session.CanDeleteSelectedEntryProfile,
-            session.EntryProfiles.Count > 1,
-            session.PlayerSelectionPageIndex > 0,
-            session.PlayerSelectionPageIndex < pageCount - 1);
+            management || view.CanSelect,
+            view.HasSelection,
+            view.CanDelete,
+            view.EntryCount > 1,
+            view.PageIndex > 0,
+            view.PageIndex < pageCount - 1);
         drawingContext.FillRectangle(new Rectangle(0, 0, drawingContext.ScreenWidth, drawingContext.ScreenHeight), new Color(0, 0, 0, 125));
         drawingContext.FillRectangle(new Rectangle(PlayerSelectionDialogBounds.X + 16, PlayerSelectionDialogBounds.Y + 18, PlayerSelectionDialogBounds.Width, PlayerSelectionDialogBounds.Height), new Color(0, 0, 0, 150));
         drawingContext.FillRectangle(PlayerSelectionDialogBounds, new Color(19, 24, 31, 250));
         drawingContext.DrawRectangle(PlayerSelectionDialogBounds, 2, new Color(116, 145, 146));
 
-        var targetLabel = session.PlayerSelectionPurpose == PlayerSelectionPurpose.Cgos
-            ? session.PlayerSelectionTargetStone == GoStone.Black ? "PLAYER 1" : "PRACTICE PLAYER"
-            : session.PlayerSelectionTargetStone == GoStone.Black ? "BLACK" : "WHITE";
-        var title = management
-            ? "ENTRY PROFILES"
-            : session.PlayerSelectionPurpose == PlayerSelectionPurpose.Cgos
-                ? $"ENTRY ({targetLabel})"
-                : $"SELECT ENTRY ({targetLabel})";
-        drawingContext.DrawText(title, new Vector2(PlayerSelectionDialogBounds.X + 34, PlayerSelectionDialogBounds.Y + 28), new Color(244, 238, 218), 0.78f);
+        drawingContext.DrawDynamicText(view.Title, new Rectangle(PlayerSelectionDialogBounds.X + 34, PlayerSelectionDialogBounds.Y + 12, 850, 62), new Color(244, 238, 218), .78f);
         drawingContext.DrawText(management ? "Add, edit, remove, and order match entry profiles." : "Select an entry profile for this player. Computer entries use a registered engine profile.", new Vector2(PlayerSelectionDialogBounds.X + 36, PlayerSelectionDialogBounds.Y + 88), new Color(180, 195, 195), 0.38f);
         if (!management) screen.CancelButton.Draw(mousePoint, drawingContext);
         screen.SelectButton.Draw(mousePoint, drawingContext);
@@ -75,29 +61,14 @@ public sealed class SelectEntryPresenter
         drawingContext.FillRectangle(PlayerSelectionListBounds, new Color(15, 20, 26));
         drawingContext.DrawRectangle(PlayerSelectionListBounds, 1, new Color(67, 84, 92));
         drawingContext.DrawText("ENTRY PROFILES", new Vector2(PlayerSelectionListBounds.X, PlayerSelectionListBounds.Y - 34), new Color(147, 244, 200), 0.34f);
-        if (session.EntryProfiles.Count == 0)
+        if (view.EntryCount == 0)
             drawingContext.DrawFittedText(management ? "NO ENTRY PROFILE - ADD ONE BELOW." : "NO ENTRY PROFILE - Register one from TITLE > ENTRY PROFILES.", new Rectangle(PlayerSelectionListBounds.X + 24, PlayerSelectionListBounds.Center.Y - 20, PlayerSelectionListBounds.Width - 48, 40), new Color(255, 211, 138), 0.34f);
-        var start = session.PlayerSelectionPageIndex * GoAppSession.PlayerSelectionPageSize;
-        for (var slot = 0; slot < GoAppSession.PlayerSelectionPageSize; slot++)
-        {
-            if (start + slot >= order.Count) break;
-            var index = order[start + slot];
-            var bounds = PlayerSelectionItemBounds(slot);
-            var selected = index == session.PlayerDialogSelectionIndex;
-            var player = session.EntryProfiles[index];
-            var detail = session.GetPlayerSelectionDetail(index);
-            var isComputer = player.Kind == EntryProfileKind.Computer;
-            var detailText = isComputer ? $"ENGINE: {detail}" : detail;
-            if (cgos && isComputer) detailText += $" / {session.CgosEntryProtocolStatus(index)}";
-            DrawEntryCard(drawingContext, bounds, mousePoint, player.DisplayName, detailText, isComputer, selected, management);
-        }
+        DrawEntryCards(drawingContext, screen, view.VisibleEntries, mousePoint, management);
 
         drawingContext.FillRectangle(PlayerSelectionClientIdentityListBounds, new Color(15, 20, 26));
         drawingContext.DrawRectangle(PlayerSelectionClientIdentityListBounds, 1, new Color(67, 84, 92));
         drawingContext.DrawText(management ? "HANDLE / PASSWORD / COMMENT" : "CLIENT IDENTITIES", new Vector2(PlayerSelectionClientIdentityListBounds.X, PlayerSelectionClientIdentityListBounds.Y - 34), new Color(147, 244, 200), 0.34f);
-        var identities = management
-            ? session.GetManagedPlayerClientIdentities()
-            : session.GetPlayerSelectionClientIdentities();
+        var identities = view.Identities;
         if (management)
         {
             var headingBounds = new Rectangle(PlayerSelectionClientIdentityListBounds.X + 16, PlayerSelectionClientIdentityListBounds.Y + 12, PlayerSelectionClientIdentityListBounds.Width - 32, 34);
@@ -112,7 +83,7 @@ public sealed class SelectEntryPresenter
                 ? GetManagementIdentityBounds(index)
                 : PlayerSelectionClientIdentityItemBounds(index);
             if (bounds.Bottom > PlayerSelectionClientIdentityListBounds.Bottom - 8) break;
-            var selected = index == session.ClientIdentityDialogSelectionIndex;
+            var selected = index == view.SelectedIdentityIndex;
             drawingContext.DrawDataRowFrame(bounds, active: !management && selected, hovered: !management && bounds.Contains(mousePoint));
             if (management)
             {
@@ -135,33 +106,35 @@ public sealed class SelectEntryPresenter
 
         if (management)
         {
-        screen.AddButton.Draw(mousePoint, drawingContext);
-        screen.DuplicateButton.Draw(mousePoint, drawingContext);
-        screen.EditButton.Draw(mousePoint, drawingContext);
-        screen.DeleteButton.Draw(mousePoint, drawingContext);
-        screen.OrderButton.Draw(mousePoint, drawingContext);
+            screen.AddButton.Draw(mousePoint, drawingContext);
+            screen.DuplicateButton.Draw(mousePoint, drawingContext);
+            screen.EditButton.Draw(mousePoint, drawingContext);
+            screen.DeleteButton.Draw(mousePoint, drawingContext);
+            screen.OrderButton.Draw(mousePoint, drawingContext);
         }
-        if (!management && session.PlayerDialogSelectionIndex >= 0 && session.PlayerDialogSelectionIndex < session.EntryProfiles.Count &&
-            session.EntryProfiles[session.PlayerDialogSelectionIndex].Kind == EntryProfileKind.Computer)
+        screen.MatchSettingsButton.IsEnabled = view.ShowMatchSettings;
+        if (view.ShowMatchSettings)
             screen.MatchSettingsButton.Draw(mousePoint, drawingContext);
-        if (cgos && session.CgosDialogEntryEngine is not null)
+        screen.CheckProtocolButton.IsEnabled = view.ProtocolCheck?.IsEnabled == true;
+        if (view.ProtocolCheck is { } check)
         {
-            screen.CheckProtocolButton.IsEnabled = !session.IsCgosEngineProtocolChecking;
-            screen.CheckProtocolButton.Label = session.IsCgosEngineProtocolChecking ? "確認中…" : "プロトコル再確認";
+            screen.CheckProtocolButton.Label = check.Label;
             screen.CheckProtocolButton.Draw(mousePoint, drawingContext);
         }
         screen.PreviousButton.Draw(mousePoint, drawingContext);
-        drawingContext.DrawFittedText($"{session.PlayerSelectionPageIndex + 1} / {pageCount}", PlayerSelectionPageNumberBounds, new Color(227, 224, 210), 0.44f);
+        drawingContext.DrawFittedText($"{view.PageIndex + 1} / {pageCount}", PlayerSelectionPageNumberBounds, new Color(227, 224, 210), 0.44f);
         screen.NextButton.Draw(mousePoint, drawingContext);
-        CatalogOrderPresenter.Default.Draw(drawingContext,
-            session.PlayerOrderEditor,
-            "PLAYERS",
-            mousePoint,
-            player => player.DisplayName,
-            player => player.Kind == EntryProfileKind.Computer
-                ? $"ENGINE: {session.GetEntryProfileSummary(player)}"
-                : session.GetEntryProfileSummary(player),
-            player => player.Kind == EntryProfileKind.Computer);
+    }
+
+    public static void DrawEntryCards(KfwStationeryDrawingTools drawingContext, SelectEntryScreen screen,
+        IReadOnlyList<EntryCardView> rows, Point mousePoint, bool management = false)
+    {
+        for (var slot = 0; slot < Math.Min(rows.Count, SelectEntryScreen.PageSize); slot++)
+        {
+            var row = rows[slot];
+            DrawEntryCard(drawingContext, screen.GetEntryItemBounds(slot), mousePoint, row.Name, row.Detail,
+                row.IsComputer, row.Selected, management, row.StatusColor);
+        }
     }
 
     public static void DrawEntryCard(KfwStationeryDrawingTools drawingContext, Rectangle bounds, Point mousePoint,

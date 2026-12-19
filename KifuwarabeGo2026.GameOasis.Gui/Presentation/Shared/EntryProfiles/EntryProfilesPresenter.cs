@@ -4,11 +4,9 @@ namespace KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.EntryProfiles;
 using KifuwarabeGo2026.GameOasis.Gui.Application;
 using StationeryUI.MonoGame.Controls.StickyNote;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.SelectEntry;
-using KifuwarabeGo2026.Reference.PlayDomain.Go;
 using Microsoft.Xna.Framework;
 using System;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.EntryProfiles;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.LocalMatch;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.RightSidePanel;
 using StationeryUI.MonoGame;
 using StationeryUI.MonoGame.Controls.ActionBadge;
@@ -16,7 +14,7 @@ using KifuwarabeGo2026.GameOasis.Gui.Presentation;
 using static KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.EntryProfiles.EntryProfilesScreenBounds;
 
 /// <summary>Player 選択欄と選択ダイアログの描画・当たり判定。</summary>
-public sealed class EntryProfilesPresenter
+public sealed partial class EntryProfilesPresenter
 {
     public static EntryProfilesPresenter Default { get; } = new();
     private readonly ActionBadgeComponent _editActionBadge = ActionBadgeComponent.Create("EDIT", Rectangle.Empty);
@@ -26,19 +24,17 @@ public sealed class EntryProfilesPresenter
     {
     }
 
-    public void DrawPanels(KfwStationeryDrawingTools drawingContext, GoAppSession session, Point mousePoint)
+    public void DrawPanels(KfwStationeryDrawingTools drawingContext, IClientIdentityEditorView session, Point mousePoint)
     {
         _drawingContext = drawingContext;
         DrawClientIdentityProfileEditPanel(session, mousePoint);
         DrawQuickClientIdentitySelectionPanel(session, mousePoint);
     }
 
-    public int GetLocalMatchHandleCaretIndex(KfwStationeryDrawingTools drawingContext, Point point, GoStone stone, string text, bool isPonnuki) =>
-        drawingContext.GetTextCaretIndex(point.X, text, LocalMatchScreen.Default.GetHandleTextBounds(stone, isPonnuki), 0.32f);
     public int GetClientIdentityProfileEditCaretIndex(KfwStationeryDrawingTools drawingContext, Point point, int index, ClientIdentityProfileEditField field, string text, bool isLocalMatch) =>
         drawingContext.GetTextCaretIndex(point.X, text, ClientIdentityProfileEditFieldTextBounds(index, field, isLocalMatch), 0.34f);
 
-    private void DrawClientIdentityProfileEditPanel(GoAppSession session, Point mousePoint)
+    private void DrawClientIdentityProfileEditPanel(IClientIdentityEditorView session, Point mousePoint)
     {
         if (session.IsClientIdentityProfileSelectionPanelOpen)
         {
@@ -54,45 +50,13 @@ public sealed class EntryProfilesPresenter
         DrawRect(bounds, 2, new Color(116, 145, 146));
         DrawText("EDIT CLIENT IDENTITY", new Vector2(bounds.X + 34, bounds.Y + 28), new Color(244, 238, 218), 0.68f);
         DrawDynamicOptionText("機械で扱えるフォーマットのプレイヤー情報を設定できます。", new Rectangle(bounds.X + 36, bounds.Y + 82, 860, 32), new Color(180, 195, 195), 0.34f);
-        var targets = session.GetPlayerClientIdentityProfiles(session.PlayerEditDraft.Id);
         profileEdit.DiscardButton.Draw(mousePoint, _stationeryDrawingContext);
         profileEdit.SaveButton.Draw(mousePoint, _stationeryDrawingContext);
         DrawClientIdentityProfileEditField(session, 0, ClientIdentityProfileEditField.LoginName, "HANDLE", mousePoint, false);
         DrawClientIdentityProfileEditField(session, 0, ClientIdentityProfileEditField.LoginPass, "PASSWORD", mousePoint, false);
         DrawClientIdentityProfileEditField(session, 0, ClientIdentityProfileEditField.Comment, "COMMENT", mousePoint, false);
     }
-#if false
-        for (var index = 0; index < targets.Count; index++)
-        {
-            // 編集画面には、操作対象の一件だけを表示する。選択リストは別画面へ分離する。
-            if (index != session.ClientIdentityProfileEditIndex) continue;
-            var target = targets[index];
-            var row = new Rectangle(bounds.X + 36, bounds.Y + 140 + index * 92, bounds.Width - 72, 78);
-            var isSelectedClientIdentity = index == session.ClientIdentityProfileEditIndex;
-            if (isSelectedClientIdentity)
-            {
-                DrawText("▶", new Vector2(row.X + 4, row.Y + 25), new Color(147, 244, 200), 0.34f);
-                DrawRect(row, 2, new Color(147, 244, 200));
-            }
-            if (isSelectedClientIdentity)
-            {
-                DrawClientIdentityProfileEditField(session, index, ClientIdentityProfileEditField.LoginName, "HANDLE", mousePoint, false);
-                DrawClientIdentityProfileEditField(session, index, ClientIdentityProfileEditField.LoginPass, "PASSWORD", mousePoint, false);
-                DrawFittedText($"CONNECTION: {session.ClientIdentityProfileEditConnectionDisplayName}", new Rectangle(row.X + 18, row.Y + 47, 920, 22), new Color(147, 244, 200), 0.28f);
-                if (session.IsClientIdentityProfileDefault(index))
-                    DrawFittedText("IN DEFAULT", new Rectangle(row.Right - 130, row.Y + 45, 110, 22), new Color(147, 244, 200), 0.28f);
-            }
-            else
-            {
-                DrawFittedText(target.DisplayName, new Rectangle(row.X + 18, row.Y + 10, 240, 28), Color.White, 0.46f);
-                DrawFittedText($"HANDLE: {target.LoginName}", new Rectangle(row.X + 280, row.Y + 10, 390, 28), new Color(180, 195, 195), 0.34f);
-                DrawFittedText(session.GetClientIdentityProfileConnectionDisplayName(target), new Rectangle(row.X + 280, row.Y + 42, 520, 24), new Color(147, 244, 200), 0.30f);
-            }
-        }
-    }
-
-#endif
-    private void DrawClientIdentityProfileSelectionPanel(GoAppSession session, Point mousePoint)
+    private void DrawClientIdentityProfileSelectionPanel(IClientIdentityEditorView session, Point mousePoint)
     {
         var bounds = new Rectangle(430, 150, 1080, 760);
         FillRect(new Rectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height), new Color(0, 0, 0, 150));
@@ -135,49 +99,15 @@ public sealed class EntryProfilesPresenter
         }
     }
 
-#if false
-    private void DrawClientIdentityProfileConnectionSelectionPanel(GoAppSession session, Point mousePoint)
-    {
-        DrawClientIdentityProfileEditField(session, 0, ClientIdentityProfileEditField.Comment, "COMMENT", mousePoint, false);
-
-        var connectionControls = EntryProfilesScreen.Default.ConnectionSelection;
-        connectionControls.UpdateState(session.ClientIdentityProfileConnectionSelectionPageIndex, session.ClientIdentityProfileConnectionSelectionPageCount);
-
-        FillRect(new Rectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height), new Color(0, 0, 0, 105));
-        FillRect(ClientIdentityProfileConnectionSelectionPanelBounds, new Color(19, 24, 31, 252));
-        DrawRect(ClientIdentityProfileConnectionSelectionPanelBounds, 2, new Color(116, 145, 146));
-        DrawText("SELECT ONLINE MATCH SERVER", new Vector2(542, 240), new Color(244, 238, 218), 0.50f);
-        DrawText("Choose the OnlineMatch (CGOS) server for this Client Identity.", new Vector2(544, 294), new Color(180, 195, 195), 0.28f);
-        connectionControls.CancelButton.Draw(mousePoint, _stationeryDrawingContext);
-        connectionControls.SelectButton.Draw(mousePoint, _stationeryDrawingContext);
-
-        for (var slot = 0; slot < GoAppSession.ClientIdentityProfileConnectionSelectionPageSize; slot++)
-        {
-            var index = session.ClientIdentityProfileConnectionSelectionPageIndex * GoAppSession.ClientIdentityProfileConnectionSelectionPageSize + slot;
-            if (index >= session.CgosConnectionProfiles.Count) break;
-            var connection = session.CgosConnectionProfiles[index];
-            var bounds = ClientIdentityProfileConnectionSelectionItemBounds(slot);
-            var selected = index == session.ClientIdentityProfileConnectionSelectionIndex;
-            DrawDataRowFrame(bounds, active: selected, hovered: bounds.Contains(mousePoint));
-            DrawFittedText(connection.DisplayName, new Rectangle(bounds.X + 20, bounds.Y + 10, bounds.Width - 40, 28), Color.White, 0.40f);
-            DrawFittedText($"{connection.Host}:{connection.Port}  /  {connection.Event}  /  {connection.Round}".Trim(), new Rectangle(bounds.X + 20, bounds.Y + 43, bounds.Width - 40, 22), new Color(180, 195, 195), 0.26f);
-        }
-
-        DrawFittedText($"PAGE {session.ClientIdentityProfileConnectionSelectionPageIndex + 1} / {session.ClientIdentityProfileConnectionSelectionPageCount}", new Rectangle(872, 805, 168, 30), new Color(227, 224, 210), 0.34f);
-        connectionControls.PreviousButton.Draw(mousePoint, _stationeryDrawingContext);
-        connectionControls.NextButton.Draw(mousePoint, _stationeryDrawingContext);
-    }
-
-#endif
-    private void DrawQuickClientIdentitySelectionPanel(GoAppSession session, Point mousePoint)
+    private void DrawQuickClientIdentitySelectionPanel(IClientIdentityEditorView session, Point mousePoint)
     {
         if (!session.IsQuickClientIdentitySelectionPanelOpen) return;
         var quick = EntryProfilesScreen.Default.QuickSelection;
-        var targets = session.GetQuickClientIdentitySelectionTargets(session.QuickClientIdentitySelectionStone, session.QuickClientIdentitySelectionIsCgos);
+        var targets = session.QuickClientIdentityTargets;
         FillRect(new Rectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height), new Color(0, 0, 0, 125));
         FillRect(QuickClientIdentitySelectionPanelBounds, new Color(19, 24, 31, 252));
         DrawRect(QuickClientIdentitySelectionPanelBounds, 2, new Color(116, 145, 146));
-        var service = session.QuickClientIdentitySelectionIsCgos ? "ONLINE MATCH (CGOS)" : "LOCAL MATCH";
+        var service = session.QuickClientIdentityServiceLabel;
         DrawText("SELECT TEMPORARY HANDLE", new Vector2(590, 277), new Color(244, 238, 218), 0.56f);
         DrawStickyNote(
             StickyNoteKind.QuickClientIdentityHandleHint,
@@ -200,7 +130,7 @@ public sealed class EntryProfilesPresenter
     }
 
 
-    private void DrawClientIdentityProfileEditField(GoAppSession session, int index, ClientIdentityProfileEditField field, string label, Point mousePoint, bool isLocalMatch)
+    private void DrawClientIdentityProfileEditField(IClientIdentityEditorView session, int index, ClientIdentityProfileEditField field, string label, Point mousePoint, bool isLocalMatch)
     {
         var textBounds = ClientIdentityProfileEditFieldTextBounds(index, field, isLocalMatch);
         var active = session.ActiveClientIdentityProfileEditField == field;

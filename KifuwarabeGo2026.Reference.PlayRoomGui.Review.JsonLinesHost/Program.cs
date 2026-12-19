@@ -43,8 +43,9 @@ static (PlayRoomProcessResponse Response, string? SessionId, ContractDocument? G
         {
             if (sessionId is not null) throw new InvalidOperationException("Reviewは既に開いています。");
             var launch = Read<PlayRoomLaunchRequest>(request);
-            if (launch.Version != 1 || launch.RoomTypeId != PlayRoomIds.Review || launch.GameId != GameOasisOfficialNames.Go)
-                throw new InvalidDataException("この実装は囲碁Review起動要求だけを受理します。");
+            if (launch.Version != 1 || launch.RoomTypeId != PlayRoomIds.Review || string.IsNullOrWhiteSpace(launch.GameId) ||
+                string.IsNullOrWhiteSpace(launch.PlaySpaceTypeId.Value))
+                throw new InvalidDataException("Review起動要求が不正です。");
             gameRecord = launch.InitialPosition ?? throw new InvalidDataException("Reviewの棋譜文書がありません。");
             sessionId = Guid.NewGuid().ToString("N");
             result = new PlayRoomReady(launch.RequestId, sessionId, PlayRoomIds.Review);

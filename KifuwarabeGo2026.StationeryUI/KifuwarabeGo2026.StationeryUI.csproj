@@ -9,4 +9,7 @@
   <ItemGroup>
     <PackageReference Include="StationeryUI.MonoGame" Version="0.1.0" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(OasisGoRoot)Compatibility/StationeryUI/**/*.cs" Link="OasisGo/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

@@ -14,7 +14,7 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>［EDIT ENTRY PROFILE］画面の構成、操作判定、描画を担当します。</summary>
-public sealed class EditEntryProfile
+public sealed partial class EditEntryProfile
 {
     #region レイアウト
 
@@ -107,7 +107,7 @@ public sealed class EditEntryProfile
     TableRowLabel EngineLabel { get; init; } = new(global::KifuwarabeGo2026.GameOasis.Gui.UniversalForms.EntryRegistrationForm.Definition.Field("Engine").Label, new Rectangle(FieldLabelX, EngineTextBounds.Y + 7, 180, 32), new Color(180, 195, 195));
 
     /// <summary>［ENGINE］の付箋</summary>
-    StickyNote EngineStickyNote { get; init; } = new(StickyNoteKind.EntryProfileFieldHint, new Vector2(FieldValueX + FieldValueWidth - 24, EngineTextBounds.Y + 46), new Color(185, 196, 255), new Color(116, 145, 178), "ENGINE とは？", ["コンピューター対局に使用する GTP エンジンです。"], 26);
+    StickyNote EngineStickyNote { get; init; } = new(StickyNoteKind.EntryProfileFieldHint, new Vector2(FieldValueX + FieldValueWidth - 24, EngineTextBounds.Y + 46), new Color(185, 196, 255), new Color(116, 145, 178), "ENGINE とは？", ["コンピューター対局に使用する思考エンジンです。"], 26);
 
     #endregion
 
@@ -184,7 +184,7 @@ public sealed class EditEntryProfile
 
     #region Drawing
 
-    public void Draw(KfwStationeryDrawingTools drawingContext, GoAppSession session, Point mousePoint,
+    public void Draw(KfwStationeryDrawingTools drawingContext, IEntryEditorView session, Point mousePoint,
         StickyNoteScreenId stickyNoteScreen) =>
         Draw(session, mousePoint, stickyNoteScreen,
             new EditEntryProfileDrawingCallbacks(
@@ -205,7 +205,7 @@ public sealed class EditEntryProfile
                 drawingContext.DrawRotatedCenteredText));
 
     /// <summary>［EDIT ENTRY PROFILE］画面を描画します。</summary>
-    public void Draw(GoAppSession session, Point mousePoint, StickyNoteScreenId stickyNoteScreen, EditEntryProfileDrawingCallbacks draw)
+    public void Draw(IEntryEditorView session, Point mousePoint, StickyNoteScreenId stickyNoteScreen, EditEntryProfileDrawingCallbacks draw)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(draw);
@@ -255,7 +255,7 @@ public sealed class EditEntryProfile
     }
 
     /// <summary>［PLAYER NAME］欄を描画します。</summary>
-    private void DrawPlayerNameField(GoAppSession session, Point mousePoint, EditEntryProfileDrawingCallbacks draw)
+    private void DrawPlayerNameField(IEntryEditorView session, Point mousePoint, EditEntryProfileDrawingCallbacks draw)
     {
         // ラベル
         PlayerNameLabel.Draw(draw.DrawText);
@@ -300,16 +300,16 @@ public sealed class EditEntryProfile
         DrawIcon(FieldIcon.EntryName, IconBounds(textBounds), draw);
     }
 
-    private void DrawEntryTypeField(GoAppSession session, Point mousePoint, EditEntryProfileDrawingCallbacks draw)
+    private void DrawEntryTypeField(IEntryEditorView session, Point mousePoint, EditEntryProfileDrawingCallbacks draw)
     {
         EntryTypeLabel.Draw(draw.DrawText);
         global::GameOasis.Shared.Gui.UniversalForms.FormChoiceButtons.Draw(draw.KfwStationeryDrawingTools,
             global::KifuwarabeGo2026.GameOasis.Gui.UniversalForms.EntryRegistrationForm.Definition.Field("EntryType"),
             [HumanTypeButton,EngineTypeButton],session.PlayerEditDraft.Kind==EntryProfileKind.Human ? "HUMAN" : "ENGINE",
-            value=>value!="ENGINE" || session.GtpEngineProfiles.Count>0,mousePoint);
+            value=>value!="ENGINE" || session.HasRegisteredEngines,mousePoint);
     }
 
-    private void DrawClientIdentitySection(GoAppSession session, Point mousePoint, EditEntryProfileDrawingCallbacks draw)
+    private void DrawClientIdentitySection(IEntryEditorView session, Point mousePoint, EditEntryProfileDrawingCallbacks draw)
     {
         var identities = session.PlayerEditClientIdentities;
         var sectionBounds = new Rectangle(ClientIdentityLabelX - 24, 552, 836, Math.Max(70, identities.Count * ClientIdentityCredentialPair.Pitch + 18));
@@ -330,7 +330,7 @@ public sealed class EditEntryProfile
             new Rectangle(ClientIdentityLabelX, warningTop + 26, 812, 26), new Color(255, 190, 132), 0.28f);
     }
 
-    private void DrawClientIdentityPair(int index, ClientIdentityProfile identity, GoAppSession session, Point mousePoint, EditEntryProfileDrawingCallbacks draw)
+    private void DrawClientIdentityPair(int index, ClientIdentityProfile identity, IEntryEditorView session, Point mousePoint, EditEntryProfileDrawingCallbacks draw)
     {
         var row = ClientIdentityCredentialPair.RowBounds(index);
         var selected = index == session.ClientIdentityProfileEditIndex;
@@ -348,7 +348,7 @@ public sealed class EditEntryProfile
     }
 
     private void DrawIdentityValue(int index, EntryProfileEditField field, string text, bool mask, bool selected,
-        GoAppSession session, Point mousePoint, EditEntryProfileDrawingCallbacks draw)
+        IEntryEditorView session, Point mousePoint, EditEntryProfileDrawingCallbacks draw)
     {
         var bounds = field switch
         {
@@ -413,7 +413,7 @@ public sealed class EditEntryProfile
         draw.DrawVerticalText(title, new Vector2(labelBounds.Center.X, labelBounds.Center.Y), new Color(205, 218, 218), 0.30f);
     }
 
-    private void DrawEditableIdentityField(TableRowLabel label, EntryProfileEditField field, GoAppSession session,
+    private void DrawEditableIdentityField(TableRowLabel label, EntryProfileEditField field, IEntryEditorView session,
         Rectangle bounds, Point mousePoint, EditEntryProfileDrawingCallbacks draw, bool mask)
     {
         label.Draw(draw.DrawText);

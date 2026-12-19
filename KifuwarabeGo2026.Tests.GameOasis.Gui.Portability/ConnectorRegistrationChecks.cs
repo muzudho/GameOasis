@@ -70,6 +70,8 @@ internal static class ConnectorRegistrationChecks
             Check(catalog.Registrations.Count == 1 && catalog.Cgos!.ExecutablePath == executable,
                 "External executable survives reload and updates by stable ID");
             Check(catalog.NextBundledRegistration is null, "A registered external CGOS package suppresses the bundled add action");
+            Check(catalog.GetLogFolders(directory).Single().EndsWith(Path.Combine(directory, "Cgos"), StringComparison.Ordinal),
+                "Legacy bundled connector registrations retain the declared log folder");
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(metadata).Replace("Connector.exe", "../Connector.exe"));
             try { _ = ConnectorManifestFile.LoadForExecutable(executable); throw new Exception("Expected traversal rejection"); }
             catch (InvalidDataException) { }
@@ -79,7 +81,7 @@ internal static class ConnectorRegistrationChecks
             var moduleMetadata = new { schemaVersion = 1, id = "io.github.gameoasis.connectors.fixture",
                 displayName = "Fixture Connector", version = "1.0.0", executable = "Connector.exe",
                 protocol = "FIXTURE", transport = "game-oasis.fixture-stdio.v1",
-                gameRecordFolders = new { file = "records.json" } };
+                gameRecordFolders = new { file = "records.json" }, logFolder = "FixtureLogs" };
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(moduleMetadata));
             var module = ConnectorManifestFile.LoadForExecutable(executable);
             File.WriteAllText(Path.Combine(directory, "records.json"),
@@ -90,6 +92,11 @@ internal static class ConnectorRegistrationChecks
             catalog = new ConnectorRegistrationCatalog(store);
             Check(catalog.Registrations.FirstOrDefault(item=>item.Protocol=="FIXTURE")?.ExecutablePath == executable && catalog.Registrations.Count == 2,
                 "External manifest registers alongside CGOS and persists");
+            Check(catalog.GetLogFolders(directory).Any(item => item.EndsWith(Path.Combine(directory, "FixtureLogs"), StringComparison.Ordinal)),
+                "A new protocol can declare its log folder without lobby changes");
+            File.WriteAllText(manifestPath, JsonSerializer.Serialize(moduleMetadata).Replace("FixtureLogs", "../outside"));
+            try { _ = ConnectorManifestFile.LoadForExecutable(executable); throw new Exception("Expected log folder traversal rejection"); }
+            catch (InvalidDataException) { }
             var moduleCard = new LobbyHomeItem(LobbyHomeTarget.Connector, "FIXTURE", "FIXTURE", LobbyHomeAccent.Formal);
             input.SetCatalog(LobbyHomePresenter.Catalog.Append(moduleCard).ToArray());
             Check(input.Activate(LobbyHomeTarget.Connector) == LobbyHomeAction.OpenConnector,

@@ -1,8 +1,9 @@
 namespace KifuwarabeGo2026.LobbyGui.Application;
 
 /// <summary>Homeの意味上のヒット対象を、Lobby遷移または外側で実行する操作Intentへ変換します。</summary>
-public sealed class LobbyHomeInputCoordinator
+public sealed partial class LobbyHomeInputCoordinator
 {
+    partial void ActivateBundledTarget(LobbyHomeTarget target, ref LobbyHomeAction action);
     private readonly LobbyNavigationController _navigation;
     private IReadOnlyList<LobbyHomeItem> _catalog;
     public int PageIndex { get; private set; }
@@ -44,16 +45,10 @@ public sealed class LobbyHomeInputCoordinator
         {
             case LobbyHomeTarget.LocalApplication: return _catalog.Any(item=>item.Target==target) ? LobbyHomeAction.OpenLocalApplication : LobbyHomeAction.None;
             case LobbyHomeTarget.RegisterLocalApplication: return LobbyHomeAction.RegisterLocalApplication;
-            case LobbyHomeTarget.LocalMatch:
-                return LobbyHomeAction.OpenLocalMatch;
             case LobbyHomeTarget.Connections: return _catalog.Any(item => item.Target == target) ? LobbyHomeAction.OpenConnections : LobbyHomeAction.None;
             case LobbyHomeTarget.AnotherLobby: return _catalog.Any(item => item.Target == target) ? LobbyHomeAction.OpenAnotherLobby : LobbyHomeAction.None;
             case LobbyHomeTarget.Connector:
                 return _catalog.Any(item => item.Target == target) ? LobbyHomeAction.OpenConnector : LobbyHomeAction.None;
-            case LobbyHomeTarget.ReferenceGo:
-                return LobbyHomeAction.OpenReferenceGo;
-            case LobbyHomeTarget.OnlineMatch:
-                return _catalog.Any(item => item.Target == target) ? LobbyHomeAction.OpenOnlineMatch : LobbyHomeAction.None;
             case LobbyHomeTarget.EngineProfiles:
                 return LobbyHomeAction.ManageEngineProfiles;
             case LobbyHomeTarget.EntryProfiles:
@@ -61,11 +56,10 @@ public sealed class LobbyHomeInputCoordinator
             case LobbyHomeTarget.GamePlatform:
                 _navigation.OpenGameOasis();
                 return LobbyHomeAction.OpenGameOasis;
-            case LobbyHomeTarget.CaptureGame:
-                _navigation.TryOpenCasualApp(0);
-                return LobbyHomeAction.OpenCaptureGame;
             default:
-                return LobbyHomeAction.None;
+                var action = LobbyHomeAction.None;
+                ActivateBundledTarget(target, ref action);
+                return action;
         }
     }
 }

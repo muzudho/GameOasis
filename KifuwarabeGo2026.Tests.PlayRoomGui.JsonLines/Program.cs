@@ -104,6 +104,26 @@ using (var review = ReviewProcessSession.Open(CreateHostStartInfo(reviewHostPath
     _ = review.Navigate(1);
 }
 
+const string otherGame = "example.other-game";
+var otherPosition = new ContractDocument("application/json", otherGame + ".position.v1", "{\"position\":42}");
+var otherEditor = CreateLaunch("other-editor", otherPosition) with
+{
+    GameId = otherGame, PlaySpaceTypeId = new(otherGame), Configuration = new("application/json", otherGame + ".configuration.v1", "{}"),
+};
+using (var room = BoardEditorProcessSession.Open(CreateHostStartInfo(hostPath), otherEditor))
+{
+    var replacement = otherPosition with { Content = "{\"position\":43}" };
+    room.ReplacePosition(new(room.Ready.SessionId, replacement));
+    Require(room.Adopt().Position == replacement, "Board Editor must preserve documents from a new competition.");
+}
+var otherRecord = new ContractDocument("application/json", otherGame + ".record.v1", "{\"moves\":[42,43]}");
+var otherReview = otherEditor with { RequestId = "other-review", RoomTypeId = PlayRoomIds.Review, InitialPosition = otherRecord };
+using (var review = ReviewProcessSession.Open(CreateHostStartInfo(reviewHostPath), otherReview))
+{
+    Require(review.Navigate(1).GameRecord == otherRecord, "Review must retain a competition-independent record.");
+    Require(review.UsePosition(1, otherPosition).Position == otherPosition, "Review must return the caller's selected position.");
+}
+
 var abnormalReviewStart = CreateHostStartInfo(reviewHostPath);
 abnormalReviewStart.ArgumentList.Add("--exit-after-open");
 using (var review = ReviewProcessSession.Open(abnormalReviewStart, CreateReviewLaunch("review-abnormal", gameRecord)))

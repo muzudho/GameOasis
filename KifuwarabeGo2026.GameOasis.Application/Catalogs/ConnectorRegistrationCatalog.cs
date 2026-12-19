@@ -14,6 +14,7 @@ public sealed record ConnectorRegistration(string Id, string DisplayName, string
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public GameRecordFolderSource? GameRecordFolders { get; init; }
     public string? GameRecordFolderKey { get; init; }
+    public string? LogFolder { get; init; }
 }
 
 public interface IConnectorRegistrationStore
@@ -40,6 +41,16 @@ public sealed partial class ConnectorRegistrationCatalog
     public IReadOnlyList<ConnectorRegistration> Registrations { get; private set; }
     public IReadOnlyList<ConnectorRegistration> BundledRegistrations { get; }
     public ConnectorRegistration? NextBundledRegistration => BundledRegistrations.FirstOrDefault(IsBundledAvailable);
+
+    public IReadOnlyList<string> GetLogFolders(string logRoot) => Registrations
+        .Select(item => (Registration: item, Folder: item.LogFolder ?? BundledRegistrations.FirstOrDefault(bundled => bundled.Id == item.Id)?.LogFolder))
+        .Where(item => IsValidLogFolder(item.Folder))
+        .Select(item => item.Registration.DisplayName + "  " + Path.Combine(logRoot, item.Folder!))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+    public static bool IsValidLogFolder(string? folder) => folder is not null &&
+        System.Text.RegularExpressions.Regex.IsMatch(folder, @"\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\z");
 
     public void Register(ConnectorRegistration registration)
     {

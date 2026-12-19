@@ -261,9 +261,10 @@ internal static class Program
 
     private static void VerifyGuiExecutableGuard()
     {
-        Require(GtpEngineExecutableGuard.IsGuiApplication("KifuwarabeGo2026.GameOasis.Gui.exe") &&
-                GtpEngineExecutableGuard.IsGuiApplication("dotnet", "KifuwarabeGo2026.GameOasis.Gui.dll") &&
-                !GtpEngineExecutableGuard.IsGuiApplication("KifuwarabeGo2026.Engine.exe"),
+        Require(EngineExecutableGuard.IsGuiApplication("GameOasis.exe") &&
+                EngineExecutableGuard.IsGuiApplication("KifuwarabeGo2026.GameOasis.Gui.exe") &&
+                EngineExecutableGuard.IsGuiApplication("dotnet", "KifuwarabeGo2026.GameOasis.Gui.dll") &&
+                !EngineExecutableGuard.IsGuiApplication("KifuwarabeGo2026.Engine.exe"),
             "The GTP engine picker did not distinguish the GUI from an Engine executable.");
     }
 
