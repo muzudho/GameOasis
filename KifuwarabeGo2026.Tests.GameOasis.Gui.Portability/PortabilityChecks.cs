@@ -467,7 +467,7 @@ internal static class PortabilityChecks
             "GameOasis.Application must not depend on its Storage implementation.");
         Require(storageReferences.Contains("KifuwarabeGo2026.GameOasis.Application"),
             "GameOasis.Storage must implement the Application-owned persistence boundary.");
-        Require(typeof(GtpEngineCatalog).Assembly == applicationAssembly,
+        Require(typeof(EngineCatalog<GtpEngineProfile>).Assembly == applicationAssembly,
             "The persistent GTP engine catalog use cases must be owned by GameOasis.Application.");
         Require(typeof(EntryCatalog).Assembly == applicationAssembly &&
                 typeof(ClientIdentityCatalog).Assembly == applicationAssembly,
@@ -513,8 +513,7 @@ internal static class PortabilityChecks
         var state = controller.LoadViewState();
 
         Require(state.GtpEngines.Count == 1 &&
-                state.Entries.Count == 1 && state.ClientIdentities.Count == 1 &&
-                state.CgosConnections.Count == 1,
+                state.Entries.Count == 1 && state.ClientIdentities.Count == 1,
             "Lobby GUI state must project all start-before catalogs through one boundary.");
         Require(state.ApplicationSettingsPath == ApplicationSettings.FilePath &&
                 state.GtpEngineSettingsPath == "/catalog/engines.json",
@@ -524,8 +523,7 @@ internal static class PortabilityChecks
         controller.SaveEntries(state.Entries);
         controller.SaveClientIdentities(state.ClientIdentities);
         controller.SaveEntriesAndClientIdentities(state.Entries, state.ClientIdentities);
-        controller.SaveCgosConnections(state.CgosConnections);
-        Require(engine.SaveCallCount == 5,
+        Require(engine.SaveCallCount == 4,
             "Lobby GUI commands must delegate persistence to ILobbyEngine.");
 
         var propertyTypes = typeof(LobbyViewState).GetProperties()
@@ -727,11 +725,9 @@ internal static class PortabilityChecks
             [new GtpEngineProfile { Id = "engine", DisplayName = "Engine" }],
             [new EntryProfile { Id = "entry", DisplayName = "Player" }],
             [new ClientIdentityProfile { Id = "identity", DisplayName = "Identity" }],
-            [new CgosConnectionProfile("Connection", "localhost", 6809, "1", "") { Id = "connection" }],
             "/catalog/engines.json",
             "/catalog/entries.json",
             "/catalog/identities.json",
-            "/catalog/settings.json",
             false);
 
         public void SaveGtpEngines(IEnumerable<GtpEngineProfile> profiles) => SaveCallCount++;
@@ -740,7 +736,6 @@ internal static class PortabilityChecks
         public void SaveEntriesAndClientIdentities(
             IEnumerable<EntryProfile> entries,
             IEnumerable<ClientIdentityProfile> clientIdentities) => SaveCallCount++;
-        public void SaveCgosConnections(IEnumerable<CgosConnectionProfile> profiles) => SaveCallCount++;
     }
 
     public static void VerifyEngineOptionDiscovery(string executable)
@@ -1562,9 +1557,9 @@ internal static class PortabilityChecks
         var listPath = Path.Combine(temporaryRoot, "gtp-engine-list.json");
         try
         {
-            var catalog = GtpEngineCatalog.Load(CatalogDocumentStorage.Default, listPath);
+            var catalog = GoEngineCatalog.Load(CatalogDocumentStorage.Default, listPath);
             catalog.Save([profile]);
-            var restored = GtpEngineCatalog.Load(CatalogDocumentStorage.Default, listPath).Profiles.Single();
+            var restored = GoEngineCatalog.Load(CatalogDocumentStorage.Default, listPath).Profiles.Single();
             Require(restored.InitialPositionProfileId == BuiltInGtpProfiles.AutoId &&
                     restored.InitialPositionManualPreferredMethod == InitialPositionMethod.SequentialPlay &&
                     restored.InitialPositionDetectedMethod == InitialPositionMethod.LoadSgf &&

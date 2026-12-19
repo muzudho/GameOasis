@@ -1,6 +1,7 @@
 namespace KifuwarabeGo2026.GameOasis.Application.Profiles;
 
 using global::GameOasis.Shared.EngineSelector;
+using global::GameOasis.Shared.LocalApplications;
 using KifuwarabeGo2026.GameOasis.Application.Runtime;
 
 /// <summary>Positive checks shared by the lobby and independent application processes.</summary>
@@ -24,7 +25,7 @@ public static class EngineProtocolConfirmations
     {
         var verified = engine.VerifiedEngineProtocols is { } existing ? new Dictionary<string, string>(existing) : null;
         if (fingerprint is null) return verified;
-        foreach (var protocol in EngineProtocolProbe.Protocols)
+        foreach (var protocol in ReadProtocolIds())
             if (Contains(protocol, fingerprint)) (verified ??= new())[protocol] = fingerprint;
         return verified;
     }
@@ -32,9 +33,16 @@ public static class EngineProtocolConfirmations
     private static string? ReceiptPath(string protocol, string? fingerprint)
     {
         protocol = protocol.ToLowerInvariant();
-        return EngineProtocolProbe.Protocols.Contains(protocol) &&
+        return LocalApplicationEngineProtocolService.IsValidProtocolId(protocol) &&
             (fingerprint == "random" || fingerprint is { Length: 64 } && fingerprint.All(Uri.IsHexDigit))
             ? Path.Combine(LobbyDataDirectory.Root, "GtpEngines", "ProtocolConfirmations", protocol, fingerprint!)
             : null;
+    }
+
+    private static IEnumerable<string> ReadProtocolIds()
+    {
+        var root = Path.Combine(LobbyDataDirectory.Root, "GtpEngines", "ProtocolConfirmations");
+        try { return Directory.GetDirectories(root).Select(Path.GetFileName).OfType<string>(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
     }
 }

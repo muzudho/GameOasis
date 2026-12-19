@@ -81,6 +81,9 @@ internal static class EngineProtocolChecks
             }
             Check(File.Exists(marker + ".renju-quit"), "Renju exits using its JSON quit command");
             EngineProtocolConfirmations.Record(EngineProtocolProbe.Gtp, fingerprint);
+            EngineProtocolConfirmations.Record("fixture-protocol", fingerprint);
+            Check(EngineProtocolConfirmations.GetVerifiedProtocols(confirmed)?["fixture-protocol"] == fingerprint,
+                "A protocol supplied by a new play room can persist confirmation without a built-in identifier.");
             var cached = confirmed.Clone();
             cached.VerifiedEngineProtocols = null;
             session.SetGtpEngineProfiles([unknown, cached]);

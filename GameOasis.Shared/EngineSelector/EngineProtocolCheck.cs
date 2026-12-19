@@ -63,7 +63,7 @@ public static class EngineProtocolCheck
         string command, Func<string, bool> confirms, TimeSpan timeout, CancellationToken cancellation) =>
         RunAsync(launch, command, confirms, timeout, cancellation, "quit");
 
-    internal static async Task<EngineProtocolCheckResult> RunAsync(EngineLaunchConfiguration launch,
+    public static async Task<EngineProtocolCheckResult> RunAsync(EngineLaunchConfiguration launch,
         string command, Func<string, bool> confirms, TimeSpan timeout, CancellationToken cancellation, string quitCommand)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);

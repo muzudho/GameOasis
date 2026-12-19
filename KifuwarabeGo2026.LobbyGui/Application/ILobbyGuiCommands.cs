@@ -11,5 +11,4 @@ public interface ILobbyGuiCommands
     void SaveEntries(IEnumerable<EntryProfile> profiles);
     void SaveClientIdentities(IEnumerable<ClientIdentityProfile> profiles);
     void SaveEntriesAndClientIdentities(IEnumerable<EntryProfile> entries, IEnumerable<ClientIdentityProfile> clientIdentities);
-    void SaveCgosConnections(IEnumerable<CgosConnectionProfile> profiles);
 }

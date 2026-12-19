@@ -1,25 +1,3 @@
-# 囲碁ウィンドウの標準入出力接続
+# Oasis Go へ移動しました
 
-後続更新：[公式Lobbyとの対局接続](LobbyGoStdioMatch.md)。以下は第2段階実装時点の記録です。
-
-2026-09-09、第2段階のMatch接続を実装しました。[通信仕様と起動手順](https://github.com/muzudho/OasisGo/blob/master/KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows/STDIO.md)。
-
-## 実装した境界
-
-`--stdio`は外部進行役が所有する局面を描画し、クリック・P（パス）・R（投了）を`readEvents`で返します。既存のファイル起動モードは引き続き利用できます。通信はバックグラウンドで読み、画面はロック下で受け渡す不変の表示投影を描画します。画面側は合法手・手番変更・勝敗を独自に確定しません。
-
-`describe`で能力を照会してから利用します。既存のJSON Lines v1エンベロープを保ち、`poll-input-events.v1`と`go-display-state.v1`を追加しました。公開Contractsにイベントと取得結果の型を追加しています。Protocol Gの対局進行APIを置換するものではなく、外部の進行役がそのAPIと画面の入力・投影を接続する境界です。
-
-起動応答は描画資源初期化後に返します。初回局面の受領後から入力を受け付け、一操作ごとに次の局面更新を待ちます。閉じる操作は結果イベントを返し、外部からの完了・退室・EOFでも終了します。ウィンドウを閉じた後に呼出元が結果を取得しない場合は10秒で通信待機を終了します。
-
-## 検証と制約
-
-- ソリューションReleaseビルド：警告0・エラー0。
-- ホストpublish：成功。新たに参照する`PlayRoomGui.JsonLines.dll`の同梱を確認。
-- 実ウィンドウを起動するPythonスモーク：describe、open、局面更新2回、イベント取得、complete、終了コード0を確認。
-- 画面なしの同じプロトコルに対するPython試験4件：正常完了、古いrevision・不正局面・セッション不一致の拒否、起動拒否後の修正、stdin EOFによる終了を確認。
-- Windows試験に、入力が石を変更しないこと、入力待ち、各操作、イベント取得、閉じる通知の検査を追加。再実行ではこの検査後まで進みましたが、既存Application DLLがSmart App Controlの`0x800711C7`で拒否され、総合試験は完走していません。初回は既存GUI DLLの拒否でした。OS設定は変更していません。
-- 実マウス・キーによる操作と見た目の手動確認は未実施です。実ウィンドウスモークだけでその検証を代替したとは扱いません。
-- Contracts試験はPASS。既存PlayRoomGui試験の実行ファイルとGUI移植性試験のApplication DLLもOSポリシーで拒否されたため、これらは今回PASSとは記録しません。
-
-現在のサンプル呼出元は入力をログへ出し、同じ盤面を返す通信例です。対局進行のリファレンスではありません。公式Lobbyをこの公開経路へ切り替える作業、Protocol G/Sの進行役との接続、編集・レビュー画面への展開は後続です。gRPC採用は未決定です。
+[移動先の文書（OasisGo）](https://github.com/muzudho/OasisGo/blob/master/docs/Dev/CurrentState/GoWindowStdio.md)

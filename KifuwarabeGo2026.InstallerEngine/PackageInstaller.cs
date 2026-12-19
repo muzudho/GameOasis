@@ -3,6 +3,7 @@ namespace KifuwarabeGo2026.InstallerEngine;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 internal sealed class PackageInstaller(InstallerPaths paths, HttpClient client, InstallerLog log)
 {
@@ -84,11 +85,39 @@ internal sealed class PackageInstaller(InstallerPaths paths, HttpClient client, 
         if (product == InstallerProduct.Gui)
         {
             if (!Directory.Exists(Path.Combine(directory, "Content"))) throw new InvalidDataException("GUI Contentフォルダーがありません。");
-            if (!Directory.Exists(Path.Combine(directory, "Tools", "Cgos"))) throw new InvalidDataException("GUI Tools\\Cgosフォルダーがありません。");
         }
+        ValidateManifest(directory);
         var actualText = FileVersionInfo.GetVersionInfo(Path.Combine(directory, product.ExecutableName())).FileVersion;
         if (!Version.TryParse(actualText, out var actual) || !Version.TryParse(expectedVersion, out var expected) ||
             actual.Major != expected.Major || actual.Minor != expected.Minor || actual.Build != expected.Build)
             throw new InvalidDataException($"ファイルバージョン {actualText} がリリース {expectedVersion} と一致しません。");
     }
+
+    internal static void ValidateManifest(string directory)
+    {
+        var path = Path.Combine(directory, "package-manifest.json");
+        // Previous releases did not include a manifest.
+        if (!File.Exists(path)) return;
+        var manifest = JsonSerializer.Deserialize<PackageManifest>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        if (manifest is null || manifest.SchemaVersion != 1 || manifest.RequiredFiles is null || manifest.RequiredDirectories is null)
+            throw new InvalidDataException("パッケージのマニフェストが不正です。");
+        var root = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        foreach (var file in manifest.RequiredFiles)
+            if (!File.Exists(Resolve(file))) throw new InvalidDataException($"必須ファイルがありません: {file}");
+        foreach (var folder in manifest.RequiredDirectories)
+            if (!Directory.Exists(Resolve(folder))) throw new InvalidDataException($"必須フォルダーがありません: {folder}");
+
+        string Resolve(string entry)
+        {
+            if (string.IsNullOrWhiteSpace(entry) || Path.IsPathRooted(entry))
+                throw new InvalidDataException("パッケージ内の相対パスを指定してください。");
+            var fullPath = Path.GetFullPath(entry, root);
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!fullPath.StartsWith(root, comparison) || string.Equals(fullPath, root, comparison))
+                throw new InvalidDataException($"パッケージ外を指すパスです: {entry}");
+            return fullPath;
+        }
+    }
+
+    private sealed record PackageManifest(int SchemaVersion, string[] RequiredFiles, string[] RequiredDirectories);
 }

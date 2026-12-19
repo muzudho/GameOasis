@@ -61,6 +61,20 @@ try
     Directory.CreateDirectory(extract);
     PackageInstaller.ExtractSafely(goodZip, extract);
     Require(File.Exists(Path.Combine(extract, "folder", "file.txt")), "safe ZIP extraction");
+    PackageInstaller.ValidateManifest(extract);
+    var packageManifest = Path.Combine(extract, "package-manifest.json");
+    File.WriteAllText(packageManifest, """{"schemaVersion":1,"requiredFiles":["folder/file.txt"],"requiredDirectories":["folder"]}""");
+    PackageInstaller.ValidateManifest(extract);
+    File.WriteAllText(packageManifest, """{"schemaVersion":1,"requiredFiles":["missing.txt"],"requiredDirectories":[]}""");
+    var missingRejected = false;
+    try { PackageInstaller.ValidateManifest(extract); }
+    catch (InvalidDataException) { missingRejected = true; }
+    Require(missingRejected, "manifest missing file rejection");
+    File.WriteAllText(packageManifest, """{"schemaVersion":1,"requiredFiles":["../good.zip"],"requiredDirectories":[]}""");
+    var outsideRejected = false;
+    try { PackageInstaller.ValidateManifest(extract); }
+    catch (InvalidDataException) { outsideRejected = true; }
+    Require(outsideRejected, "manifest path traversal rejection");
 
     var badZip = Path.Combine(root, "bad.zip");
     using (var archive = ZipFile.Open(badZip, ZipArchiveMode.Create)) archive.CreateEntry("../outside.txt");

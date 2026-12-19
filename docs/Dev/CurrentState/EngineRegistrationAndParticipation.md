@@ -19,6 +19,8 @@ CSA の USI 確認では最大２分待機し、待機中のダイアログに�
 
 ## 保存互換
 
+共通の `EngineCatalog<TProfile>` と `IEngineCatalogFormat<TProfile>` が登録の永続化を担当する。標準形式では `EngineRegistration` のみを扱い、OasisGo は従来の参加設定と認証情報を保つ互換形式を提供する。独立したプレイルームのプロトコル確認サービスは [ローカルアプリ登録仕様](LocalApplications.md#エンジンプロトコル確認サービス) に従って宣言できる。
+
 既存の `GtpEngines/gtp-engine-list.json` という保存先はアップグレード用に維持します。
 読込は旧 `gtpEngines` 形式と、新しい `engines` 形式に対応します。確認済みのプロトコルがある場合、登録に `verifiedEngineProtocols` が加わります。
 旧 GTP 固有設定は、新形式では `gtpParticipationDefaults` に ID ごとに分けて保存します。新規登録に囲碁用オプションを自動で補いません。

@@ -12,5 +12,4 @@ public interface ILobbyEngine
     void SaveEntriesAndClientIdentities(
         IEnumerable<EntryProfile> entries,
         IEnumerable<ClientIdentityProfile> clientIdentities);
-    void SaveCgosConnections(IEnumerable<CgosConnectionProfile> profiles);
 }

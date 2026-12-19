@@ -24,12 +24,13 @@ var defaults = new[]
     },
 };
 
-var engine = new InProcessLobbyEngine(documents, paths, connections, defaults, "/release");
+IReadOnlyDictionary<string, string> ReadConnectionNames() => CgosConnectionCatalog.Load(connections).Profiles.ToDictionary(profile => profile.Id, profile => profile.DisplayName);
+var engine = new InProcessLobbyEngine(documents, paths, ReadConnectionNames, defaults, "/release", GoEngineCatalogFormat.Instance);
 var state = engine.LoadState();
 Require(state.GtpEngines.Count == 1 && state.GtpEngines[0].Id == "engine-1", "Release default engine must load through ILobbyEngine.");
 Require(state.Entries.Any(entry => entry.Kind == EntryProfileKind.Computer && entry.EngineProfileId == "engine-1"), "A computer entry must be composed from the engine catalog.");
 Require(state.ClientIdentities.Count > 0, "Client identities must be composed without GUI participation.");
-Require(state.CgosConnections.Count == 1 && state.CgosConnections[0].Id == "practice", "CGOS connections must load through the settings adapter.");
+Require(ReadConnectionNames().ContainsKey("practice"), "CGOS connections must load through the settings adapter.");
 Require(state.GtpEngineListPath == paths.GtpEngineListPath, "The GUI must receive the engine settings path as display state.");
 
 var repositoryRoot = FindRepositoryRoot();
@@ -70,17 +71,17 @@ changedEntries[0].DisplayName = "Changed Player";
 var changedTargets = state.ClientIdentities.Select(profile => profile.Clone()).ToArray();
 changedTargets[0].DisplayName = "Changed Identity";
 engine.SaveEntriesAndClientIdentities(changedEntries, changedTargets);
-engine.SaveCgosConnections([
+CgosConnectionCatalog.Load(connections).Save([
     new CgosConnectionProfile("Local", "localhost", 6810, "2", "Changed") { Id = "local" },
 ]);
 
-var reloaded = new InProcessLobbyEngine(documents, paths, connections, defaults, "/release").LoadState();
+var reloaded = new InProcessLobbyEngine(documents, paths, ReadConnectionNames, defaults, "/release", GoEngineCatalogFormat.Instance).LoadState();
 Require(reloaded.GtpEngines[0].DisplayName == "Changed Engine", "Engine changes must survive a new lobby engine instance.");
 Require(reloaded.Entries.Any(entry => entry.DisplayName == "Changed Player"), "Entry changes must survive a new lobby engine instance.");
 Require(reloaded.ClientIdentities.Any(target => target.DisplayName == "Changed Identity"), "Client identity changes must survive a new lobby engine instance.");
-Require(reloaded.CgosConnections.Count == 1 && reloaded.CgosConnections[0].Id == "local", "CGOS changes must survive a new lobby engine instance.");
+Require(ReadConnectionNames().ContainsKey("local"), "CGOS changes must survive a new lobby engine instance.");
 
-var unloaded = new InProcessLobbyEngine(new MemoryDocumentStore(), paths, connections, defaults, "/release");
+var unloaded = new InProcessLobbyEngine(new MemoryDocumentStore(), paths, ReadConnectionNames, defaults, "/release", GoEngineCatalogFormat.Instance);
 var rejectedBeforeLoad = false;
 try { unloaded.SaveGtpEngines(defaults); }
 catch (InvalidOperationException) { rejectedBeforeLoad = true; }

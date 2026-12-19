@@ -43,8 +43,8 @@ process start
 
 * [`playspace-host-manifest.schema.json`](../../../Conformance/ProtocolS/v1/playspace-host-manifest.schema.json)
 * [`conformance-vector.schema.json`](../../../Conformance/ProtocolS/v1/conformance-vector.schema.json)
-* [`go.json`](../../../Conformance/ProtocolS/v1/go.json)
-* [`ponnuki.json`](../../../Conformance/ProtocolS/v1/ponnuki.json)
+* [`go.json`](https://github.com/muzudho/OasisGo/blob/master/Conformance/ProtocolS/v1/go.json)
+* [`ponnuki.json`](https://github.com/muzudho/OasisGo/blob/master/Conformance/ProtocolS/v1/ponnuki.json)
 * [`external-counter.json`](../../../Conformance/ProtocolS/v1/external-counter.json)
 
 JSON Linesの詳細は[`PROTOCOL.md`](../../../KifuwarabeGo2026.PlayRoomEngine.JsonLines/PROTOCOL.md)を参照してください。

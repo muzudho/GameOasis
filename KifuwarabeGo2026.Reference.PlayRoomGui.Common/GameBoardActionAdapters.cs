@@ -11,7 +11,7 @@ public interface IGameBoardActionAdapter
     ProtocolResponse<ContractDocument> Create(GuiBoardView board, string actionType, int? x, int? y);
 }
 
-public sealed class GameBoardActionAdapters
+public sealed partial class GameBoardActionAdapters
 {
     private readonly IReadOnlyDictionary<PlaySpaceTypeId, IGameBoardActionAdapter> _adapters;
 
@@ -20,26 +20,6 @@ public sealed class GameBoardActionAdapters
         ArgumentNullException.ThrowIfNull(adapters);
         _adapters = adapters.ToDictionary(adapter => adapter.PlaySpaceTypeId);
     }
-
-    public static GameBoardActionAdapters Official { get; } = new(
-    [
-        new JsonGameBoardActionAdapter(
-            new(GameOasisOfficialNames.Go),
-            GameOasisOfficialNames.Go + ".action.v1",
-            new HashSet<string>(StringComparer.Ordinal)
-            {
-                GameOasisCapabilityIds.ActionPlayPoint,
-                GameOasisCapabilityIds.ActionPass,
-                GameOasisCapabilityIds.ActionResign,
-            }),
-        new JsonGameBoardActionAdapter(
-            new(GameOasisOfficialNames.Ponnuki),
-            GameOasisOfficialNames.Ponnuki + ".action.v1",
-            new HashSet<string>(StringComparer.Ordinal)
-            {
-                GameOasisCapabilityIds.ActionPlayPoint,
-            }),
-    ]);
 
     public bool Supports(PlaySpaceTypeId playSpaceTypeId, string capabilityId) =>
         _adapters.TryGetValue(playSpaceTypeId, out var adapter) && adapter.Capabilities.Contains(capabilityId);

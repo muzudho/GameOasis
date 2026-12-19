@@ -58,6 +58,10 @@ internal static class Program
             if (args is [global::GameOasis.Shared.LocalApplications.LeagueGameRequest.Command, var matchRequest])
                 return global::GameOasis.Shared.LocalApplications.LocalLeague.RunMatch(
                     matchRequest, LocalLeagueScheduleChecks.PlayFixture).GetAwaiter().GetResult();
+            if (args is [EngineProtocolServiceRequest.Command, var protocolRequest])
+                return LocalApplicationEngineProtocolService.RunAsync(protocolRequest, "fixture-protocol",
+                    (launch, _, _) => System.Threading.Tasks.Task.FromResult(new global::GameOasis.Shared.EngineSelector.EngineProtocolCheckResult(
+                        launch.Arguments == "fixture argument", "fixture result"))).GetAwaiter().GetResult();
             if (args is ["--local-league-schedule"])
             {
                 LocalLeagueScheduleChecks.Run().GetAwaiter().GetResult();
@@ -166,7 +170,7 @@ internal static class Program
             var catalog = new LocalApplicationCatalog(Path.Combine(temporary.FullName, "local-applications.local.json"));
             var manifest = new LocalApplicationManifest(1, "fixture.play-room", "Fixture", "Fixture", Path.GetFileName(assembly))
             {
-                LocalLeague = new("Fixture", "Fixture game", "uci", "One", "Two", 12),
+                LocalLeague = new("Fixture", "Fixture game", "fixture-protocol", "One", "Two", 12, ProvidesEngineProtocolCheck: true),
                 PlayRoomHosts = [new("fixture.game", PlayRoomIds.Review)],
             };
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, LocalApplicationRequest.Json));
@@ -179,6 +183,10 @@ internal static class Program
                 $"An explicit registered host must receive the common launch request and acknowledge readiness. {result.Status}: {result.ErrorCode} {result.Message} {result.Diagnostic}");
             Require(PlayRoomHostRegistry.ReadLeagueServices(out _).Any(service => service.Game == manifest.LocalLeague && service.Executable == assembly),
                 "League provider discovery must accept an independent registered service.");
+            var checkedProtocol = LocalApplicationEngineProtocolService.CheckAsync(assembly, "fixture-protocol",
+                new(assembly, temporary.FullName, "fixture argument"), TimeSpan.FromSeconds(5), CancellationToken.None).GetAwaiter().GetResult();
+            Require(checkedProtocol.Confirmed && checkedProtocol.Message == "fixture result",
+                "The registered play room can independently check a protocol unknown to the lobby.");
             catalog.Remove(manifest.Id);
             var missing = launcher.LaunchAsync(request).GetAwaiter().GetResult();
             Require(missing.ErrorCode == "play-room-host-not-registered", "Removing the app must remove its launch route without restarting the Lobby.");

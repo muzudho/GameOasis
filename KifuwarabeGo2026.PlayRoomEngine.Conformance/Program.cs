@@ -48,8 +48,8 @@ static (string, string)[] DefaultCases(string root)
     var external = Path.Combine(root, "Samples", "External.PlayRoomEngine.Counter", "bin", "Release", "net8.0");
     var vectors = Path.Combine(root, "Conformance", "ProtocolS", "v1");
     return [
-        (Path.Combine(goOfficial, "go.playspace.json"), Path.Combine(vectors, "go.json")),
-        (Path.Combine(ponnukiOfficial, "ponnuki.playspace.json"), Path.Combine(vectors, "ponnuki.json")),
+        (Path.Combine(goOfficial, "go.playspace.json"), Path.Combine(root, "OasisGo", "Conformance", "ProtocolS", "v1", "go.json")),
+        (Path.Combine(ponnukiOfficial, "ponnuki.playspace.json"), Path.Combine(root, "OasisGo", "Conformance", "ProtocolS", "v1", "ponnuki.json")),
         (Path.Combine(external, "counter.playspace.json"), Path.Combine(vectors, "external-counter.json")),
     ];
 }

@@ -61,7 +61,7 @@ internal static class RemoteSessionChecks
             var engine = new GtpEngineProfile { Id = "maple", DisplayName = "Maple", ExecutablePath = Path.Combine(source, "engines", "Maple.exe"), WorkingDirectoryStr = source, Arguments = "--profile test" };
             engine.DefaultCgosPlainTextPassword = "fixture-engine-password";
             var engineFile = Path.Combine(source, "GtpEngines", "gtp-engine-list.json");
-            GtpEngineCatalog.Load(new FileCatalogDocumentStore(), engineFile).Save([engine]);
+            GoEngineCatalog.Load(new FileCatalogDocumentStore(), engineFile).Save([engine]);
             var secretsFile = Path.Combine(source, "GtpEngines", ".gtp-engine-list.secrets.local.json");
             Check(!File.ReadAllText(engineFile).Contains("fixture-engine-password"), "The ordinary engine file must omit the password");
             if (OperatingSystem.IsWindows())
@@ -76,7 +76,7 @@ internal static class RemoteSessionChecks
             Check(File.ReadAllText(Path.Combine(copy,"SampleConnector","connections.local.json"))=="{}", "External module profile files are cloned through the neutral contract");
             ExpectIOException(()=>LobbyProfileCloner.Create(source,Path.Combine(root,"profiles"),[new global::GameOasis.Shared.Connectors.ConnectorProfileFile(profileFile,"../escape.local.json")]));
             var copiedEngineFile = Path.Combine(copy, "GtpEngines", "gtp-engine-list.json");
-            var copiedEngine = GtpEngineCatalog.Load(new FileCatalogDocumentStore(), copiedEngineFile).Profiles.Single();
+            var copiedEngine = GoEngineCatalog.Load(new FileCatalogDocumentStore(), copiedEngineFile).Profiles.Single();
             Check(copiedEngine.Id == engine.Id && copiedEngine.ExecutablePath == engine.ExecutablePath && copiedEngine.WorkingDirectoryStr == source && copiedEngine.Arguments == engine.Arguments,
                 "Profile copying must preserve registered engine IDs, arguments, and resolved paths");
             Check(copiedEngine.DefaultCgosPlainTextPassword == engine.DefaultCgosPlainTextPassword &&

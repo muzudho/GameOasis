@@ -10,56 +10,57 @@ public sealed class InProcessLobbyEngine : ILobbyEngine
 {
     private readonly ICatalogDocumentStore _documentStore;
     private readonly ICatalogPathProvider _paths;
-    private readonly ICgosConnectionProfileStore _cgosConnectionStore;
+    private readonly Func<IReadOnlyDictionary<string, string>> _readConnectionNames;
+    private readonly IEngineCatalogFormat<GtpEngineProfile> _engineFormat;
     private readonly IReadOnlyList<GtpEngineProfile> _releaseDefaultGtpEngines;
     private readonly string _releaseDefaultDirectory;
-    private GtpEngineCatalog? _gtpEngineCatalog;
+    private EngineCatalog<GtpEngineProfile>? _gtpEngineCatalog;
     private EntryCatalog? _entryCatalog;
     private ClientIdentityCatalog? _clientIdentityCatalog;
-    private CgosConnectionCatalog? _cgosConnectionCatalog;
 
     public InProcessLobbyEngine(
         ICatalogDocumentStore documentStore,
         ICatalogPathProvider paths,
-        ICgosConnectionProfileStore cgosConnectionStore,
+        Func<IReadOnlyDictionary<string, string>> readConnectionNames,
         IEnumerable<GtpEngineProfile> releaseDefaultGtpEngines,
-        string releaseDefaultDirectory)
+        string releaseDefaultDirectory,
+        IEngineCatalogFormat<GtpEngineProfile> engineFormat)
     {
         _documentStore = documentStore ?? throw new ArgumentNullException(nameof(documentStore));
         _paths = paths ?? throw new ArgumentNullException(nameof(paths));
-        _cgosConnectionStore = cgosConnectionStore ?? throw new ArgumentNullException(nameof(cgosConnectionStore));
+        _readConnectionNames = readConnectionNames ?? throw new ArgumentNullException(nameof(readConnectionNames));
+        _engineFormat = engineFormat ?? throw new ArgumentNullException(nameof(engineFormat));
         _releaseDefaultGtpEngines = releaseDefaultGtpEngines?.Select(profile => profile.Clone()).ToArray()
             ?? throw new ArgumentNullException(nameof(releaseDefaultGtpEngines));
         _releaseDefaultDirectory = Path.GetFullPath(releaseDefaultDirectory ?? throw new ArgumentNullException(nameof(releaseDefaultDirectory)));
     }
 
     public static InProcessLobbyEngine CreateDefault(
-        ICgosConnectionProfileStore cgosConnectionStore,
+        Func<IReadOnlyDictionary<string, string>> readConnectionNames,
         IEnumerable<GtpEngineProfile> releaseDefaultGtpEngines,
-        string releaseDefaultDirectory) =>
+        string releaseDefaultDirectory,
+        IEngineCatalogFormat<GtpEngineProfile> engineFormat) =>
         new(
             CatalogDocumentStorage.Default,
             CatalogDocumentStorage.Paths,
-            cgosConnectionStore,
+            readConnectionNames,
             releaseDefaultGtpEngines,
-            releaseDefaultDirectory);
+            releaseDefaultDirectory, engineFormat);
 
     public LobbyState LoadState()
     {
-        _gtpEngineCatalog = GtpEngineCatalog.LoadFromDefaultLocation(
+        _gtpEngineCatalog = EngineCatalog<GtpEngineProfile>.LoadFromDefaultLocation(
             _documentStore,
-            _paths,
+            _paths.GtpEngineListPath,
+            _paths.FindDevelopmentGtpEngineListPath(),
             _releaseDefaultGtpEngines,
-            _releaseDefaultDirectory);
-        _cgosConnectionCatalog = CgosConnectionCatalog.Load(_cgosConnectionStore);
+            _releaseDefaultDirectory, _engineFormat);
         _entryCatalog = EntryCatalog.LoadFromDefaultLocation(
             _documentStore,
             _paths,
             _gtpEngineCatalog.Profiles);
 
-        var connectionNamesById = _cgosConnectionCatalog.Profiles
-            .GroupBy(profile => profile.Id, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First().DisplayName, StringComparer.Ordinal);
+        var connectionNamesById = _readConnectionNames();
         _clientIdentityCatalog = ClientIdentityCatalog.LoadFromDefaultLocation(
             _documentStore,
             _paths,
@@ -74,11 +75,9 @@ public sealed class InProcessLobbyEngine : ILobbyEngine
             _gtpEngineCatalog.Profiles.Select(profile => profile.Clone()).ToArray(),
             _clientIdentityCatalog.EntryProfiles.Select(profile => profile.Clone()).ToArray(),
             _clientIdentityCatalog.Profiles.Select(profile => profile.Clone()).ToArray(),
-            _cgosConnectionCatalog.Profiles.ToArray(),
             _gtpEngineCatalog.ListPath,
             _entryCatalog.ListPath,
             _clientIdentityCatalog.ListPath,
-            _cgosConnectionCatalog.ListPath,
             _gtpEngineCatalog.DuplicateIdsRepaired);
     }
 
@@ -99,9 +98,6 @@ public sealed class InProcessLobbyEngine : ILobbyEngine
         SaveClientIdentities(clientIdentities);
         SaveEntries(entries);
     }
-
-    public void SaveCgosConnections(IEnumerable<CgosConnectionProfile> profiles) =>
-        RequireLoaded(_cgosConnectionCatalog, nameof(LoadState)).Save(profiles.ToArray());
 
     private static T RequireLoaded<T>(T? value, string loadMethod) where T : class =>
         value ?? throw new InvalidOperationException($"Call {loadMethod} before using the lobby engine.");

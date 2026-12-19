@@ -20,7 +20,7 @@
     <ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Host\OasisGo.Connectors.Cgos.Host.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\Conformance\FormalAdapters\v1\**\*" Link="Vectors\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(OasisGoRoot)Conformance\FormalAdapters\v1\**\*" Link="Vectors\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 <ItemGroup><ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj" /></ItemGroup>
 </Project>

@@ -58,13 +58,19 @@ internal static class EngineRegistrationChecks
             legacy.InitialPositionProfileId = "gnugo";
             var old = JsonSerializer.Serialize(new { gtpEngines = new[] { legacy } });
             var store = new MemoryStore();
+            var neutralPath = Path.Combine(Path.GetTempPath(), "neutral-engines.json");
+            var neutral = EngineCatalog<EngineRegistration>.Load(store, neutralPath, EngineRegistrationCatalogFormat.Instance);
+            neutral.Save([engine.ToRegistration()]);
+            var neutralRestored = EngineCatalog<EngineRegistration>.Load(store, neutralPath, EngineRegistrationCatalogFormat.Instance).Profiles.Single();
+            Check(neutralRestored.Id == engine.Id && neutralRestored.Arguments == engine.Arguments && !store.ReadAllText(neutralPath).Contains("gtpParticipationDefaults"),
+                "A competition-independent catalog can store and restore generic engine registrations");
             var path = Path.Combine(Path.GetTempPath(), "engines.json");
             store.WriteAllText(path, old);
-            var catalog = GtpEngineCatalog.Load(store, path); catalog.Save(catalog.Profiles); catalog.Save(catalog.Profiles);
+            var catalog = GoEngineCatalog.Load(store, path); catalog.Save(catalog.Profiles); catalog.Save(catalog.Profiles);
             var backup = store.ReadAllText(path + ".before-neutral-registration.bak");
             Check(!backup.Contains("fixture-only") && backup.Contains("fixture-login"), "Migration backup must preserve metadata and omit passwords");
             Check(!store.ReadAllText(path).Contains("fixture-only"), "Engine metadata must omit passwords");
-            var roundtrip = GtpEngineCatalog.Load(store, path).Profiles.Single();
+            var roundtrip = GoEngineCatalog.Load(store, path).Profiles.Single();
             Check(roundtrip.Id == legacy.Id && roundtrip.Arguments == legacy.Arguments && roundtrip.GuiOptions["Threads"] == "3" &&
                 !roundtrip.EnableGtpLog && roundtrip.InitialPositionProfileId == "gnugo" && roundtrip.DefaultCgosPlainTextPassword == "fixture-only",
                 "Legacy Go defaults and stable IDs must survive the neutral catalog round trip");

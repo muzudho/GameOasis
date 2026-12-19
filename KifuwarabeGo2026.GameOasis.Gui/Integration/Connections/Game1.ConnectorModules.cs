@@ -254,7 +254,7 @@ public partial class Game1
         var profile = _session.GtpEngineProfiles.FirstOrDefault(item => item.Id == engineId);
         if (profile is null || profile.GetLaunchConfiguration().GetFingerprint() != fingerprint)
             return false;
-        if (EngineProtocolProbe.Protocols.Contains(protocol, StringComparer.OrdinalIgnoreCase) &&
+        if (global::GameOasis.Shared.LocalApplications.LocalApplicationEngineProtocolService.IsValidProtocolId(protocol.ToLowerInvariant()) &&
             !EngineProtocolConfirmations.Contains(protocol, fingerprint))
             EngineProtocolConfirmations.Record(protocol, fingerprint);
         if (profile.VerifiedEngineProtocols?.GetValueOrDefault(protocol) == fingerprint)

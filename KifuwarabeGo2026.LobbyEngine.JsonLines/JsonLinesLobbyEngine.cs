@@ -43,7 +43,6 @@ public sealed class JsonLinesLobbyEngine : ILobbyEngine
     public void SaveClientIdentities(IEnumerable<ClientIdentityProfile> profiles) => _fallback.SaveClientIdentities(profiles);
     public void SaveEntriesAndClientIdentities(IEnumerable<EntryProfile> entries, IEnumerable<ClientIdentityProfile> clientIdentities) =>
         _fallback.SaveEntriesAndClientIdentities(entries, clientIdentities);
-    public void SaveCgosConnections(IEnumerable<CgosConnectionProfile> profiles) => _fallback.SaveCgosConnections(profiles);
 
     private T Send<T>(string method)
     {

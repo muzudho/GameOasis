@@ -8,7 +8,6 @@ public sealed record LobbyViewState(
     IReadOnlyList<GtpEngineProfile> GtpEngines,
     IReadOnlyList<EntryProfile> Entries,
     IReadOnlyList<ClientIdentityProfile> ClientIdentities,
-    IReadOnlyList<CgosConnectionProfile> CgosConnections,
     string ApplicationSettingsPath,
     string GtpEngineSettingsPath,
     bool DuplicateGtpEngineIdsRepaired,

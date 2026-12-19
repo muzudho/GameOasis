@@ -7,9 +7,7 @@ public sealed record LobbyState(
     IReadOnlyList<GtpEngineProfile> GtpEngines,
     IReadOnlyList<EntryProfile> Entries,
     IReadOnlyList<ClientIdentityProfile> ClientIdentities,
-    IReadOnlyList<CgosConnectionProfile> CgosConnections,
     string GtpEngineListPath,
     string EntryListPath,
     string ClientIdentityListPath,
-    string CgosConnectionListPath,
     bool DuplicateGtpEngineIdsRepaired);

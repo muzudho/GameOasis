@@ -31,8 +31,8 @@ public static class LobbyProfileCloner
         if (File.Exists(engineFile))
         {
             var target = Path.Combine(destination, "GtpEngines", "gtp-engine-list.json");
-            var engines = GtpEngineCatalog.Load(documents, engineFile);
-            GtpEngineCatalog.Load(documents, target).Save(engines.Profiles);
+            var engines = GoEngineCatalog.Load(documents, engineFile);
+            GoEngineCatalog.Load(documents, target).Save(engines.Profiles);
         }
         var settingsFile = Path.Combine(sourceRoot, "application-settings.json");
         var settings = File.Exists(settingsFile) ? JsonNode.Parse(File.ReadAllText(settingsFile))!.AsObject() : new JsonObject();

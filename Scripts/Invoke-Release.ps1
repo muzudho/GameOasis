@@ -207,6 +207,7 @@ if (-not $SkipBuild) {
     Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'KifuwarabeGo2026.PlayRoomEngine.Conformance\KifuwarabeGo2026.PlayRoomEngine.Conformance.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\Conformance\ProtocolS")
     Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'Samples\External.PlayRoomEngine.Counter\External.PlayRoomEngine.Counter.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\Conformance\ProtocolS\Samples\Counter")
     Copy-Item -LiteralPath 'Conformance\ProtocolS\v1' -Destination "$guiPublish\Tools\Conformance\ProtocolS\Vectors" -Recurse
+    Copy-Item -Path 'OasisGo\Conformance\ProtocolS\v1\*.json' -Destination "$guiPublish\Tools\Conformance\ProtocolS\Vectors"
     Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'OasisGo/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', $enginePublish)
 
     # v3 launchers start KifuwarabeGo2026.Gui.exe. Keep that public entry point
@@ -222,7 +223,7 @@ foreach ($extension in @('exe', 'dll', 'deps.json', 'runtimeconfig.json')) {
     Copy-Item -LiteralPath "$launcherPublish\KifuwarabeGo2026.Installer.$extension" -Destination "$launcherPublish\KifuwarabeGo2026.Launcher.$extension" -Force
 }
 
-Assert-FileExists -LiteralPath @(
+$requiredPackageFiles = @(
     "$launcherPublish\KifuwarabeGo2026.Installer.exe",
     "$launcherPublish\KifuwarabeGo2026.Installer.dll",
     "$launcherPublish\KifuwarabeGo2026.Installer.deps.json",
@@ -304,6 +305,15 @@ Assert-FileExists -LiteralPath @(
     "$enginePublish\KifuwarabeGo2026.Reference.PlayerEngine.dll",
     "$enginePublish\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.dll"
 )
+Assert-FileExists -LiteralPath $requiredPackageFiles
+
+foreach ($packageDirectory in @($launcherPublish, $guiPublish, $enginePublish)) {
+    $prefix = $packageDirectory.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $requiredFiles = @($requiredPackageFiles | Where-Object { $_.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) } |
+        ForEach-Object { $_.Substring($prefix.Length).Replace('\', '/') })
+    $manifest = [ordered]@{ schemaVersion = 1; requiredFiles = $requiredFiles; requiredDirectories = @() }
+    $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $packageDirectory 'package-manifest.json') -Encoding utf8
+}
 
 if (-not $SkipSmokeTests) {
     & (Join-Path $repositoryRoot 'OasisGo/Scripts/Test-PublishedGoPlayRoom.ps1') -PublishDirectory $guiPublish

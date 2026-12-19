@@ -415,11 +415,14 @@ internal sealed class LocalLeagueWindow : Game
             protocolMessage = GtpEngineExecutableGuard.GuiSelectedMessage;
             return false;
         }
-        var protocol = provider!.Game.EngineProtocol;
+        var selectedProvider = provider!;
+        var protocol = selectedProvider.Game.EngineProtocol;
         var cancellation = new CancellationTokenSource();
         protocolMessage = "確認中…";
         protocolCheck = new(candidate, fingerprint, cancellation,
-            Task.Run(() => EngineProtocolProbe.CheckAsync(launch, protocol, maximumWait, cancellation.Token)));
+            Task.Run(() => selectedProvider.Game.ProvidesEngineProtocolCheck
+                ? LocalApplicationEngineProtocolService.CheckAsync(selectedProvider.Executable, protocol, launch, maximumWait, cancellation.Token)
+                : EngineProtocolProbe.CheckAsync(launch, protocol, maximumWait, cancellation.Token)));
         return true;
     }
 

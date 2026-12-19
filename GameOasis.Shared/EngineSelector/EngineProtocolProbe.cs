@@ -2,7 +2,7 @@ namespace GameOasis.Shared.EngineSelector;
 
 using System.Text.Json;
 
-/// <summary>Standard protocol handshakes shared by Game Oasis and its adapters.</summary>
+/// <summary>Compatibility handshakes for older packages without their own protocol-check service.</summary>
 public static class EngineProtocolProbe
 {
     public const string Gtp = "gtp";

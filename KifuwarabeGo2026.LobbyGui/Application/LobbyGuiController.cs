@@ -33,7 +33,6 @@ public sealed class LobbyGuiController : ILobbyGuiCommands
             state.GtpEngines.Select(profile => profile.Clone()).ToArray(),
             state.Entries.Select(profile => profile.Clone()).ToArray(),
             state.ClientIdentities.Select(profile => profile.Clone()).ToArray(),
-            state.CgosConnections.ToArray(),
             _applicationSettingsPath,
             state.GtpEngineListPath,
             state.DuplicateGtpEngineIdsRepaired,
@@ -45,5 +44,4 @@ public sealed class LobbyGuiController : ILobbyGuiCommands
     public void SaveClientIdentities(IEnumerable<ClientIdentityProfile> profiles) => _engine.SaveClientIdentities(profiles);
     public void SaveEntriesAndClientIdentities(IEnumerable<EntryProfile> entries, IEnumerable<ClientIdentityProfile> clientIdentities) =>
         _engine.SaveEntriesAndClientIdentities(entries, clientIdentities);
-    public void SaveCgosConnections(IEnumerable<CgosConnectionProfile> profiles) => _engine.SaveCgosConnections(profiles);
 }

@@ -1,6 +1,6 @@
 namespace KifuwarabeGo2026.GameOasis.Gui.Application;
 
-using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.ConnectionTarget;
+using System.Collections.Generic;
 using KifuwarabeGo2026.LobbyEngine;
 using KifuwarabeGo2026.LobbyEngine.JsonLines;
 using KifuwarabeGo2026.LobbyGui.Application;
@@ -12,13 +12,13 @@ using System.Linq;
 /// <summary>互換GUI向けのLobby GUI実装を組み立てる構成点です。</summary>
 internal static class LobbyGuiComposition
 {
-    public static LobbyGuiController CreateDefault()
+    public static LobbyGuiController CreateDefault(Func<IReadOnlyDictionary<string, string>> readConnectionNames)
     {
         var releaseDefaultDirectory = Path.GetDirectoryName(ReleaseDefaultSettings.FilePath) ?? AppContext.BaseDirectory;
         ILobbyEngine engine = InProcessLobbyEngine.CreateDefault(
-            ApplicationSettingsCgosConnectionStore.Instance,
+            readConnectionNames,
             ReleaseDefaultSettings.Current.EngineSettings.GtpEngines,
-            releaseDefaultDirectory);
+            releaseDefaultDirectory, KifuwarabeGo2026.GameOasis.Application.Catalogs.GoEngineCatalogFormat.Instance);
         if (TryCreateHostStartInfo(out var hostStartInfoFactory))
             engine = new JsonLinesLobbyEngine(hostStartInfoFactory, engine);
 

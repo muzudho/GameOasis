@@ -1,10 +1,3 @@
-# GTP連携の状況
+# Oasis Go へ移動しました
 
-記録元: 2026-08-15の引き継ぎ。2026-09-09の整理ではコードの再検証は行っていません。
-
-## 記録されている状態
-
-単一・複数エンジンの起動、黒白別クライアント、`play` 同期、手番側への `genmove`、設定ファイル、登録・選択 UI、ログの黒白識別は実装済み。初期の実装計画は完了記録へ移した。
-
-
-[後続作業](../Plans/GtpIntegration.md)
+[移動先の文書（OasisGo）](https://github.com/muzudho/OasisGo/blob/master/docs/Dev/CurrentState/GtpIntegration.md)
