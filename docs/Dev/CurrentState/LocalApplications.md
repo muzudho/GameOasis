@@ -31,6 +31,21 @@ JSON は LocalApplications/Sessions/<ロビーID>/<要求ID>.local.json に置�
 
 `local-app.json` の任意項目 `lobbyBadge` で、ロビーのカード下部に表示するラベルを宣言できる。たとえば将棋なら `"lobbyBadge": "USI"`、チェスなら `"lobbyBadge": "UCI"` とする。従来のマニフェストでは `localLeagueGame` があればその競技名を表示し、両方とも未指定ならラベルを表示しない。コネクターのカードでは登録済みの `protocol` を表示する。アイコンは、同梱アプリが提供する固有アイコンと共通のアプリアイコンを使用する。
 
+## プレイルームの起動先登録
+
+`local-app.json` の任意項目 `playRoomHosts` で、Game Oasis のプレイルーム起動契約に対応する実行先を宣言できる。
+
+```json
+{
+  "playRoomHosts": [
+    { "gameId": "example.game", "roomTypeId": "match" },
+    { "gameId": "example.game", "roomTypeId": "review", "executable": "ReviewHost.exe" }
+  ]
+}
+```
+
+各ホストは `--launch-request <要求 JSON>` を受け取り、標準出力に要求 ID と準備完了通知を返す共通契約に従う。`executable` を省略した用途はローカルアプリ本体を起動する。登録済みのゲーム ID とプレイルーム種別の組み合わせから起動先を選び、該当する外部登録がなければ同梱側の登録を利用する。OasisGo は囲碁の標準入出力による対局ホストと旧リーグ予約の互換起動先を提供する。リーグ用の `localLeagueGame` は従来通り利用できる。
+
 ## 棋譜保存サービス
 
 外部プレイルームは、`local-app.json` または `connector.json` に任意の `gameRecordFolders` を追加すると、［設定］→［SERVICES］→［棋譜保存サービス］に保存場所を表示できる。

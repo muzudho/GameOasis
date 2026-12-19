@@ -30,7 +30,7 @@ Releaseスクリプトへ囲碁Play Room専用Windows Hostの`win-x64`発行を�
 
 専用Hostへ画面を開かない明示的な配布契約スモークモードを追加しました。通常モードの起動契約は変えず、保存済み要求の読込と検証、準備完了JSONのflush後に、正常終了または診断付き異常終了を決定論的に発生させられます。これによりCIやRelease作業でMonoGame画面の手動操作を必要とせず、実際の公開exeと依存物を検査できます。
 
-`Test-PublishedGoPlayRoom.ps1`はGUI publishルート直下の専用Hostを子プロセス起動し、準備完了通知、正常終了、準備後異常終了、非対応Room要求の拒否、異常後の再起動を順に検査します。要求JSONはWindows PowerShell 5.1でもBOMを付けずに保存します。Releaseスクリプトは必須ファイル検査後、ZIP作成前にこのスモークを自動実行します。
+`OasisGo/Scripts/Test-PublishedGoPlayRoom.ps1`はGUI publishルート直下の専用Hostを子プロセス起動し、準備完了通知、正常終了、準備後異常終了、非対応Room要求の拒否、異常後の再起動を順に検査します。要求JSONはWindows PowerShell 5.1でもBOMを付けずに保存します。Releaseスクリプトは必須ファイル検査後、ZIP作成前にこのスモークを自動実行します。
 
 ソリューション全体のReleaseビルドは警告0・エラー0です。GUI移植性回帰試験とWindows非対話試験はともに`PASS`しました。実際のGUI Release publishへ専用Hostを重ねて公開配置スモークを実行し、準備、正常終了、異常終了、拒否、再起動の全項目が`PASS`しました。
 

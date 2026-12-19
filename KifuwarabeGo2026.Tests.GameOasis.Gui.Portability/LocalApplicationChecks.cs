@@ -43,6 +43,15 @@ internal static class LocalApplicationChecks
             Require(LobbyHomePresenter.Catalog.Select(item => item.Badge).SequenceEqual(["GTP", "CGOS", "CAPTURE GAME", "SAMPLE"]) &&
                 LobbyHomePresenter.Catalog.All(item => item.IconId?.StartsWith("oasis-go.", StringComparison.Ordinal) == true),
                 "The bundled Go menu supplies each card label and icon identity");
+            var withHost = definition with { PlayRoomHosts = [new("fixture.game", "match")] };
+            File.WriteAllText(manifestPath, JsonSerializer.Serialize(withHost, LocalApplicationRequest.Json));
+            var hostManifest = LocalApplicationManifest.Read(manifestPath);
+            Require(hostManifest.PlayRoomHosts?.Single().GameId == "fixture.game" &&
+                hostManifest.PlayRoomExecutablePath(manifestPath, hostManifest.PlayRoomHosts.Single()) == assembly,
+                "An application can declare a host using its registered executable.");
+            File.WriteAllText(manifestPath, JsonSerializer.Serialize(withHost with
+            { PlayRoomHosts = [new("fixture.game", "match", "../outside.exe")] }, LocalApplicationRequest.Json));
+            Reject(() => LocalApplicationManifest.Read(manifestPath), "Play-room host paths must stay inside the registered package.");
             var reportingDefinition = definition with { GameRecordDirectory = "棋譜 Files" };
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(reportingDefinition, LocalApplicationRequest.Json));
             Require(LocalApplicationManifest.Read(manifestPath).GameRecordDirectory == "棋譜 Files",

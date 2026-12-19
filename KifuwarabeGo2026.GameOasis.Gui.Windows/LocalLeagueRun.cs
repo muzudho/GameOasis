@@ -110,7 +110,7 @@ internal static class LocalLeagueRun
 
                 var result = preparationError is null
                     ? await PlayAsync(LeagueEventStore.MatchPath(id),
-                        GoPlayRoomHostProcessStartInfoFactory.ResolveLeagueExecutable(reservation.GameKey, reservation.Executable),
+                        PlayRoomHostRegistry.ResolveLeagueExecutable(reservation.GameKey, reservation.Executable),
                         state.Archive!, schedule[index], index + 1, token)
                     : new LeagueGameResult(null, null, preparationError.Message, FileOperationFailed: true);
                 state = state with { Results = [.. state.Results, new LeagueCompletedGame(index + 1, result)] };
@@ -226,19 +226,7 @@ internal static class LocalLeagueRun
                 File.Delete(path);
                 return new(null, null, error.Message, FileOperationFailed: true);
             }
-            var startInfo = new ProcessStartInfo(executable)
-            {
-                WorkingDirectory = Path.GetDirectoryName(executable),
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            if (Path.GetExtension(executable).Equals(".dll", StringComparison.OrdinalIgnoreCase))
-            {
-                startInfo.FileName = "dotnet";
-                startInfo.ArgumentList.Add(executable);
-            }
-            startInfo.ArgumentList.Add(LeagueGameRequest.Command);
-            startInfo.ArgumentList.Add(path);
+            var startInfo = PlayRoomHostRegistry.CreateLeagueMatchStartInfo(executable, path);
             using var worker = Process.Start(startInfo) ?? throw new IOException("対局サービスを起動できませんでした。");
             try { await worker.WaitForExitAsync(token); }
             catch (OperationCanceledException) when (token.IsCancellationRequested)

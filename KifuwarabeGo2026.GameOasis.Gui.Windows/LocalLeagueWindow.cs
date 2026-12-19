@@ -217,29 +217,12 @@ internal sealed class LocalLeagueWindow : Game
 
     private Provider[] ReadProviders(out string? problem)
     {
-        problem = null;
         var byGame = new Dictionary<string, Provider>();
-        try
+        foreach (var service in PlayRoomHostRegistry.ReadLeagueServices(out problem))
         {
-            var catalog = new LocalApplicationCatalog(Path.Combine(LobbyDataDirectory.Root, "local-applications.local.json"));
-            foreach (var registration in catalog.Load())
-            {
-                try
-                {
-                    var manifest = LocalApplicationManifest.Read(registration.ManifestPath);
-                    var game = Games.FirstOrDefault(value => value.Key == manifest.LocalLeagueGame);
-                    if (manifest.Id == registration.Id && game is not null)
-                        byGame.TryAdd(game.Key, new(game, manifest.ExecutablePath(registration.ManifestPath)));
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or FormatException or JsonException) { }
-            }
+            var game = Games.FirstOrDefault(value => value.Key == service.GameKey);
+            if (game is not null) byGame.TryAdd(game.Key, new(game, service.Executable));
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException or JsonException)
-        {
-            problem = error.Message;
-        }
-        var bundledGo = GoPlayRoomHostProcessStartInfoFactory.ResolveExecutable();
-        if (File.Exists(bundledGo)) byGame.TryAdd("Go", new(Games[0], bundledGo));
         return Games.Where(game => byGame.ContainsKey(game.Key)).Select(game => byGame[game.Key]).ToArray();
     }
 

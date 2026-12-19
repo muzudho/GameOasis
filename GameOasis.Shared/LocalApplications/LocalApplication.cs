@@ -42,6 +42,9 @@ public sealed record LocalApplicationRecordService(string Id, string Title)
         (GameRecordFolderKey is null || GameRecordFolderKey.Length > 0 && GameRecordFolderKey.All(char.IsAsciiLetterOrDigit));
 }
 
+/// <summary>Opt-in host for a Game Oasis Play Room launch request.</summary>
+public sealed record LocalApplicationPlayRoomHost(string GameId, string RoomTypeId, string? Executable = null);
+
 public sealed record LocalApplicationManifest(int SchemaVersion,string Id,string Title,string Caption,string Executable)
 {
     // Omitted for apps that do not advertise records. An empty value declares saving without a fixed folder.
@@ -56,6 +59,8 @@ public sealed record LocalApplicationManifest(int SchemaVersion,string Id,string
     public string? LocalLeagueGame { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? LobbyBadge { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<LocalApplicationPlayRoomHost>? PlayRoomHosts { get; init; }
 
     /// <summary>A card label supplied by the application, with its declared game as a legacy fallback.</summary>
     public string? GetLobbyBadge() => !string.IsNullOrWhiteSpace(LobbyBadge) ? LobbyBadge.Trim() :
@@ -71,13 +76,28 @@ public sealed record LocalApplicationManifest(int SchemaVersion,string Id,string
             (services.Any(service => service is null || !service.IsValid) ||
              services.Select(service => service.Id).Distinct(StringComparer.Ordinal).Count() != services.Count))
             throw new FormatException("Invalid or duplicate local application record services.");
-        _=manifest.ExecutablePath(path);return manifest;
+        _=manifest.ExecutablePath(path);
+        if (manifest.PlayRoomHosts is { } hosts)
+        {
+            if (hosts.Any(host => host is null || string.IsNullOrWhiteSpace(host.GameId) ||
+                string.IsNullOrWhiteSpace(host.RoomTypeId) || host.GameId.Any(char.IsControl) || host.RoomTypeId.Any(char.IsControl)) ||
+                hosts.Select(host => (host.GameId, host.RoomTypeId)).Distinct().Count() != hosts.Count)
+                throw new FormatException("Invalid or duplicate local application play-room hosts.");
+            foreach (var host in hosts) _ = manifest.PlayRoomExecutablePath(path, host);
+        }
+        return manifest;
     }
     public string ExecutablePath(string manifestPath)
+        => ResolveExecutablePath(manifestPath, Executable);
+
+    public string PlayRoomExecutablePath(string manifestPath, LocalApplicationPlayRoomHost host)
+        => ResolveExecutablePath(manifestPath, host.Executable ?? Executable);
+
+    private static string ResolveExecutablePath(string manifestPath, string executable)
     {
         var root=Path.GetDirectoryName(Path.GetFullPath(manifestPath))!;
-        var path=Path.GetFullPath(Executable,root);
-        if(Path.IsPathRooted(Executable) || !path.StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) || Path.GetExtension(path).ToLowerInvariant() is not (".exe" or ".dll") || !File.Exists(path))throw new FormatException("Application executable must exist inside its package.");
+        var path=Path.GetFullPath(executable,root);
+        if(Path.IsPathRooted(executable) || !path.StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) || Path.GetExtension(path).ToLowerInvariant() is not (".exe" or ".dll") || !File.Exists(path))throw new FormatException("Application executable must exist inside its package.");
         return path;
     }
     public ProcessStartInfo StartInfo(string manifestPath,string requestPath)

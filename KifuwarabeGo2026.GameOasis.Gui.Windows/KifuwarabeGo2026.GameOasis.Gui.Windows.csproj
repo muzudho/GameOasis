@@ -14,8 +14,6 @@
     <ApplicationIcon>..\KifuwarabeGo2026.GameOasis.Gui\GuiIcon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.MatchRunner.Go\KifuwarabeGo2026.Reference.MatchRunner.Go.csproj" />
-    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows\KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj" ReferenceOutputAssembly="false" />
     <EmbeddedResource Include="..\KifuwarabeGo2026.GameOasis.Gui\Icon.ico">
       <Link>Icon.ico</Link>
       <LogicalName>Icon.ico</LogicalName>
@@ -33,10 +31,6 @@
     <MonoGameContentReference Include="..\KifuwarabeGo2026.GameOasis.Gui\Content\Content.mgcb">
       <Link>Content\Content.mgcb</Link>
     </MonoGameContentReference>
-    <None Include="$(OasisGoRoot)Compatibility/GameOasis.Gui/Content/GtpEngines/gtp-engine-list.example.json">
-      <Link>Content\GtpEngines\gtp-engine-list.example.json</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
@@ -49,25 +43,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="KifuwarabeGo2026.Tests.GameOasis.Gui.Windows" />
   </ItemGroup>
-  <Target Name="PublishGoPlayRoom" AfterTargets="Publish">
-    <PropertyGroup>
-      <GoPlayRoomProject>$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows\KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj</GoPlayRoomProject>
-      <GoPlayRoomPublishDir>$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))</GoPlayRoomPublishDir>
-      <GoPlayRoomArtifactsArgument Condition="'$(UseArtifactsOutput)' == 'true' And '$(ArtifactsPath)' != ''">--artifacts-path &quot;$(ArtifactsPath)&quot;</GoPlayRoomArtifactsArgument>
-    </PropertyGroup>
-    <Message Text="Publishing OasisGo play room and league service to $(GoPlayRoomPublishDir)" Importance="High" />
-    <Exec Condition="'$(RuntimeIdentifier)' == ''" Command="dotnet publish &quot;$(GoPlayRoomProject)&quot; --configuration $(Configuration) --framework net8.0 --self-contained $(SelfContained) -p:DebugType=$(DebugType) -p:DebugSymbols=$(DebugSymbols) --output &quot;$(GoPlayRoomPublishDir)&quot; $(GoPlayRoomArtifactsArgument)" />
-    <Exec Condition="'$(RuntimeIdentifier)' != ''" Command="dotnet publish &quot;$(GoPlayRoomProject)&quot; --configuration $(Configuration) --framework net8.0 --runtime $(RuntimeIdentifier) --self-contained $(SelfContained) -p:DebugType=$(DebugType) -p:DebugSymbols=$(DebugSymbols) --output &quot;$(GoPlayRoomPublishDir)&quot; $(GoPlayRoomArtifactsArgument)" />
-  </Target>
-  <Target Name="PublishCgosCommunication" AfterTargets="Publish">
-    <PropertyGroup>
-      <CgosCommunicationProject>$(OasisGoRoot)OasisGo.Connectors.Cgos.Host\OasisGo.Connectors.Cgos.Host.csproj</CgosCommunicationProject>
-      <CgosCommunicationPublishDir>$(PublishDir)Tools\Cgos\</CgosCommunicationPublishDir>
-    </PropertyGroup>
-    <Message Text="Publishing CGOS communication component to $(CgosCommunicationPublishDir)" Importance="High" />
-    <Exec Condition="'$(RuntimeIdentifier)' == ''" Command="dotnet publish &quot;$(CgosCommunicationProject)&quot; --configuration $(Configuration) --framework net8.0 --self-contained $(SelfContained) -p:DebugType=$(DebugType) -p:DebugSymbols=$(DebugSymbols) --output &quot;$(CgosCommunicationPublishDir)&quot;" />
-    <Exec Condition="'$(RuntimeIdentifier)' != ''" Command="dotnet publish &quot;$(CgosCommunicationProject)&quot; --configuration $(Configuration) --framework net8.0 --runtime $(RuntimeIdentifier) --self-contained $(SelfContained) -p:DebugType=$(DebugType) -p:DebugSymbols=$(DebugSymbols) --output &quot;$(CgosCommunicationPublishDir)&quot;" />
-  </Target>
   <ItemGroup><PackageReference Include="StationeryUI.Windows" Version="0.1.0" /></ItemGroup>
-<ItemGroup><ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj" /></ItemGroup>
+  <Import Project="$(OasisGoRoot)Compatibility/GameOasis.Gui.Windows/OasisGo.Windows.targets" />
 </Project>

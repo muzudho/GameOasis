@@ -4,8 +4,6 @@ namespace KifuwarabeGo2026.GameOasis.Gui;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Logging;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Windows;
 using System;
-using KifuwarabeGo2026.PlayRoom.Launching;
-using KifuwarabeGo2026.Reference.MatchRunner.Go;
 
 internal static class Program
 {
@@ -40,8 +38,7 @@ internal static class Program
 
         if (args is [global::GameOasis.Shared.LocalApplications.LeagueGameRequest.Command, var leagueJob])
         {
-            // Compatibility with callers that used the old GUI executable as the Go service.
-            Environment.ExitCode = GoPlayRoomHostProcessStartInfoFactory.ForwardLeagueMatch(leagueJob);
+            Environment.ExitCode = PlayRoomHostRegistry.ForwardLegacyLeagueMatch(leagueJob);
             return;
         }
 
@@ -74,7 +71,7 @@ internal static class Program
                 platformExecutableService,
                 new WindowsWindowScreenshotService(),
                 new WindowsInstallerMaintenanceService(),
-                new GoStdioMatchLauncher(GoPlayRoomHostProcessStartInfoFactory.CreateStdio),
+                PlayRoomHostRegistry.CreateLauncher(),
                 WindowsWifiConnection.Read);
             textCompositionService.Attach(game.Window.Handle);
             try

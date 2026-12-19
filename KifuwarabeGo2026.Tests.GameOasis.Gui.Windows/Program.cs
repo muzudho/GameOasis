@@ -25,9 +25,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.IO;
 using System.Threading;
+using System.Text.Json;
 using System.Runtime.InteropServices;
 using KifuwarabeGo2026.GameOasis.Contracts.Common;
 using KifuwarabeGo2026.GameOasis.Contracts.PlayRoom;
+using KifuwarabeGo2026.PlayRoom.Launching;
+using global::GameOasis.Shared.LocalApplications;
 
 internal static class Program
 {
@@ -39,6 +42,19 @@ internal static class Program
     {
         try
         {
+            if (args is ["--launch-request", var launchRequestPath])
+            {
+                var request = JsonSerializer.Deserialize<PlayRoomLaunchRequest>(File.ReadAllText(launchRequestPath), LocalApplicationRequest.Json)!;
+                Console.WriteLine(JsonSerializer.Serialize(new { ready = true, requestId = request.RequestId, code = "ready" }));
+                return 0;
+            }
+            if (args is ["--play-room-registry"])
+            {
+                VerifyGoPlayRoomHostResolution();
+                VerifyRegisteredPlayRoomHost();
+                Console.WriteLine("PASS: bundled and registered Play Room host resolution, legacy league forwarding and independent league services.");
+                return 0;
+            }
             if (args is [global::GameOasis.Shared.LocalApplications.LeagueGameRequest.Command, var matchRequest])
                 return global::GameOasis.Shared.LocalApplications.LocalLeague.RunMatch(
                     matchRequest, LocalLeagueScheduleChecks.PlayFixture).GetAwaiter().GetResult();
@@ -65,6 +81,7 @@ internal static class Program
             VerifyInstallerShortcutRewrite();
             VerifyExecutableNaming();
             VerifyGoPlayRoomHostResolution();
+            VerifyRegisteredPlayRoomHost();
             VerifyGuiExecutableGuard();
             VerifyProviderSelectionEditingAndThirdComboChoice();
             VerifyEngineManagementEditCloseReturnsToManagement();
@@ -115,13 +132,13 @@ internal static class Program
         var goHost = GoPlayRoomHostProcessStartInfoFactory.ResolveExecutable();
         Require(File.Exists(goHost), "The bundled OasisGo league provider was not built.");
         foreach (var oldName in new[] { "GameOasis.exe", "KifuwarabeGo2026.Gui.exe", "KifuwarabeGo2026.GameOasis.Gui.Windows.dll" })
-            Require(GoPlayRoomHostProcessStartInfoFactory.ResolveLeagueExecutable("Go", oldName) == goHost,
+            Require(PlayRoomHostRegistry.ResolveLeagueExecutable("Go", oldName) == goHost,
                 "An old Go reservation must use the new OasisGo service.");
-        Require(GoPlayRoomHostProcessStartInfoFactory.ResolveLeagueExecutable("Shogi", "GameOasis.exe") == "GameOasis.exe" &&
-            GoPlayRoomHostProcessStartInfoFactory.ResolveLeagueExecutable("Go", "custom-go.exe") == "custom-go.exe",
+        Require(PlayRoomHostRegistry.ResolveLeagueExecutable("Shogi", "GameOasis.exe") == "GameOasis.exe" &&
+            PlayRoomHostRegistry.ResolveLeagueExecutable("Go", "custom-go.exe") == "custom-go.exe",
             "External league providers must retain their registered executable.");
         var leagueRequest = Path.Combine(Path.GetTempPath(), "league-request.json");
-        var leagueStart = GoPlayRoomHostProcessStartInfoFactory.CreateLeagueMatch(leagueRequest);
+        var leagueStart = PlayRoomHostRegistry.CreateLeagueMatchStartInfo(goHost, leagueRequest);
         Require(leagueStart.ArgumentList[^2] == global::GameOasis.Shared.LocalApplications.LeagueGameRequest.Command &&
             leagueStart.ArgumentList[^1] == leagueRequest && leagueStart.WorkingDirectory == Path.GetDirectoryName(goHost),
             "The compatibility route must forward the common league command to OasisGo.");
@@ -133,6 +150,44 @@ internal static class Program
         }
         catch (InvalidOperationException exception) when (exception.Message.StartsWith("No process Play Room Host", StringComparison.Ordinal))
         {
+        }
+    }
+
+    private static void VerifyRegisteredPlayRoomHost()
+    {
+        const string envKey = "GAMEOASIS_DATA_DIRECTORY";
+        var previous = Environment.GetEnvironmentVariable(envKey);
+        var temporary = Directory.CreateTempSubdirectory("oasis-play-room-registration-");
+        var assembly = typeof(Program).Assembly.Location;
+        var manifestPath = Path.Combine(Path.GetDirectoryName(assembly)!, Guid.NewGuid().ToString("N") + ".local.json");
+        try
+        {
+            Environment.SetEnvironmentVariable(envKey, temporary.FullName);
+            var catalog = new LocalApplicationCatalog(Path.Combine(temporary.FullName, "local-applications.local.json"));
+            var manifest = new LocalApplicationManifest(1, "fixture.play-room", "Fixture", "Fixture", Path.GetFileName(assembly))
+            {
+                LocalLeagueGame = "Fixture",
+                PlayRoomHosts = [new("fixture.game", PlayRoomIds.Review)],
+            };
+            File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, LocalApplicationRequest.Json));
+            catalog.Register(manifestPath);
+            var request = new PlayRoomLaunchRequest(1, "registered-host", PlayRoomIds.Review, "fixture.game",
+                new PlaySpaceTypeId("fixture.game"), new("application/json", "fixture.configuration.v1", "{}"), null, []);
+            var launcher = PlayRoomHostRegistry.CreateLauncher();
+            var result = launcher.LaunchAsync(request).GetAwaiter().GetResult();
+            Require(result.IsNormalExit && result.WasReady && result.RequestId == request.RequestId,
+                $"An explicit registered host must receive the common launch request and acknowledge readiness. {result.Status}: {result.ErrorCode} {result.Message} {result.Diagnostic}");
+            Require(PlayRoomHostRegistry.ReadLeagueServices(out _).Any(service => service.GameKey == "Fixture" && service.Executable == assembly),
+                "League provider discovery must accept an independent registered service.");
+            catalog.Remove(manifest.Id);
+            var missing = launcher.LaunchAsync(request).GetAwaiter().GetResult();
+            Require(missing.ErrorCode == "play-room-host-not-registered", "Removing the app must remove its launch route without restarting the Lobby.");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(envKey, previous);
+            File.Delete(manifestPath);
+            temporary.Delete(recursive: true);
         }
     }
 

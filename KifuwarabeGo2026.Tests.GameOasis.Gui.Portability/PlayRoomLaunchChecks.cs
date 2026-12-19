@@ -191,6 +191,17 @@ internal static class PlayRoomLaunchChecks
             Require(!Directory.EnumerateFiles(requestDirectory).Any(),
                 "The process Play Room launcher did not remove its saved launch request.");
 
+            var registrations = new[] { new PlayRoomProcessRegistration("fixture.game", PlayRoomIds.Review, launcher) };
+            var registeredLauncher = new RegisteredPlayRoomProcessLauncher(() => registrations);
+            var registeredRequest = request with { GameId = "fixture.game", RoomTypeId = PlayRoomIds.Review };
+            var registered = registeredLauncher.LaunchAsync(registeredRequest).GetAwaiter().GetResult();
+            Require(registered.IsNormalExit && registered.WasReady, "A different game and room can use the registered launch contract.");
+            var unmatched = registeredLauncher.LaunchAsync(request).GetAwaiter().GetResult();
+            Require(unmatched.ErrorCode == "play-room-host-not-registered", "An unregistered game or room must be rejected.");
+            registrations = [];
+            Require(registeredLauncher.LaunchAsync(registeredRequest).GetAwaiter().GetResult().ErrorCode == "play-room-host-not-registered",
+                "A removed host must no longer be selected.");
+
             var unsupported = launcher.LaunchAsync(request with { Version = 2 }).GetAwaiter().GetResult();
             Require(unsupported.Status == PlayRoomProcessCompletionStatus.StartFailed &&
                     unsupported.ErrorCode == "unsupported-launch-version",

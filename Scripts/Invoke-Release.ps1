@@ -306,7 +306,7 @@ Assert-FileExists -LiteralPath @(
 )
 
 if (-not $SkipSmokeTests) {
-    & "$PSScriptRoot\Test-PublishedGoPlayRoom.ps1" -PublishDirectory $guiPublish
+    & (Join-Path $repositoryRoot 'OasisGo/Scripts/Test-PublishedGoPlayRoom.ps1') -PublishDirectory $guiPublish
     Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'OasisGo/KifuwarabeGo2026.Tests.Reference.MatchRunner.Go\KifuwarabeGo2026.Tests.Reference.MatchRunner.Go.csproj', '-c', 'Release', '--no-build', '--', '--real-host', "$guiPublish\KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.dll")
 }
 
