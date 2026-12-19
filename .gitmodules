@@ -1,0 +1,3 @@
+[submodule "OasisGo"]
+	path = OasisGo
+	url = https://github.com/muzudho/OasisGo.git

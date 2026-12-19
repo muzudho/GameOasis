@@ -10,5 +10,5 @@
     <ProjectReference Include="..\KifuwarabeGo2026.LobbyEngine.JsonLines\KifuwarabeGo2026.LobbyEngine.JsonLines.csproj" />
     <ProjectReference Include="..\KifuwarabeGo2026.LobbyEngine.JsonLinesHost\KifuwarabeGo2026.LobbyEngine.JsonLinesHost.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
-<ItemGroup><ProjectReference Include="../OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj" /></ItemGroup>
+<ItemGroup><ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj" /></ItemGroup>
 </Project>

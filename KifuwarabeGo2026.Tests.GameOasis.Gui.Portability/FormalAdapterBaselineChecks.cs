@@ -130,7 +130,7 @@ internal static class FormalAdapterBaselineChecks
     private static string RunCgosHostHelp()
     {
         var repositoryRoot = FindRepositoryRoot();
-        var hostDll = Path.Combine(repositoryRoot, "OasisGo.Connectors.Cgos.Host", "bin", "Release", "net8.0", "KifuwarabeGo2026.Reference.Communication.Cgos.Host.dll");
+        var hostDll = Path.Combine(repositoryRoot, "OasisGo", "OasisGo.Connectors.Cgos.Host", "bin", "Release", "net8.0", "KifuwarabeGo2026.Reference.Communication.Cgos.Host.dll");
         Require(File.Exists(hostDll), "CGOS Host Release DLL was not built for the baseline test.");
 
         using var process = Process.Start(new ProcessStartInfo

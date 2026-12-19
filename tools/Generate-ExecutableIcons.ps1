@@ -80,4 +80,4 @@ finally {
     $shortcut.Dispose()
 }
 
-Write-Ico (Join-Path $RepositoryRoot 'KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\EngineIcon.ico') $engineDraw
+Write-Ico (Join-Path $RepositoryRoot 'OasisGo/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\EngineIcon.ico') $engineDraw

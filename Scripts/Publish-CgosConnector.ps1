@@ -4,7 +4,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $repository
-$sourceManifest = Get-Content -Raw -LiteralPath (Join-Path $repository 'OasisGo.Connectors.Cgos.Host/connector.json') | ConvertFrom-Json
+$sourceManifest = Get-Content -Raw -LiteralPath (Join-Path $repository 'OasisGo/OasisGo.Connectors.Cgos.Host/connector.json') | ConvertFrom-Json
 $version = $sourceManifest.version
 $output = Join-Path $repository ('out/cgos-connector-v' + $version + '-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $output | Out-Null
@@ -21,7 +21,7 @@ function Archive-Package([string] $Source, [string] $Name) {
     [System.IO.File]::WriteAllText($archive + '.sha256', "$hash  $Name`n")
 }
 $connector = Join-Path $output 'CGOS-Connector'
-Publish-Project 'OasisGo.Connectors.Cgos.Host/OasisGo.Connectors.Cgos.Host.csproj' $connector
+Publish-Project 'OasisGo/OasisGo.Connectors.Cgos.Host/OasisGo.Connectors.Cgos.Host.csproj' $connector
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $connector 'connector.json') | ConvertFrom-Json
 if ($manifest.version -ne $version -or -not (Test-Path -LiteralPath (Join-Path $connector $manifest.executable))) { throw 'Connector package is incomplete' }
 if (-not (Test-Path -LiteralPath (Join-Path $connector $manifest.guiModule.assembly) -PathType Leaf)) { throw 'Connector GUI is missing from package' }
@@ -29,9 +29,9 @@ Archive-Package $connector "CGOS-Connector-v$version-win-x64.zip"
 if ($IncludeAllInOne) {
     $all = Join-Path $output 'GameOasis-Go-AllInOne'
     Publish-Project 'KifuwarabeGo2026.GameOasis.Gui.Windows/KifuwarabeGo2026.GameOasis.Gui.Windows.csproj' $all
-    Publish-Project 'KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows/KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj' $all
+    Publish-Project 'OasisGo/KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows/KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj' $all
     Publish-Project 'KifuwarabeGo2026.LobbyEngine.JsonLinesHost/KifuwarabeGo2026.LobbyEngine.JsonLinesHost.csproj' (Join-Path $all 'Tools/LobbyEngine')
-    Publish-Project 'KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj' $all
+    Publish-Project 'OasisGo/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj' $all
     Copy-Item -LiteralPath (Join-Path $all 'KifuwarabeGo2026.GameOasis.Gui.Windows.exe') -Destination (Join-Path $all 'GameOasis.exe')
     [System.IO.File]::WriteAllText((Join-Path $all 'START-HERE.txt'), @'
 ゲームオアシス 囲碁一体型パッケージ

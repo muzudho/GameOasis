@@ -8,7 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\KifuwarabeGo2026.GameOasis.Contracts\KifuwarabeGo2026.GameOasis.Contracts.csproj" />
     <ProjectReference Include="..\KifuwarabeGo2026.PlayRoomEngine.JsonLines\KifuwarabeGo2026.PlayRoomEngine.JsonLines.csproj" />
-    <ProjectReference Include="..\KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Samples\External.PlayRoomEngine.Counter\External.PlayRoomEngine.Counter.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

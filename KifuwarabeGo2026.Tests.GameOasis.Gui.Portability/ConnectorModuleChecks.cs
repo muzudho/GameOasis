@@ -126,7 +126,7 @@ internal static class ConnectorModuleChecks
 #endif
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            var manifest = Path.Combine(directory.FullName, "OasisGo.Connectors.Cgos.Gui.Module", "bin", configuration, "net8.0", "connector.json");
+            var manifest = Path.Combine(directory.FullName, "OasisGo", "OasisGo.Connectors.Cgos.Gui.Module", "bin", configuration, "net8.0", "connector.json");
             if (File.Exists(manifest)) return manifest;
         }
         throw new FileNotFoundException("CGOS development module manifest was not built.");

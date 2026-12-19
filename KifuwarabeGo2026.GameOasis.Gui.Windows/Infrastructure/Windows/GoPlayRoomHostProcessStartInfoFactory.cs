@@ -36,6 +36,7 @@ internal static class GoPlayRoomHostProcessStartInfoFactory
         {
             var developmentAssemblyPath = Path.Combine(
                 repositoryDirectory.FullName,
+                "OasisGo",
                 HostName,
                 "bin",
                 configurationDirectory.Name,

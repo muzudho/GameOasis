@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Installer, GUI, Engine, and their current supporting projects share one release version. -->
+    <OasisGoRoot Condition="'$(OasisGoRoot)' == ''">$(MSBuildThisFileDirectory)OasisGo/</OasisGoRoot>
     <Version>4.13.0</Version>
     <AssemblyVersion>4.13.0.0</AssemblyVersion>
     <FileVersion>4.13.0.0</FileVersion>

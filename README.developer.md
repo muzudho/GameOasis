@@ -1,4 +1,4 @@
-# きふわらべの碁２０２６ 開発者向けREADME
+# Game Oasis 開発者向け README
 
 この文書は、ソースコードを取得してビルド、テスト、改造、移植、リリースする開発者向けです。
 
@@ -27,6 +27,13 @@ exeをダウンロードして使う方は、[利用者向けREADME](./README.md
 | `KifuwarabeGo2026.Tests.GameOasis.Gui.Portability` | OS非依存部分の回帰検査 |
 | `KifuwarabeGo2026.Tests.GameOasis.Gui.Windows` | Windows固有部分の回帰検査 |
 
+## リポジトリーの取得
+
+囲碁の実装は [Oasis Go](https://github.com/muzudho/OasisGo) に移行しました。既存の同梱配布を構築するため、OasisGo を Git サブモジュールとして取得してください。
+
+    git clone --recurse-submodules https://github.com/muzudho/KifuwarabeGo2026.git
+    git submodule update --init --recursive
+
 ## ビルド
 
 ```powershell
@@ -43,7 +50,7 @@ dotnet run --project KifuwarabeGo2026.GameOasis.Gui.Windows\KifuwarabeGo2026.Gam
 
 ```powershell
 @('protocol_version','name','version','boardsize 9','clear_board','play black D4','genmove white','quit') |
-    dotnet run --project KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj
+    dotnet run --project OasisGo\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj
 ```
 
 ## スモークテスト
@@ -57,7 +64,7 @@ dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Windows\KifuwarabeGo20
 
 ```powershell
 dotnet publish KifuwarabeGo2026.GameOasis.Gui.Windows\KifuwarabeGo2026.GameOasis.Gui.Windows.csproj -c Release -r win-x64 --self-contained false
-dotnet publish KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj -c Release -r win-x64 --self-contained false
+dotnet publish OasisGo\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj -c Release -r win-x64 --self-contained false
 ```
 
 GUIのpublish時には、CGOS通信コンポーネントも `Tools\Cgos` 以下へ自動的にpublishされます。

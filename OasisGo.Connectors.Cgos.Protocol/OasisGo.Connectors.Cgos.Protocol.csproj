@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <AssemblyName>KifuwarabeGo2026.FormalAdapter.Cgos</AssemblyName>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <Description>Formal adapter boundary for the Computer Go Server protocol.</Description>
-  </PropertyGroup>
-</Project>

@@ -14,7 +14,7 @@
     <ApplicationIcon>..\KifuwarabeGo2026.GameOasis.Gui\GuiIcon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\KifuwarabeGo2026.Reference.MatchRunner.Go\KifuwarabeGo2026.Reference.MatchRunner.Go.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.MatchRunner.Go\KifuwarabeGo2026.Reference.MatchRunner.Go.csproj" />
     <EmbeddedResource Include="..\KifuwarabeGo2026.GameOasis.Gui\Icon.ico">
       <Link>Icon.ico</Link>
       <LogicalName>Icon.ico</LogicalName>
@@ -50,7 +50,7 @@
   </ItemGroup>
   <Target Name="PublishCgosCommunication" AfterTargets="Publish">
     <PropertyGroup>
-      <CgosCommunicationProject>$(MSBuildProjectDirectory)\..\OasisGo.Connectors.Cgos.Host\OasisGo.Connectors.Cgos.Host.csproj</CgosCommunicationProject>
+      <CgosCommunicationProject>$(OasisGoRoot)OasisGo.Connectors.Cgos.Host\OasisGo.Connectors.Cgos.Host.csproj</CgosCommunicationProject>
       <CgosCommunicationPublishDir>$(PublishDir)Tools\Cgos\</CgosCommunicationPublishDir>
     </PropertyGroup>
     <Message Text="Publishing CGOS communication component to $(CgosCommunicationPublishDir)" Importance="High" />
@@ -58,5 +58,5 @@
     <Exec Condition="'$(RuntimeIdentifier)' != ''" Command="dotnet publish &quot;$(CgosCommunicationProject)&quot; --configuration $(Configuration) --framework net8.0 --runtime $(RuntimeIdentifier) --self-contained $(SelfContained) -p:DebugType=$(DebugType) -p:DebugSymbols=$(DebugSymbols) --output &quot;$(CgosCommunicationPublishDir)&quot;" />
   </Target>
   <ItemGroup><PackageReference Include="StationeryUI.Windows" Version="0.1.0" /></ItemGroup>
-<ItemGroup><ProjectReference Include="../OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj" /></ItemGroup>
+<ItemGroup><ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj" /></ItemGroup>
 </Project>
