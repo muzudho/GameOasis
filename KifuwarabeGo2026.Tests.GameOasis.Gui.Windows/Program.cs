@@ -166,7 +166,7 @@ internal static class Program
             var catalog = new LocalApplicationCatalog(Path.Combine(temporary.FullName, "local-applications.local.json"));
             var manifest = new LocalApplicationManifest(1, "fixture.play-room", "Fixture", "Fixture", Path.GetFileName(assembly))
             {
-                LocalLeagueGame = "Fixture",
+                LocalLeague = new("Fixture", "Fixture game", "uci", "One", "Two", 12),
                 PlayRoomHosts = [new("fixture.game", PlayRoomIds.Review)],
             };
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, LocalApplicationRequest.Json));
@@ -177,7 +177,7 @@ internal static class Program
             var result = launcher.LaunchAsync(request).GetAwaiter().GetResult();
             Require(result.IsNormalExit && result.WasReady && result.RequestId == request.RequestId,
                 $"An explicit registered host must receive the common launch request and acknowledge readiness. {result.Status}: {result.ErrorCode} {result.Message} {result.Diagnostic}");
-            Require(PlayRoomHostRegistry.ReadLeagueServices(out _).Any(service => service.GameKey == "Fixture" && service.Executable == assembly),
+            Require(PlayRoomHostRegistry.ReadLeagueServices(out _).Any(service => service.Game == manifest.LocalLeague && service.Executable == assembly),
                 "League provider discovery must accept an independent registered service.");
             catalog.Remove(manifest.Id);
             var missing = launcher.LaunchAsync(request).GetAwaiter().GetResult();

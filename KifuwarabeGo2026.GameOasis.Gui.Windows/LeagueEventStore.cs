@@ -15,6 +15,7 @@ internal sealed record LeagueReservation(int SchemaVersion, Guid Id, string Exec
 {
     internal const int Version = 1;
     internal const int RotatingVersion = 2;
+    public int? HourlyStartMinute { get; init; }
 }
 
 internal sealed record LeagueCompletedGame(int Number, LeagueGameResult Result);
@@ -152,14 +153,16 @@ internal static class LeagueEventStore
     {
         if (id == Guid.Empty || reservation.Id != id ||
             reservation.SchemaVersion != (reservation.RotatingHour ? LeagueReservation.RotatingVersion : LeagueReservation.Version) ||
-            reservation.GameKey is not ("Go" or "Shogi" or "Renju" or "Chess") ||
+            !LocalLeagueGameDefinition.IsValidGameKey(reservation.GameKey) ||
             string.IsNullOrWhiteSpace(reservation.Game) || !Path.IsPathFullyQualified(reservation.Executable) ||
             reservation.Players is not { Length: >= 2 } ||
             reservation.Players.Any(player => player is null || string.IsNullOrWhiteSpace(player.EntryId) || player.Options is null) ||
             reservation.Players.Select(player => player.EntryId).Distinct(StringComparer.Ordinal).Count() != reservation.Players.Length ||
             reservation.Interval <= TimeSpan.Zero || reservation.Interval > TimeSpan.FromHours(24) ||
             reservation.Jitter < TimeSpan.Zero || reservation.Jitter >= reservation.Interval / 2 ||
-            reservation.RotatingHour && (reservation.Interval != TimeSpan.FromHours(1) || reservation.Jitter != TimeSpan.Zero))
+            reservation.HourlyStartMinute is < 0 or > 59 ||
+            reservation.RotatingHour && (reservation.Interval != TimeSpan.FromHours(1) || reservation.Jitter != TimeSpan.Zero ||
+                LeagueHourRotation.ResolveStartMinute(reservation.GameKey, reservation.HourlyStartMinute) is null))
             throw new InvalidDataException("ローカルリーグの予約ファイルが不正です。");
     }
 }

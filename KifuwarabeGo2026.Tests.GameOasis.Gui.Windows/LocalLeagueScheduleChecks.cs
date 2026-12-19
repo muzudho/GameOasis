@@ -27,10 +27,10 @@ internal static class LocalLeagueScheduleChecks
             LocalLeagueRun.WithJitter(origin, jitter, .5) == origin &&
             LocalLeagueRun.WithJitter(origin, jitter, 1) == origin + jitter, "jitter stays inside its configured bounds");
         var games = new[] { "Go", "Shogi", "Renju", "Chess" };
-        Check(games.Select(game => LeagueHourRotation.NextSlot(game, origin))
+        Check(games.Select(game => LeagueHourRotation.NextSlot(LeagueHourRotation.ResolveStartMinute(game, null)!.Value, origin))
                 .SequenceEqual(Enumerable.Range(0, 4).Select(index => origin.AddMinutes(index * 15))),
             "the hour rotation must allocate the four consecutive quarter-hour windows");
-        Check(LeagueHourRotation.NextSlot("Shogi", origin.AddMinutes(31)) == origin.AddMinutes(75),
+        Check(LeagueHourRotation.NextSlot(LeagueHourRotation.ResolveStartMinute("Shogi", null)!.Value, origin.AddMinutes(31)) == origin.AddMinutes(75),
             "a missed window must advance to that game's slot in the next hour");
 
         var directory = Path.Combine(Path.GetTempPath(), "game-oasis-league-test-" + Guid.NewGuid().ToString("N"));
@@ -49,6 +49,15 @@ internal static class LocalLeagueScheduleChecks
             var go = new LeagueReservation(LeagueReservation.Version, Guid.NewGuid(), executable, "Go", "Go",
                 players, true, TimeSpan.FromMilliseconds(1200), TimeSpan.Zero, now);
             var shogi = go with { Id = Guid.NewGuid(), GameKey = "Shogi", Game = "Shogi", Interval = period };
+            var additional = go with { Id = Guid.NewGuid(), GameKey = "Fixture", Game = "Fixture game" };
+            LeagueEventStore.Save(additional);
+            Check(LeagueEventStore.Read(additional.Id).GameKey == "Fixture", "a declared new game can schedule a normal league");
+            var additionalRotating = additional with { SchemaVersion = LeagueReservation.RotatingVersion, RotatingHour = true,
+                Interval = LeagueHourRotation.Interval, HourlyStartMinute = 12 };
+            LeagueEventStore.Save(additionalRotating);
+            Check(LeagueHourRotation.NextSlot(LeagueEventStore.Read(additionalRotating.Id), origin) == origin.AddMinutes(12),
+                "a declared hour slot survives reservation persistence");
+            LeagueEventStore.Exclude(additional.Id);
             CheckScheduleDisplay(go, shogi, origin);
             LeagueEventStore.Save(go);
             LeagueEventStore.Save(shogi);

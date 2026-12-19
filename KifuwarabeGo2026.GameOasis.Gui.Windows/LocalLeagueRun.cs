@@ -26,7 +26,7 @@ internal static class LocalLeagueRun
         var jitter = customInterval is null ? reservation.Jitter : TimeSpan.Zero;
         var state = LeagueEventStore.Status(id) ??
             new LeagueEventStatus(reservation.RotatingHour
-                ? LeagueHourRotation.NextSlot(reservation.GameKey, TimeZoneInfo.ConvertTime(reservation.CreatedAt, clock.LocalTimeZone))
+                ? LeagueHourRotation.NextSlot(reservation, TimeZoneInfo.ConvertTime(reservation.CreatedAt, clock.LocalTimeZone))
                 : reservation.CreatedAt + reservation.Interval, null, LeagueEventPhase.Queued, 0, 0, null, []);
         var finishedRound = state.Phase == LeagueEventPhase.Finished;
         if (finishedRound)
@@ -44,7 +44,7 @@ internal static class LocalLeagueRun
             }
             else if (state.ResumeId is not null && !finishedRound)
             {
-                var first = fixedWindow ? LeagueHourRotation.NextSlot(reservation.GameKey, clock.GetLocalNow())
+                var first = fixedWindow ? LeagueHourRotation.NextSlot(reservation, clock.GetLocalNow())
                     : NextAfter(state.Slot, clock.GetUtcNow(), interval);
                 state = state with { Slot = first, NextAt = null, Phase = LeagueEventPhase.Queued };
             }
@@ -60,7 +60,7 @@ internal static class LocalLeagueRun
                 ? savedDue : WithJitter(scheduledAt, jitter, Random.Shared.NextDouble());
             var now = clock.GetUtcNow();
             if (fixedWindow && due + LeagueHourRotation.Window <= now)
-                scheduledAt = due = LeagueHourRotation.NextSlot(reservation.GameKey, clock.GetLocalNow());
+                scheduledAt = due = LeagueHourRotation.NextSlot(reservation, clock.GetLocalNow());
             if (!fixedWindow && due < now && (state.Phase != LeagueEventPhase.Waiting || now - due >= interval))
             {
                 scheduledAt = NextAfter(scheduledAt, now, interval);
@@ -171,7 +171,7 @@ internal static class LocalLeagueRun
             return first > now ? first : now;
         }
         if (state.Slot >= earliest && state.Slot + LeagueHourRotation.Window > now) return state.Slot;
-        return LeagueHourRotation.NextSlot(reservation.GameKey, (earliest > now ? earliest : now).ToOffset(now.Offset));
+        return LeagueHourRotation.NextSlot(reservation, (earliest > now ? earliest : now).ToOffset(now.Offset));
     }
 
     private static string CreateArchive(string game, DateTimeOffset now)

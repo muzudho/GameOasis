@@ -332,7 +332,7 @@ internal sealed class EventScheduleWindow : Game
         draw.FillRectangle(ResumePanel, new Color(22, 32, 38));
         draw.DrawRectangle(ResumePanel, 2, new Color(103, 146, 148));
         draw.DrawFittedText("リーグを繰り返す", new(565, 287, 780, 60), Color.White, .68f);
-        draw.DrawFittedText(target?.Reservation.Game ?? "", new(565, 350, 780, 36), Accent, .47f);
+        draw.DrawDynamicText(target?.Reservation.Game ?? "", new(565, 350, 780, 36), Accent, .47f);
         DrawMinuteSetting(draw, mouse, 500, "リーグ間の待ち時間（分）", repetitionDelay, 0);
         draw.DrawFittedText("待ち時間のあと、次の対局枠から始めます。", new(565, 580, 780, 44), Muted, .41f);
         cancelResume.Draw(mouse, draw);
@@ -351,7 +351,7 @@ internal sealed class EventScheduleWindow : Game
         draw.FillRectangle(ResumePanel, new Color(22, 32, 38));
         draw.DrawRectangle(ResumePanel, 2, new Color(103, 146, 148));
         draw.DrawFittedText("再開の設定", new(565, 287, 780, 60), Color.White, .68f);
-        draw.DrawFittedText(target?.Reservation.Game ?? "", new(565, 350, 780, 36), Accent, .47f);
+        draw.DrawDynamicText(target?.Reservation.Game ?? "", new(565, 350, 780, 36), Accent, .47f);
         keepTiming.Draw(mouse, draw);
         specifyTiming.Draw(mouse, draw);
         draw.DrawRectangle(new(customTiming ? 965 : 565, 398, 380, 55), 3, Accent);
@@ -425,12 +425,12 @@ internal sealed class EventScheduleWindow : Game
         {
             if (request.FirstDelayMinutes is { } delay) return request.RequestedAt.AddMinutes(delay);
             if (state?.ResumeId is not null)
-                return item.RotatingHour ? LeagueHourRotation.NextSlot(item.GameKey, now)
+                return item.RotatingHour ? LeagueHourRotation.NextSlot(item, now)
                     : LocalLeagueRun.NextAfter(state.Slot, now, item.Interval);
         }
         if (state?.Phase == LeagueEventPhase.Playing) return null;
         return state?.NextAt ?? state?.Slot ?? (item.RotatingHour
-            ? LeagueHourRotation.NextSlot(item.GameKey, now) : item.CreatedAt + item.Interval);
+            ? LeagueHourRotation.NextSlot(item, now) : item.CreatedAt + item.Interval);
     }
 
     internal static string? ScheduleDifference(LeagueEventRow row, DateTimeOffset? nextStart,
@@ -460,7 +460,7 @@ internal sealed class EventScheduleWindow : Game
         var cadence = "";
         if (item.RotatingHour)
         {
-            var minute = LeagueHourRotation.StartMinute(item.GameKey);
+            var minute = LeagueHourRotation.StartMinute(item);
             cadence = $"開始枠 毎時 {minute:00}–{minute + 15:00} 分";
         }
         else if (item.Jitter > TimeSpan.Zero)
@@ -474,7 +474,7 @@ internal sealed class EventScheduleWindow : Game
         var item = row.Reservation;
         var state = row.Status;
         draw.DrawDataRowFrame(new(180, y, 1520, RowHeight));
-        draw.DrawFittedText(item.Game, new(200, y + 8, 255, 38), Color.White, .5f);
+        draw.DrawDynamicText(item.Game, new(200, y + 8, 255, 38), Color.White, .5f);
         var interval = row.Resume?.IntervalMinutes ?? item.Interval.TotalMinutes;
         var cadence = $"基本 {interval:0} 分間隔";
         if (nextAt is { } start)

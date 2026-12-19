@@ -11,8 +11,11 @@ using global::GameOasis.Shared.LocalApplications;
 using KifuwarabeGo2026.GameOasis.Application.Runtime;
 using KifuwarabeGo2026.PlayRoom.Launching;
 
-internal sealed record LeagueServiceRegistration(string GameKey, string Executable,
-    IReadOnlyList<string>? LegacyExecutableNames = null, bool ForwardLegacyCommand = false);
+internal sealed record LeagueServiceRegistration(LocalLeagueGameDefinition Game, string Executable,
+    IReadOnlyList<string>? LegacyExecutableNames = null, bool ForwardLegacyCommand = false)
+{
+    internal string GameKey => Game.GameKey;
+}
 
 /// <summary>Builds the process launch catalog from installed and bundled play-room registrations.</summary>
 internal static partial class PlayRoomHostRegistry
@@ -41,8 +44,8 @@ internal static partial class PlayRoomHostRegistry
         {
             try
             {
-                if (manifest.LocalLeagueGame is { Length: > 0 } gameKey)
-                    services.TryAdd(gameKey, new(gameKey, manifest.ExecutablePath(app.ManifestPath)));
+                if ((manifest.LocalLeague ?? LegacyLocalLeagueGames.Find(manifest.LocalLeagueGame)) is { } game)
+                    services.TryAdd(game.GameKey, new(game, manifest.ExecutablePath(app.ManifestPath)));
             }
             catch (Exception error) when (IsRegistrationError(error))
             {

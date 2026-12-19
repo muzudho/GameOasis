@@ -33,6 +33,14 @@ internal static class LocalApplicationChecks
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(legacyBadge, LocalApplicationRequest.Json));
             Require(LocalApplicationManifest.Read(manifestPath).GetLobbyBadge() == "SHOGI",
                 "A legacy app can display its declared game");
+            var leagueDefinition = definition with { LocalLeague = new("Fixture", "Fixture game", "uci", "One", "Two", 12) };
+            File.WriteAllText(manifestPath, JsonSerializer.Serialize(leagueDefinition, LocalApplicationRequest.Json));
+            var leagueManifest = LocalApplicationManifest.Read(manifestPath);
+            Require(leagueManifest.LocalLeague == leagueDefinition.LocalLeague && leagueManifest.GetLobbyBadge() == "UCI",
+                "A competition can declare its league metadata and supply the lobby badge through its protocol");
+            File.WriteAllText(manifestPath, JsonSerializer.Serialize(leagueDefinition with
+                { LocalLeague = leagueDefinition.LocalLeague! with { GameKey = "../Invalid" } }, LocalApplicationRequest.Json));
+            Reject(() => LocalApplicationManifest.Read(manifestPath), "A league game key must be safe for record folder paths.");
             var ownBadge = legacyBadge with { LobbyBadge = "USI" };
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(ownBadge, LocalApplicationRequest.Json));
             var makeCard = typeof(KifuwarabeGo2026.GameOasis.Gui.Game1).GetMethod("CreateLocalApplicationHomeItem",

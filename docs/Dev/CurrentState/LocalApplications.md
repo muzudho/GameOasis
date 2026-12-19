@@ -29,7 +29,7 @@ JSON は LocalApplications/Sessions/<ロビーID>/<要求ID>.local.json に置�
 
 ## ロビーのカード表示
 
-`local-app.json` の任意項目 `lobbyBadge` で、ロビーのカード下部に表示するラベルを宣言できる。たとえば将棋なら `"lobbyBadge": "USI"`、チェスなら `"lobbyBadge": "UCI"` とする。従来のマニフェストでは `localLeagueGame` があればその競技名を表示し、両方とも未指定ならラベルを表示しない。コネクターのカードでは登録済みの `protocol` を表示する。アイコンは、同梱アプリが提供する固有アイコンと共通のアプリアイコンを使用する。
+`local-app.json` の任意項目 `lobbyBadge` で、ロビーのカード下部に表示するラベルを宣言できる。たとえば将棋なら `"lobbyBadge": "USI"`、チェスなら `"lobbyBadge": "UCI"` とする。省略時は `localLeague` の通信規約ラベル、従来の `localLeagueGame` の順に表示する。いずれも未指定ならラベルを表示しない。コネクターのカードでは登録済みの `protocol` を表示する。アイコンは、同梱アプリが提供する固有アイコンと共通のアプリアイコンを使用する。
 
 ## プレイルームの起動先登録
 
@@ -45,6 +45,37 @@ JSON は LocalApplications/Sessions/<ロビーID>/<要求ID>.local.json に置�
 ```
 
 各ホストは `--launch-request <要求 JSON>` を受け取り、標準出力に要求 ID と準備完了通知を返す共通契約に従う。`executable` を省略した用途はローカルアプリ本体を起動する。登録済みのゲーム ID とプレイルーム種別の組み合わせから起動先を選び、該当する外部登録がなければ同梱側の登録を利用する。OasisGo は囲碁の標準入出力による対局ホストと旧リーグ予約の互換起動先を提供する。リーグ用の `localLeagueGame` は従来通り利用できる。
+
+## ローカルリーグの競技登録
+
+ローカルリーグに対応するアプリは、`local-app.json` の `localLeague` を宣言する。以下は新しい競技を登録する例である。
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "org.example.local-match",
+  "title": "Example ローカル対局",
+  "caption": "Example の対局サービス",
+  "executable": "Example.exe",
+  "localLeague": {
+    "gameKey": "Example",
+    "displayName": "Example",
+    "engineProtocol": "uci",
+    "firstPlayer": "白",
+    "secondPlayer": "黒",
+    "hourlyStartMinute": 10
+  }
+}
+```
+
+- `gameKey` は競技・予約・棋譜フォルダーを識別する安定した半角英数字（1〜80文字）。既存の識別子は変更しない。
+- `displayName` はリーグ設定画面・イベントスケジュールに表示する競技名。`firstPlayer`、`secondPlayer` は対局順と勝者を表示するときの呼称。
+- `engineProtocol` はエンジンの確認に使用する `gtp`、`usi`、`renju-json-v1`、`uci` のいずれか。新しい通信規約を使う場合は共有の `EngineProtocolProbe` に確認処理を追加する。任意の `protocolLabel` で表示用ラベルを指定できる。
+- `hourlyStartMinute` は任意の0〜59の整数。指定した場合は毎時その分から15分間の枠を選択できる。通常の間隔指定はすべての競技で利用できる。予約には選択した開始分を保存する。
+
+登録したアプリの `executable` は `--game-oasis-league-match <要求JSONの絶対パス>` を受け付ける。共有の `GameOasis.Shared.LocalApplications.LeagueGameRequest`、`LeagueGameResult`、`LocalLeague.RunMatch` が、対局要求、結果の書き出し、停止通知の契約を提供する。`First` と `Second` はマニフェストで宣言した側の順序で渡る。対局のルール、エンジン操作、棋譜出力は各アプリで実装する。ロビーは登録を読み直して競技を一覧に追加する。
+
+既存の `localLeagueGame` だけを持つ4競技の旧パッケージと旧予約には互換定義を使用する。新しいパッケージは `localLeague` を宣言する。従来の Game Oasis にも対応する場合は `localLeagueGame` に同じ `gameKey` を併記できる。同梱の OasisGo は同じ定義型を使用して登録する。
 
 ## 棋譜保存サービス
 

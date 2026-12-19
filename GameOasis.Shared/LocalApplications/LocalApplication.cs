@@ -58,12 +58,15 @@ public sealed record LocalApplicationManifest(int SchemaVersion,string Id,string
     public IReadOnlyList<LocalApplicationRecordService>? GameRecordServices { get; init; }
     public string? LocalLeagueGame { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LocalLeagueGameDefinition? LocalLeague { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? LobbyBadge { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<LocalApplicationPlayRoomHost>? PlayRoomHosts { get; init; }
 
     /// <summary>A card label supplied by the application, with its declared game as a legacy fallback.</summary>
     public string? GetLobbyBadge() => !string.IsNullOrWhiteSpace(LobbyBadge) ? LobbyBadge.Trim() :
+        LocalLeague is { } league ? league.ProtocolLabel ?? league.EngineProtocol.ToUpperInvariant() :
         !string.IsNullOrWhiteSpace(LocalLeagueGame) ? LocalLeagueGame.Trim().ToUpperInvariant() : null;
 
     public static LocalApplicationManifest Read(string path)
@@ -72,6 +75,9 @@ public sealed record LocalApplicationManifest(int SchemaVersion,string Id,string
         if(manifest.SchemaVersion!=1 || string.IsNullOrWhiteSpace(manifest.Id) || manifest.Id.Length>200 || string.IsNullOrWhiteSpace(manifest.Title) || manifest.Caption is null || string.IsNullOrWhiteSpace(manifest.Executable))throw new FormatException("Invalid local application manifest.");
         if (manifest.LobbyBadge is { } badge && (badge.Length > 48 || badge.Any(char.IsControl)))
             throw new FormatException("Invalid local application lobby badge.");
+        if (manifest.LocalLeague is { } league && (!league.IsValid ||
+            manifest.LocalLeagueGame is { } legacyKey && legacyKey != league.GameKey))
+            throw new FormatException("Invalid local application league definition.");
         if (manifest.GameRecordServices is { } services &&
             (services.Any(service => service is null || !service.IsValid) ||
              services.Select(service => service.Id).Distinct(StringComparer.Ordinal).Count() != services.Count))
