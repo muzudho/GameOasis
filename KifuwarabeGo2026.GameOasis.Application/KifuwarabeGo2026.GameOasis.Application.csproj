@@ -8,5 +8,6 @@
     <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayerEngine.Go.GtpExtensions\KifuwarabeGo2026.Reference.PlayerEngine.Go.GtpExtensions.csproj" />
   </ItemGroup>
   <ItemGroup><ProjectReference Include="../GameOasis.Shared/GameOasis.Shared.csproj" /></ItemGroup>
+  <ItemGroup><Compile Include="$(OasisGoRoot)Compatibility/GameOasis.Application/**/*.cs" Link="OasisGo/%(RecursiveDir)%(Filename)%(Extension)" /></ItemGroup>
 <ItemGroup><EmbeddedResource Include="UniversalForms/*.json" /></ItemGroup>
 </Project>

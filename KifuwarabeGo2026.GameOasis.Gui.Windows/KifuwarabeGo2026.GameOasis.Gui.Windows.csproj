@@ -33,7 +33,7 @@
     <MonoGameContentReference Include="..\KifuwarabeGo2026.GameOasis.Gui\Content\Content.mgcb">
       <Link>Content\Content.mgcb</Link>
     </MonoGameContentReference>
-    <None Include="..\KifuwarabeGo2026.GameOasis.Gui\Content\GtpEngines\gtp-engine-list.example.json">
+    <None Include="$(OasisGoRoot)Compatibility/GameOasis.Gui/Content/GtpEngines/gtp-engine-list.example.json">
       <Link>Content\GtpEngines\gtp-engine-list.example.json</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

@@ -53,9 +53,7 @@ public static class GtpEngineCatalogDocumentCodec
             // Legacy Go defaults survive a round trip, outside the protocol-neutral registrations.
             var node = JsonSerializer.SerializeToNode(profile, JsonOptions)!.AsObject();
             foreach (var key in new[] { "id", "displayName", "executablePath", "workingDirectory", "arguments", "verifiedEngineProtocols" }) node.Remove(key);
-            if (profile.GuiOptions.Count > 0 || !profile.EnableGtpLog || profile.InitialPositionProfileId != "auto" ||
-                profile.InitialPositionManualPreferredMethod is not null || profile.InitialPositionDetectedMethod is not null ||
-                profile.DefaultCgosLoginName.Length > 0 || profile.DefaultCgosPlainTextPassword.Length > 0)
+            if (profile.HasParticipationDefaults)
                 defaults[profile.Id] = JsonSerializer.SerializeToElement(node, JsonOptions);
         }
         return JsonSerializer.Serialize(new Document { Engines = entries.Select(entry => entry.ToRegistration()).ToList(), GtpParticipationDefaults = defaults }, JsonOptions);

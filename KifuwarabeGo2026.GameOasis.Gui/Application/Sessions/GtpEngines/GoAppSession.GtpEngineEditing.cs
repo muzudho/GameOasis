@@ -81,24 +81,6 @@ public sealed partial class GoAppSession
         IsGtpEngineEditDirty = true;
     }
 
-    public void CycleGtpEngineInitialPositionProfile()
-    {
-        string[] ids = [BuiltInGtpProfiles.AutoId, GenericGtpProfile.Instance.Id, BuiltInGtpProfiles.KifuwarabeId, BuiltInGtpProfiles.KataGoId, BuiltInGtpProfiles.LeelaZeroId, BuiltInGtpProfiles.GnuGoId];
-        var current = Array.FindIndex(ids, id => id.Equals(GtpEngineEditDraft.InitialPositionProfileId, StringComparison.OrdinalIgnoreCase));
-        GtpEngineEditDraft.InitialPositionProfileId = ids[(current + 1 + ids.Length) % ids.Length];
-        GtpEngineEditSaveMessage = "UNSAVED";
-        IsGtpEngineEditDirty = true;
-    }
-
-    public void CycleGtpEngineInitialPositionPreferredMethod()
-    {
-        InitialPositionMethod?[] methods = [null, InitialPositionMethod.FixedHandicap, InitialPositionMethod.SetFreeHandicap, InitialPositionMethod.LoadSgf, InitialPositionMethod.KifuwarabeAtomicSetup, InitialPositionMethod.SequentialPlay];
-        var current = Array.FindIndex(methods, method => method == GtpEngineEditDraft.InitialPositionManualPreferredMethod);
-        GtpEngineEditDraft.InitialPositionManualPreferredMethod = methods[(current + 1 + methods.Length) % methods.Length];
-        GtpEngineEditSaveMessage = "UNSAVED";
-        IsGtpEngineEditDirty = true;
-    }
-
     public void SaveGtpEngineEditDraft(GtpEngineProfile profile)
     {
         if (IsGtpEngineAddPanelMode)

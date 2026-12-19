@@ -1,17 +1,12 @@
-using OasisGo.TournamentRules;
 namespace KifuwarabeGo2026.GameOasis.Gui.Application;
 
-using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.ConnectionTarget;
-using KifuwarabeGo2026.GameOasis.Gui.Application.Local.Resting.TournamentRule;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text.Json;
 using KifuwarabeGo2026.InstallerEngine;
-using global::GameOasis.Shared.GameRecords;
 
-public sealed class ApplicationSettings
+public sealed partial class ApplicationSettings
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -21,11 +16,7 @@ public sealed class ApplicationSettings
 
     public ApplicationSettings()
     {
-        TournamentRules = ReleaseDefaultSettings.Current.TournamentRuleSettings.TournamentRules
-            .Select(rule => rule.Clone())
-            .ToList();
-        CgosConnections = ReleaseDefaultSettings.Current.CgosConnectionSettings.CgosConnections
-            .ToList();
+        InitializeGoDefaults();
     }
 
     public static string FilePath { get; } = KifuwarabeGo2026.GameOasis.Application.Runtime.LobbyDataDirectory.IsIsolated
@@ -36,15 +27,7 @@ public sealed class ApplicationSettings
 
     public string LogRootDirectory { get; set; } = GetDefaultLogRootDirectory();
 
-    public string SgfSaveDirectory { get; set; } = "";
-
     public string ScreenshotSaveDirectory { get; set; } = GetDefaultScreenshotSaveDirectory();
-
-    public bool IsSgfAutoSaveEnabled { get; set; }
-
-    public List<TournamentRules> TournamentRules { get; set; }
-
-    public List<CgosConnectionProfile> CgosConnections { get; set; }
 
     public Dictionary<string, string> LastSelectedAppProviderEnginePaths { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -53,54 +36,6 @@ public sealed class ApplicationSettings
         var fullPath = Path.GetFullPath(logRootDirectory.Trim());
         Directory.CreateDirectory(fullPath);
         Current.LogRootDirectory = fullPath;
-        WriteCurrent();
-    }
-
-    public static void SaveTournamentRules(IEnumerable<TournamentRules> rules)
-    {
-        Current.TournamentRules = rules.Select(rule => rule.Clone()).ToList();
-        WriteCurrent();
-    }
-
-    public static void SaveCgosConnections(IEnumerable<CgosConnectionProfile> profiles)
-    {
-        Current.CgosConnections = profiles.ToList();
-        WriteCurrent();
-    }
-
-    public static void SaveSgfDirectory(string directory)
-    {
-        var fullPath = Path.GetFullPath(directory.Trim());
-        Directory.CreateDirectory(fullPath);
-        var previousDirectory = Current.SgfSaveDirectory;
-        Current.SgfSaveDirectory = fullPath;
-        try
-        {
-            WriteCurrent();
-        }
-        catch
-        {
-            Current.SgfSaveDirectory = previousDirectory;
-            throw;
-        }
-        PublishSgfFolders();
-    }
-
-    internal static void PublishSgfFolders()
-    {
-        var directory = Current.SgfSaveDirectory;
-        RecordFolderReportWriter.TryPublish("reports/oasisgo/record-folders.json",
-            string.IsNullOrWhiteSpace(directory) ? [] :
-            [
-                ("local", "ローカル対局", directory),
-                ("cgos", "CGOS", directory),
-                ("review", "棋譜レビュー", directory),
-            ]);
-    }
-
-    public static void SaveSgfAutoSaveEnabled(bool enabled)
-    {
-        Current.IsSgfAutoSaveEnabled = enabled;
         WriteCurrent();
     }
 
@@ -129,11 +64,8 @@ public sealed class ApplicationSettings
                 if (settings is not null && !string.IsNullOrWhiteSpace(settings.LogRootDirectory))
                 {
                     settings.LogRootDirectory = Path.GetFullPath(settings.LogRootDirectory);
-                    settings.SgfSaveDirectory = NormalizeOptionalDirectory(settings.SgfSaveDirectory);
+                    settings.NormalizeGoSettings(migrateLegacy: false);
                     settings.ScreenshotSaveDirectory = NormalizeScreenshotDirectory(settings.ScreenshotSaveDirectory);
-                    var releaseDefaults = new ApplicationSettings();
-                    settings.TournamentRules ??= releaseDefaults.TournamentRules;
-                    settings.CgosConnections ??= releaseDefaults.CgosConnections;
                     settings.LastSelectedAppProviderEnginePaths ??= new(StringComparer.OrdinalIgnoreCase);
                     return settings;
                 }
@@ -146,11 +78,8 @@ public sealed class ApplicationSettings
                 if (legacy is not null && !string.IsNullOrWhiteSpace(legacy.LogRootDirectory))
                 {
                     legacy.LogRootDirectory = Path.GetFullPath(legacy.LogRootDirectory);
-                    legacy.SgfSaveDirectory = NormalizeOptionalDirectory(legacy.SgfSaveDirectory);
+                    legacy.NormalizeGoSettings(migrateLegacy: true);
                     legacy.ScreenshotSaveDirectory = NormalizeScreenshotDirectory(legacy.ScreenshotSaveDirectory);
-                    var releaseDefaults = new ApplicationSettings();
-                    legacy.TournamentRules = releaseDefaults.TournamentRules;
-                    legacy.CgosConnections = releaseDefaults.CgosConnections;
                     legacy.LastSelectedAppProviderEnginePaths ??= new(StringComparer.OrdinalIgnoreCase);
                     TryWrite(legacy);
                     return legacy;
@@ -186,9 +115,6 @@ public sealed class ApplicationSettings
             // Read-only or temporarily unavailable user storage must not prevent startup.
         }
     }
-
-    private static string NormalizeOptionalDirectory(string? directory) =>
-        string.IsNullOrWhiteSpace(directory) ? "" : Path.GetFullPath(directory);
 
     private static string NormalizeScreenshotDirectory(string? directory) =>
         string.IsNullOrWhiteSpace(directory) ? GetDefaultScreenshotSaveDirectory() : Path.GetFullPath(directory);

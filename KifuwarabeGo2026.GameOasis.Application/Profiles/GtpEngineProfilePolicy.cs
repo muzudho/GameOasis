@@ -8,12 +8,7 @@ public static class GtpEngineProfilePolicy
         var normalized = profile.Clone();
         normalized.Id = string.IsNullOrWhiteSpace(normalized.Id) ? Guid.NewGuid().ToString("N") : normalized.Id;
         normalized.DisplayName = string.IsNullOrWhiteSpace(normalized.DisplayName) ? "Unnamed Engine" : normalized.DisplayName.Trim();
-        normalized.DefaultCgosLoginName = normalized.DefaultCgosLoginName?.Trim() ?? "";
-        normalized.DefaultCgosPlainTextPassword ??= "";
-        normalized.InitialPositionProfileId = string.IsNullOrWhiteSpace(normalized.InitialPositionProfileId) ? "auto" : normalized.InitialPositionProfileId.Trim();
-        normalized.InitialPositionDetectedEngineName ??= "";
-        normalized.InitialPositionDetectedEngineVersion ??= "";
-        normalized.InitialPositionDetectedProfileId ??= "";
+        normalized.NormalizeGoDefaults();
         normalized.ExecutablePath = ResolvePath(normalized.ExecutablePath, baseDirectory);
         var executableDirectory = Path.GetDirectoryName(normalized.ExecutablePath);
         normalized.WorkingDirectoryModel = normalized.WorkingDirectoryModel.IsEmpty

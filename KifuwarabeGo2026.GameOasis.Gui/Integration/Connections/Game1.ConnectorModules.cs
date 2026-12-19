@@ -23,10 +23,6 @@ public partial class Game1
     private sealed record ModuleLifetime(LoadedConnectorGuiModule Handle, List<string> Connections);
     private IConnectorGuiModule? ActiveConnectorModule => _connectorModules.Values.FirstOrDefault(module=>module.IsOpen);
     private bool IsConnectorModuleOpen => ActiveConnectorModule is not null;
-    private IConnectorGuiModule? CgosModule => _lobbyGuiController.Connectors?.Cgos is { } package
-        ? _connectorModules.GetValueOrDefault(package.Id) : null;
-    private ICgosGuiPresentation? CgosUi => CgosModule as ICgosGuiPresentation;
-    private ICgosRuntime? CgosRuntime => CgosUi?.Runtime;
     private ConnectorConnectionState? _connectorConnectionState;
     private ConnectorConnectionState ConnectorConnections => _connectorConnectionState ??= new(_remoteConnections);
     private bool IsSelectedConnectorBusy => _lobbyGuiController.Connectors?.Registrations.ElementAtOrDefault(_connectorSelectedIndex) is { } selected && IsConnectorBusy(selected.Id);
@@ -94,24 +90,6 @@ public partial class Game1
             break;
         }
         GuiOperationLog.App(action, detail);
-    }
-
-    private static string? FindBundledCgosGuiManifest()
-    {
-        var bundled = Path.Combine(AppContext.BaseDirectory, "Tools", "Cgos", "connector.json");
-        if (File.Exists(bundled)) return bundled;
-#if DEBUG
-        const string configuration = "Debug";
-#else
-        const string configuration = "Release";
-#endif
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (!File.Exists(Path.Combine(directory.FullName, "KifuwarabeGo2026.slnx"))) continue;
-            var development = Path.Combine(directory.FullName, "OasisGo", "OasisGo.Connectors.Cgos.Gui.Module", "bin", configuration, "net8.0", "connector.json");
-            if (File.Exists(development)) return development;
-        }
-        return null;
     }
 
     private void LoadConnectorGuiModule(ConnectorRegistration package)

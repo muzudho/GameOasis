@@ -28,7 +28,7 @@ using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.HeadUpDisplay;
 /// <summary>
 /// ［エンジン選択画面］
 /// </summary>
-public sealed class GtpEngineRenderer
+public sealed partial class GtpEngineRenderer
 {
     private const int AddPanelControlX = 626;
     private readonly Dictionary<string, Texture2D> _dynamicOptionTextTextures = [];
@@ -117,12 +117,6 @@ public sealed class GtpEngineRenderer
 
     public static bool GetGtpEngineEditPanelLogButtonHit(Point point) =>
         GtpEngineEditPanelLogButtonBounds.Contains(point);
-
-    public static bool GetGtpEngineEditPanelInitialPositionProfileButtonHit(Point point) =>
-        GtpEngineEditPanelInitialPositionProfileButtonBounds.Contains(point);
-
-    public static bool GetGtpEngineEditPanelInitialPositionMethodButtonHit(Point point) =>
-        GtpEngineEditPanelInitialPositionMethodButtonBounds.Contains(point);
 
 
     public static bool GetGtpEngineEditPanelGuiOptionsButtonHit(Point point) =>
@@ -245,20 +239,6 @@ public sealed class GtpEngineRenderer
     }
 
 
-    public static bool GetBlackGtpEngineBrowseButtonHit(Point point) =>
-        PlayerSelectorLayout.CreateComputerEngineSelector(LocalMatchScreen.SetupBlackEngineButtonY).ContainsBrowseButton(point);
-
-
-    public static bool GetWhiteGtpEngineBrowseButtonHit(Point point) =>
-        PlayerSelectorLayout.CreateComputerEngineSelector(LocalMatchScreen.SetupWhiteEngineButtonY).ContainsBrowseButton(point);
-
-    public static bool GetPonnukiBlackGtpEngineBrowseButtonHit(Point point) =>
-        PlayerSelectorLayout.CreateComputerEngineSelector(LocalMatchIntermissionRightSidePanel.BlackEngineButtonY).ContainsBrowseButton(point);
-
-    public static bool GetPonnukiWhiteGtpEngineBrowseButtonHit(Point point) =>
-        PlayerSelectorLayout.CreateComputerEngineSelector(LocalMatchIntermissionRightSidePanel.WhiteEngineButtonY).ContainsBrowseButton(point);
-
-
     private void DrawGtpEngineSelectionDialog(GoAppSession session, Point mousePoint)
     {
         if (!session.IsGtpEngineSelectionDialogOpen)
@@ -366,20 +346,6 @@ public sealed class GtpEngineRenderer
 
         DrawGtpEngineGuiOptionsDialog(session, mousePoint);
     }
-
-    private static string FormatInitialPositionProfile(string? id) =>
-        string.IsNullOrWhiteSpace(id) ? "AUTO" : id.Trim().ToUpperInvariant();
-
-    private static string FormatInitialPositionMethod(InitialPositionMethod? method) => method switch
-    {
-        null => "AUTO",
-        InitialPositionMethod.FixedHandicap => "FIXED",
-        InitialPositionMethod.SetFreeHandicap => "FREE",
-        InitialPositionMethod.LoadSgf => "LOAD SGF",
-        InitialPositionMethod.KifuwarabeAtomicSetup => "ATOMIC",
-        InitialPositionMethod.SequentialPlay => "PLAY",
-        _ => method.ToString()!.ToUpperInvariant(),
-    };
 
 
     /// <summary>

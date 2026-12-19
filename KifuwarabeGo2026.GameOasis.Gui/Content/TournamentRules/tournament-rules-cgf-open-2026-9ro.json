@@ -1,9 +1,0 @@
-{
-  "DisplayName": "CGF Open 2026 9-ro",
-  "Rule": "chinese",
-  "BoardSize": 9,
-  "Komi": 7.0,
-  "MainTimeMinutes": 10,
-  "MainTimeSeconds": 0,
-  "MoveLimit": 400
-}

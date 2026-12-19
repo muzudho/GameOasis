@@ -4,7 +4,7 @@ using KifuwarabeGo2026.PlayRoomEngine.JsonLines;
 
 var root = FindRepositoryRoot();
 var goHostDirectory = Path.Combine(root, "OasisGo", "KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost", "bin", "Release", "net8.0");
-var ponnukiHostDirectory = Path.Combine(root, "KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost", "bin", "Release", "net8.0");
+var ponnukiHostDirectory = Path.Combine(root, "OasisGo", "KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost", "bin", "Release", "net8.0");
 Require(File.Exists(Path.Combine(goHostDirectory, "KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost.dll")),
     $"Go Play Room Engine host must be built: {goHostDirectory}");
 Require(File.Exists(Path.Combine(ponnukiHostDirectory, "KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost.dll")),

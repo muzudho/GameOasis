@@ -33,10 +33,10 @@
   <Project Path="KifuwarabeGo2026.InstallerEngine.JsonLinesHost/KifuwarabeGo2026.InstallerEngine.JsonLinesHost.csproj" />
   <Project Path="KifuwarabeGo2026.Tests.InstallerEngine/KifuwarabeGo2026.Tests.InstallerEngine.csproj" />
   <Project Path="KifuwarabeGo2026.Tests.LobbyEngine/KifuwarabeGo2026.Tests.LobbyEngine.csproj" />
-  <Project Path="KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki/KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.csproj" />
+  <Project Path="OasisGo/KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki/KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.csproj" />
   <Project Path="KifuwarabeGo2026.PlayRoomEngine.JsonLines/KifuwarabeGo2026.PlayRoomEngine.JsonLines.csproj" />
   <Project Path="OasisGo/KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost/KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost.csproj" />
-  <Project Path="KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost/KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost.csproj" />
+  <Project Path="OasisGo/KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost/KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost.csproj" />
   <Project Path="KifuwarabeGo2026.Tests.PlayRoomEngine.JsonLines/KifuwarabeGo2026.Tests.PlayRoomEngine.JsonLines.csproj" />
   <Project Path="KifuwarabeGo2026.PlayRoomEngine.Conformance/KifuwarabeGo2026.PlayRoomEngine.Conformance.csproj" />
   <Project Path="Samples/External.PlayRoomEngine.Counter/External.PlayRoomEngine.Counter.csproj" />
@@ -55,7 +55,7 @@
   <Project Path="OasisGo/KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows/KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj" />
   <Project Path="OasisGo/KifuwarabeGo2026.Reference.PlayRoomEngine.Go/KifuwarabeGo2026.Reference.PlayRoomEngine.Go.csproj" />
   <Project Path="KifuwarabeGo2026.StationeryUI/KifuwarabeGo2026.StationeryUI.csproj" />
-  <Project Path="KifuwarabeGo2026.Tests.Reference.PlayRoomEngine.Ponnuki/KifuwarabeGo2026.Tests.Reference.PlayRoomEngine.Ponnuki.csproj" />
+  <Project Path="OasisGo/KifuwarabeGo2026.Tests.Reference.PlayRoomEngine.Ponnuki/KifuwarabeGo2026.Tests.Reference.PlayRoomEngine.Ponnuki.csproj" />
   <Project Path="OasisGo/KifuwarabeGo2026.Tests.Reference.PlayRoomEngine.Go/KifuwarabeGo2026.Tests.Reference.PlayRoomEngine.Go.csproj" />
   <Project Path="OasisGo/KifuwarabeGo2026.Tests.Reference.MatchRunner.Go/KifuwarabeGo2026.Tests.Reference.MatchRunner.Go.csproj" />
   <Project Path="KifuwarabeGo2026.Tests.Reference.PlayerEngine/KifuwarabeGo2026.Tests.Reference.PlayerEngine.csproj" />

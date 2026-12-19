@@ -1,9 +1,0 @@
-{
-  "DisplayName": "CGF Open 2026 19-ro",
-  "Rule": "japanese",
-  "BoardSize": 19,
-  "Komi": 6.5,
-  "MainTimeMinutes": 30,
-  "MainTimeSeconds": 0,
-  "MoveLimit": 400
-}
