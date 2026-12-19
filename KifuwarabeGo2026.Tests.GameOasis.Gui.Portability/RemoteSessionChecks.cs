@@ -59,8 +59,13 @@ internal static class RemoteSessionChecks
 
             var source = Path.Combine(root, "source"); Directory.CreateDirectory(Path.Combine(source, "GtpEngines"));
             var engine = new GtpEngineProfile { Id = "maple", DisplayName = "Maple", ExecutablePath = Path.Combine(source, "engines", "Maple.exe"), WorkingDirectoryStr = source, Arguments = "--profile test" };
+            engine.DefaultCgosPlainTextPassword = "fixture-engine-password";
             var engineFile = Path.Combine(source, "GtpEngines", "gtp-engine-list.json");
-            File.WriteAllText(engineFile, GtpEngineCatalogDocumentCodec.Serialize([engine], Path.GetDirectoryName(engineFile)!));
+            GtpEngineCatalog.Load(new FileCatalogDocumentStore(), engineFile).Save([engine]);
+            var secretsFile = Path.Combine(source, "GtpEngines", ".gtp-engine-list.secrets.local.json");
+            Check(!File.ReadAllText(engineFile).Contains("fixture-engine-password"), "The ordinary engine file must omit the password");
+            if (OperatingSystem.IsWindows())
+                Check(File.GetAttributes(secretsFile).HasFlag(FileAttributes.Hidden), "The password file must be hidden on Windows");
             File.WriteAllText(Path.Combine(source, "application-settings.json"), "{\"LogRootDirectory\":\"original-logs\",\"CgosConnections\":[]}");
             Directory.CreateDirectory(Path.Combine(source, "Sessions")); File.WriteAllText(Path.Combine(source, "Sessions", "active.local.json"), "{}");
             var profileFile = Path.Combine(root,"module.local.json"); File.WriteAllText(profileFile,"{}");
@@ -71,9 +76,11 @@ internal static class RemoteSessionChecks
             Check(File.ReadAllText(Path.Combine(copy,"SampleConnector","connections.local.json"))=="{}", "External module profile files are cloned through the neutral contract");
             ExpectIOException(()=>LobbyProfileCloner.Create(source,Path.Combine(root,"profiles"),[new global::GameOasis.Shared.Connectors.ConnectorProfileFile(profileFile,"../escape.local.json")]));
             var copiedEngineFile = Path.Combine(copy, "GtpEngines", "gtp-engine-list.json");
-            var copiedEngine = GtpEngineCatalogDocumentCodec.Deserialize(File.ReadAllText(copiedEngineFile), Path.GetDirectoryName(copiedEngineFile)!).Profiles.Single();
+            var copiedEngine = GtpEngineCatalog.Load(new FileCatalogDocumentStore(), copiedEngineFile).Profiles.Single();
             Check(copiedEngine.Id == engine.Id && copiedEngine.ExecutablePath == engine.ExecutablePath && copiedEngine.WorkingDirectoryStr == source && copiedEngine.Arguments == engine.Arguments,
                 "Profile copying must preserve registered engine IDs, arguments, and resolved paths");
+            Check(copiedEngine.DefaultCgosPlainTextPassword == engine.DefaultCgosPlainTextPassword &&
+                !File.ReadAllText(copiedEngineFile).Contains("fixture-engine-password"), "Profile copying must preserve the password in its own sidecar");
             using (var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(copy, "application-settings.json")) ))
                 Check(settings.RootElement.GetProperty("logRootDirectory").GetString()!.StartsWith(copy, StringComparison.Ordinal), "New lobby logs have an independent destination");
             Check(File.ReadAllText(Path.Combine(source, "application-settings.json")).Contains("original-logs", StringComparison.Ordinal), "The playing lobby's settings remain untouched");

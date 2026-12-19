@@ -53,12 +53,27 @@ internal static class EngineRegistrationChecks
             var path = Path.Combine(Path.GetTempPath(), "engines.json");
             store.WriteAllText(path, old);
             var catalog = GtpEngineCatalog.Load(store, path); catalog.Save(catalog.Profiles); catalog.Save(catalog.Profiles);
-            Check(store.ReadAllText(path + ".before-neutral-registration.bak") == old, "Migration must preserve the original document once");
-            var migrated = GtpEngineCatalogDocumentCodec.Deserialize(old, Path.GetTempPath());
-            var roundtrip = GtpEngineCatalogDocumentCodec.Deserialize(GtpEngineCatalogDocumentCodec.Serialize(migrated.Profiles, Path.GetTempPath()), Path.GetTempPath()).Profiles.Single();
+            var backup = store.ReadAllText(path + ".before-neutral-registration.bak");
+            Check(!backup.Contains("fixture-only") && backup.Contains("fixture-login"), "Migration backup must preserve metadata and omit passwords");
+            Check(!store.ReadAllText(path).Contains("fixture-only"), "Engine metadata must omit passwords");
+            var roundtrip = GtpEngineCatalog.Load(store, path).Profiles.Single();
             Check(roundtrip.Id == legacy.Id && roundtrip.Arguments == legacy.Arguments && roundtrip.GuiOptions["Threads"] == "3" &&
                 !roundtrip.EnableGtpLog && roundtrip.InitialPositionProfileId == "gnugo" && roundtrip.DefaultCgosPlainTextPassword == "fixture-only",
                 "Legacy Go defaults and stable IDs must survive the neutral catalog round trip");
+            var identityPath = Path.Combine(Path.GetTempPath(), "targets.json");
+            var identity = new ClientIdentityProfile { Id = "fixture-id", LoginName = "fixture-login", LoginPass = "fixture-only" };
+            store.WriteAllText(identityPath, JsonSerializer.Serialize(new { Targets = new[] { identity } }));
+            var identities = ClientIdentityCatalog.Load(store, identityPath);
+            identities.Save(identities.Profiles);
+            Check(!store.ReadAllText(identityPath).Contains("fixture-only"), "Identity metadata must omit passwords");
+            Check(ClientIdentityCatalog.Load(store, identityPath).Profiles.Single().LoginPass == "fixture-only", "Identity password must survive migration");
+            var secretsPath = Path.Combine(Path.GetTempPath(), ".targets.secrets.local.json");
+            store.Delete(secretsPath);
+            identities = ClientIdentityCatalog.Load(store, identityPath);
+            Check(identities.Profiles.Single().LoginPass == "", "Missing sidecar must leave password empty");
+            identities.Profiles.Single().LoginPass = "replacement#$\"";
+            identities.Save(identities.Profiles);
+            Check(ClientIdentityCatalog.Load(store, identityPath).Profiles.Single().LoginPass == "replacement#$\"", "Re-entered password must survive reload");
             Console.WriteLine("PASS: neutral executable registration, no process launch, USI entry selection, legacy settings migration");
         }
         finally { if (File.Exists(marker)) File.Delete(marker); }
@@ -70,6 +85,7 @@ internal static class EngineRegistrationChecks
         public bool Exists(string path) => _files.ContainsKey(path);
         public string ReadAllText(string path) => _files[path];
         public void WriteAllText(string path, string content) => _files[path] = content;
+        public void Delete(string path) => _files.Remove(path);
     }
 
     private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }

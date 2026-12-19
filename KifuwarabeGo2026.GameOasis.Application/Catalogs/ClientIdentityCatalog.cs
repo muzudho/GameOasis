@@ -14,11 +14,16 @@ public sealed class ClientIdentityCatalog
         WriteIndented = true,
     };
     private readonly ICatalogDocumentStore _store;
+    private readonly CatalogPasswordStore _passwords;
+    private readonly bool _requiresPasswordMigration;
 
-    private ClientIdentityCatalog(ICatalogDocumentStore store, string listPath,
-        IReadOnlyList<ClientIdentityProfile> profiles, IReadOnlyList<EntryProfile> entries, bool entriesChanged)
+    private ClientIdentityCatalog(ICatalogDocumentStore store, CatalogPasswordStore passwords, string listPath,
+        IReadOnlyList<ClientIdentityProfile> profiles, IReadOnlyList<EntryProfile> entries, bool entriesChanged,
+        bool requiresPasswordMigration = false)
     {
         _store = store;
+        _passwords = passwords;
+        _requiresPasswordMigration = requiresPasswordMigration;
         ListPath = listPath;
         Profiles = profiles;
         EntryProfiles = entries;
@@ -51,22 +56,34 @@ public sealed class ClientIdentityCatalog
         }
 
         var normalized = targets.Select(target => ClientIdentityProfilePolicy.Normalize(target, connectionNamesById)).ToList();
-        var result = new ClientIdentityCatalog(store, loaded.ListPath, normalized, entryProfiles, entriesChanged);
-        if (!ClientIdentityProfilePolicy.ListsAreEqual(loaded.Profiles, normalized)) result.Save(normalized);
+        var result = new ClientIdentityCatalog(store, loaded._passwords, loaded.ListPath, normalized, entryProfiles, entriesChanged);
+        if (loaded._requiresPasswordMigration || !ClientIdentityProfilePolicy.ListsAreEqual(loaded.Profiles, normalized)) result.Save(normalized);
         return result;
     }
 
     public static ClientIdentityCatalog Load(ICatalogDocumentStore store, string listPath)
     {
-        if (!store.Exists(listPath)) return new(store, listPath, [], [], false);
-        var profiles = JsonSerializer.Deserialize<ClientIdentityProfileList>(store.ReadAllText(listPath), JsonOptions)?.Targets ?? [];
-        return new(store, listPath, profiles.Select(profile => ClientIdentityProfilePolicy.Normalize(profile)).ToList(), [], false);
+        var passwords = CatalogPasswordStore.Load(store, listPath);
+        if (!store.Exists(listPath)) return new(store, passwords, listPath, [], [], false);
+        var json = store.ReadAllText(listPath);
+        var profiles = (JsonSerializer.Deserialize<ClientIdentityProfileList>(json, JsonOptions)?.Targets ?? [])
+            .Select(profile => ClientIdentityProfilePolicy.Normalize(profile)).ToList();
+        foreach (var profile in profiles)
+            profile.LoginPass = passwords.Resolve(profile.Id, profile.LoginPass);
+        CatalogPasswordStore.RemoveLegacyPassword(json, "loginPass", out var requiresPasswordMigration);
+        return new(store, passwords, listPath, profiles, [], false, requiresPasswordMigration);
     }
 
     public void Save(IEnumerable<ClientIdentityProfile> profiles)
     {
         var list = profiles.Select(profile => ClientIdentityProfilePolicy.Normalize(profile)).ToList();
-        _store.WriteAllText(ListPath, JsonSerializer.Serialize(new ClientIdentityProfileList { Targets = list }, JsonOptions));
+        var metadata = list.Select(profile => new
+        {
+            profile.Id, profile.DisplayName, profile.ConnectionProfileId, profile.LoginName, profile.Comment,
+        });
+        var content = JsonSerializer.Serialize(new { Targets = metadata }, JsonOptions);
+        _passwords.Save(list.Select(profile => KeyValuePair.Create(profile.Id, profile.LoginPass)),
+            () => _store.WriteAllText(ListPath, content));
     }
 
     private static void EnsureClientIdentity(EntryProfile entry, ICollection<ClientIdentityProfile> targets, GtpEngineProfile? engine)

@@ -15,17 +15,24 @@ public static class LobbyProfileCloner
     {
         var destination = Path.Combine(Path.GetFullPath(profilesRoot), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(destination);
-        foreach (var relative in new[] { "Players/player-list.json", "Targets/target-list.json", "Connectors/connector-list.json", "local-applications.local.json", "play-room-record-folders.local.json" })
+        foreach (var relative in new[] { "Players/player-list.json", "Connectors/connector-list.json", "local-applications.local.json", "play-room-record-folders.local.json" })
         {
             var source = Path.Combine(sourceRoot, relative); if (!File.Exists(source)) continue;
             var target = Path.Combine(destination, relative); Directory.CreateDirectory(Path.GetDirectoryName(target)!); File.Copy(source, target);
         }
+        var documents = new FileCatalogDocumentStore();
+        var sourceTargets = Path.Combine(sourceRoot, "Targets", "target-list.json");
+        if (File.Exists(sourceTargets))
+        {
+            var targets = ClientIdentityCatalog.Load(documents, sourceTargets);
+            ClientIdentityCatalog.Load(documents, Path.Combine(destination, "Targets", "target-list.json")).Save(targets.Profiles);
+        }
         var engineFile = Path.Combine(sourceRoot, "GtpEngines", "gtp-engine-list.json");
         if (File.Exists(engineFile))
         {
-            var target = Path.Combine(destination, "GtpEngines", "gtp-engine-list.json"); Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            var engines = GtpEngineCatalogDocumentCodec.Deserialize(File.ReadAllText(engineFile), Path.GetDirectoryName(engineFile)!);
-            File.WriteAllText(target, GtpEngineCatalogDocumentCodec.Serialize(engines.Profiles, Path.GetDirectoryName(target)!));
+            var target = Path.Combine(destination, "GtpEngines", "gtp-engine-list.json");
+            var engines = GtpEngineCatalog.Load(documents, engineFile);
+            GtpEngineCatalog.Load(documents, target).Save(engines.Profiles);
         }
         var settingsFile = Path.Combine(sourceRoot, "application-settings.json");
         var settings = File.Exists(settingsFile) ? JsonNode.Parse(File.ReadAllText(settingsFile))!.AsObject() : new JsonObject();

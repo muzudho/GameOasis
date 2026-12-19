@@ -7,11 +7,13 @@ using KifuwarabeGo2026.GameOasis.Application.Storage;
 public sealed class GtpEngineCatalog
 {
     private readonly ICatalogDocumentStore _store;
+    private readonly CatalogPasswordStore _passwords;
 
-    private GtpEngineCatalog(ICatalogDocumentStore store, string listPath, IReadOnlyList<GtpEngineProfile> profiles,
+    private GtpEngineCatalog(ICatalogDocumentStore store, CatalogPasswordStore passwords, string listPath, IReadOnlyList<GtpEngineProfile> profiles,
         bool requiresSave = false, bool duplicateIdsRepaired = false)
     {
         _store = store;
+        _passwords = passwords;
         ListPath = listPath;
         Profiles = profiles;
         RequiresSave = requiresSave;
@@ -34,7 +36,7 @@ public sealed class GtpEngineCatalog
         {
             var defaults = releaseDefaultProfiles
                 .Select(profile => GtpEngineProfilePolicy.Normalize(profile, releaseDefaultDirectory)).ToList();
-            new GtpEngineCatalog(store, listPath, defaults).Save(defaults);
+            new GtpEngineCatalog(store, CatalogPasswordStore.Load(store, listPath), listPath, defaults).Save(defaults);
         }
 
         var catalog = Load(store, listPath);
@@ -44,9 +46,10 @@ public sealed class GtpEngineCatalog
             catalog.Save(catalog.Profiles);
             catalog = Load(store, listPath);
             if (duplicateIdsRepaired)
-                catalog = new GtpEngineCatalog(store, catalog.ListPath, catalog.Profiles,
+                catalog = new GtpEngineCatalog(store, catalog._passwords, catalog.ListPath, catalog.Profiles,
                     catalog.RequiresSave, duplicateIdsRepaired: true);
         }
+        catalog.SanitizeLegacyBackup();
 
         var developmentListPath = paths.FindDevelopmentGtpEngineListPath();
         if (developmentListPath is null) return catalog;
@@ -69,27 +72,48 @@ public sealed class GtpEngineCatalog
 
     public static GtpEngineCatalog Load(ICatalogDocumentStore store, string listPath)
     {
-        if (!store.Exists(listPath)) return new(store, listPath, []);
+        var passwords = CatalogPasswordStore.Load(store, listPath);
+        if (!store.Exists(listPath)) return new(store, passwords, listPath, []);
         var listDirectory = Path.GetDirectoryName(listPath) ?? AppContext.BaseDirectory;
-        var result = GtpEngineCatalogDocumentCodec.Deserialize(store.ReadAllText(listPath), listDirectory);
-        return new(store, listPath, result.Profiles, result.RequiresSave, result.DuplicateIdsRepaired);
+        var json = store.ReadAllText(listPath);
+        var result = GtpEngineCatalogDocumentCodec.Deserialize(json, listDirectory);
+        foreach (var profile in result.Profiles)
+            profile.DefaultCgosPlainTextPassword = passwords.Resolve(profile.Id, profile.DefaultCgosPlainTextPassword);
+        CatalogPasswordStore.RemoveLegacyPassword(json, "defaultCgosPlainTextPassword", out var requiresPasswordMigration);
+        return new(store, passwords, listPath, result.Profiles,
+            result.RequiresSave || requiresPasswordMigration, result.DuplicateIdsRepaired);
     }
 
     public void Save(IEnumerable<GtpEngineProfile> profiles)
     {
         var listDirectory = Path.GetDirectoryName(ListPath) ?? AppContext.BaseDirectory;
-        var content = GtpEngineCatalogDocumentCodec.Serialize(profiles, listDirectory);
-        if (_store.Exists(ListPath))
+        var entries = profiles.Select(profile => GtpEngineProfilePolicy.Normalize(profile, listDirectory)).ToArray();
+        var content = GtpEngineCatalogDocumentCodec.Serialize(entries, listDirectory);
+        _passwords.Save(entries.Select(profile => KeyValuePair.Create(profile.Id, profile.DefaultCgosPlainTextPassword)), () =>
         {
-            var previous = _store.ReadAllText(ListPath);
-            using var document = System.Text.Json.JsonDocument.Parse(previous);
-            if (document.RootElement.EnumerateObject().Any(property => property.Name.Equals("gtpEngines", StringComparison.OrdinalIgnoreCase)))
+            if (_store.Exists(ListPath))
             {
-                var backup = ListPath + ".before-neutral-registration.bak";
-                if (!_store.Exists(backup)) _store.WriteAllText(backup, previous);
+                var previous = _store.ReadAllText(ListPath);
+                using var document = System.Text.Json.JsonDocument.Parse(previous);
+                if (document.RootElement.EnumerateObject().Any(property => property.Name.Equals("gtpEngines", StringComparison.OrdinalIgnoreCase)))
+                {
+                    var backup = ListPath + ".before-neutral-registration.bak";
+                    if (!_store.Exists(backup))
+                        _store.WriteAllText(backup, CatalogPasswordStore.RemoveLegacyPassword(previous, "defaultCgosPlainTextPassword", out _));
+                }
             }
-        }
-        _store.WriteAllText(ListPath, content);
+            _store.WriteAllText(ListPath, content);
+        });
+        SanitizeLegacyBackup();
+    }
+
+    private void SanitizeLegacyBackup()
+    {
+        var backup = ListPath + ".before-neutral-registration.bak";
+        if (!_store.Exists(backup)) return;
+        var previous = _store.ReadAllText(backup);
+        var sanitized = CatalogPasswordStore.RemoveLegacyPassword(previous, "defaultCgosPlainTextPassword", out var removed);
+        if (removed) _store.WriteAllText(backup, sanitized);
     }
 
     private static string CreateUniqueId(IEnumerable<string> usedIds)

@@ -376,3 +376,7 @@ FodyWeavers.xsd
 
 # Personal connector settings and temporary credentials
 *.local.json
+.env
+.env.*
+.*.secrets.local.json.*.tmp
+*.before-neutral-registration.bak

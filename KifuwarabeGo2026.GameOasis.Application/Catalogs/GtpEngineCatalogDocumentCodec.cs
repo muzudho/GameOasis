@@ -52,7 +52,7 @@ public static class GtpEngineCatalogDocumentCodec
         {
             // Legacy Go defaults survive a round trip, outside the protocol-neutral registrations.
             var node = JsonSerializer.SerializeToNode(profile, JsonOptions)!.AsObject();
-            foreach (var key in new[] { "id", "displayName", "executablePath", "workingDirectory", "arguments", "verifiedEngineProtocols" }) node.Remove(key);
+            foreach (var key in new[] { "id", "displayName", "executablePath", "workingDirectory", "arguments", "verifiedEngineProtocols", "defaultCgosPlainTextPassword" }) node.Remove(key);
             if (profile.HasParticipationDefaults)
                 defaults[profile.Id] = JsonSerializer.SerializeToElement(node, JsonOptions);
         }

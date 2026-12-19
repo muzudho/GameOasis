@@ -17,7 +17,11 @@ public sealed class FileCatalogDocumentStore : ICatalogDocumentStore
         var content = File.ReadAllText(path); _observed[Path.GetFullPath(path)] = content; return content;
     }
 
-    public void WriteAllText(string path, string content)
+    public void WriteAllText(string path, string content) => WriteText(path, content, privateFile: false);
+
+    public void WritePrivateText(string path, string content) => WriteText(path, content, privateFile: true);
+
+    private void WriteText(string path, string content, bool privateFile)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(content);
@@ -34,7 +38,25 @@ public sealed class FileCatalogDocumentStore : ICatalogDocumentStore
             var current = File.Exists(path) ? File.ReadAllText(path) : null;
             if (_observed.TryGetValue(path, out var previous) && previous != current)
                 throw new IOException("別のロビーで設定が変更されています。再起動して読み直してから保存してください。");
-            File.WriteAllText(temporary, content); File.Move(temporary, path, overwrite: true); _observed[path] = content;
+            if (privateFile && !OperatingSystem.IsWindows())
+            {
+                using var stream = new FileStream(temporary, new FileStreamOptions
+                {
+                    Mode = FileMode.CreateNew,
+                    Access = FileAccess.Write,
+                    UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+                });
+                using var writer = new StreamWriter(stream);
+                writer.Write(content);
+            }
+            else
+            {
+                File.WriteAllText(temporary, content);
+                if (privateFile && OperatingSystem.IsWindows())
+                    File.SetAttributes(temporary, File.GetAttributes(temporary) | FileAttributes.Hidden);
+            }
+            File.Move(temporary, path, overwrite: true);
+            _observed[path] = content;
         }
         finally
         {

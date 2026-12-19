@@ -3,7 +3,6 @@
     {
       "displayName": "Kifuwarabe GTP - CGF Open 2026",
       "defaultCgosLoginName": "kifuwarabe",
-      "defaultCgosPlainTextPassword": "kifuwarabePass",
       "executablePath": "..\\..\\..\\OasisGo\\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\\bin\\Release\\net8.0\\win-x64\\KifuwarabeGo2026.Engine.exe",
       "workingDirectory": "..\\..\\..\\OasisGo\\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\\bin\\Release\\net8.0\\win-x64",
       "arguments": "",
@@ -15,15 +14,15 @@
         "EngineTag": "",
         "DebugLogFile": "",
         "ClearCache": "false"
-      }
+      },
+      "id": "c5bbc21010084cfd8671592a62faada8"
     },
     {
       "displayName": "Kifuwarabe dotnet run",
       "defaultCgosLoginName": "",
-      "defaultCgosPlainTextPassword": "",
       "executablePath": "dotnet",
       "workingDirectory": "..\\..\\..",
-      "arguments": "run --project \u0022OasisGo/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj\u0022",
+      "arguments": "run --project \"OasisGo/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj\"",
       "enableGtpLog": true,
       "guiOptions": {
         "RandomMove": "ChebyshevDistanceFromStar",
@@ -37,7 +36,6 @@
     {
       "displayName": "muzudho-test",
       "defaultCgosLoginName": "",
-      "defaultCgosPlainTextPassword": "",
       "executablePath": "..\\..\\..\\..\\..\\..\\Projects\\KifuwarabeGo2026\\KifuwarabeGo2026.Engine-v2.1.0-win-x64\\KifuwarabeGo2026.Engine.exe",
       "workingDirectory": "..\\..\\..\\..\\..\\..\\Projects\\KifuwarabeGo2026\\KifuwarabeGo2026.Engine-v2.1.0-win-x64",
       "arguments": "",
@@ -54,7 +52,6 @@
     {
       "displayName": "muzudho-test Copy",
       "defaultCgosLoginName": "",
-      "defaultCgosPlainTextPassword": "",
       "executablePath": "..\\..\\bin\\Debug\\net8.0-windows\\KifuwarabeGo2026.exe",
       "workingDirectory": "..\\..\\bin\\Debug\\net8.0-windows",
       "arguments": "",
@@ -71,7 +68,6 @@
     {
       "displayName": "Kifuwarabe Normal Random GTP",
       "defaultCgosLoginName": "",
-      "defaultCgosPlainTextPassword": "",
       "executablePath": "..\\..\\..\\OasisGo\\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\\bin\\Debug\\net8.0\\win-x64\\KifuwarabeGo2026.Engine.exe",
       "workingDirectory": "..\\..\\..\\OasisGo\\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\\bin\\Debug\\net8.0\\win-x64",
       "arguments": "",
@@ -88,7 +84,6 @@
     {
       "displayName": "For Error Test",
       "defaultCgosLoginName": "",
-      "defaultCgosPlainTextPassword": "",
       "executablePath": "C:\\Users\\muzud\\Downloads\\KifuwarabeGo2026.Engine-v1.1.0-win-x64\\KifuwarabeGo2026.Engine2222.exe",
       "workingDirectory": "C:\\Users\\muzud\\Downloads\\KifuwarabeGo2026.Engine-v1.1.0-win-x64",
       "arguments": "",
@@ -105,7 +100,6 @@
     {
       "displayName": "For Error Test Copy",
       "defaultCgosLoginName": "",
-      "defaultCgosPlainTextPassword": "",
       "executablePath": "C:\\Users\\muzud\\Downloads\\KifuwarabeGo2026.Engine-v1.1.0-win-x64\\KifuwarabeGo2026.Engine2222.exe",
       "workingDirectory": "C:\\Users\\muzud\\Downloads\\KifuwarabeGo2026.Engine-v1.1.0-win-x64",
       "arguments": "",

@@ -6,4 +6,5 @@ public interface ICatalogDocumentStore
     bool Exists(string path);
     string ReadAllText(string path);
     void WriteAllText(string path, string content);
+    void WritePrivateText(string path, string content) => WriteAllText(path, content);
 }
