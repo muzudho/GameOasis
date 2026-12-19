@@ -31,8 +31,8 @@ public sealed class DefaultCatalogPathProvider : ICatalogPathProvider
         {
             if (File.Exists(Path.Combine(directory.FullName, "KifuwarabeGo2026.slnx")))
             {
-                var path = Path.Combine(directory.FullName, "KifuwarabeGo2026.GameOasis.Gui", "Content",
-                    "GtpEngines", "gtp-engine-list.json");
+                var path = Path.Combine(directory.FullName, "OasisGo", "Compatibility", "GameOasis.Gui",
+                    "Content", "GtpEngines", "gtp-engine-list.json");
                 return File.Exists(path) ? path : null;
             }
             directory = directory.Parent;

@@ -9,6 +9,7 @@ using System.Text.Json;
 using KifuwarabeGo2026.GameOasis.Application.Profiles;
 using KifuwarabeGo2026.GameOasis.Application.Catalogs;
 using KifuwarabeGo2026.GameOasis.Gui.Application;
+using KifuwarabeGo2026.GameOasis.Storage;
 
 internal static class EngineRegistrationChecks
 {
@@ -17,6 +18,13 @@ internal static class EngineRegistrationChecks
         var marker = Path.Combine(Path.GetTempPath(), "engine-registration-probe-" + Guid.NewGuid().ToString("N"));
         try
         {
+            if (!KifuwarabeGo2026.GameOasis.Application.Runtime.LobbyDataDirectory.IsIsolated)
+            {
+                var developmentCatalog = new DefaultCatalogPathProvider().FindDevelopmentGtpEngineListPath();
+                Check(developmentCatalog is not null && developmentCatalog.EndsWith(
+                    Path.Combine("OasisGo", "Compatibility", "GameOasis.Gui", "Content", "GtpEngines", "gtp-engine-list.json"),
+                    StringComparison.OrdinalIgnoreCase), "Development engine catalog must be discovered inside OasisGo");
+            }
             var executable = externalExecutable is null ? Environment.ProcessPath! : Path.GetFullPath(externalExecutable);
             Check(File.Exists(executable), "Engine executable must exist");
             var args = executable.EndsWith("dotnet.exe", StringComparison.OrdinalIgnoreCase)
