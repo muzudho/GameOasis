@@ -12,7 +12,7 @@ using KifuwarabeGo2026.GameOasis.Application.Catalogs;
 using KifuwarabeGo2026.GameOasis.Application.Profiles;
 using KifuwarabeGo2026.GameOasis.Gui.Application;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Logging;
-using OasisGo.Connectors.Cgos.Gui;
+using KifuwarabeGo2026.LobbyGui.Application;
 
 public partial class Game1
 {
@@ -26,6 +26,12 @@ public partial class Game1
     private ConnectorConnectionState? _connectorConnectionState;
     private ConnectorConnectionState ConnectorConnections => _connectorConnectionState ??= new(_remoteConnections);
     private bool IsSelectedConnectorBusy => _lobbyGuiController.Connectors?.Registrations.ElementAtOrDefault(_connectorSelectedIndex) is { } selected && IsConnectorBusy(selected.Id);
+
+    static partial void ConfigureBuiltInConnectorModule(ConnectorRegistration package,
+        ref IReadOnlySet<string>? sharedAssemblies, ref Func<string?>? fallbackManifest);
+    partial void ResolveBuiltInConnectorService(string registrationId, Type type, ref object? service);
+    partial void ConfigureBuiltInConnectorHomeItems(List<LobbyHomeItem> items, HashSet<string> represented);
+    partial void OpenBuiltInOnlineMatch();
     private bool IsConnectorBusy(string id)
     {
         return ConnectorConnections.IsBusy(id) ||
@@ -51,16 +57,18 @@ public partial class Game1
 
     private static LoadedConnectorGuiModule? ReadConnectorGuiModule(ConnectorRegistration package, out string manifestPath)
     {
-        var isCgos = package.Id == ConnectorRegistrationCatalog.CgosId;
         manifestPath = package.ManifestPath;
         try
         {
+            IReadOnlySet<string>? sharedAssemblies = null;
+            Func<string?>? fallbackManifest = null;
+            ConfigureBuiltInConnectorModule(package, ref sharedAssemblies, ref fallbackManifest);
             var handle = string.IsNullOrEmpty(manifestPath) ? null :
-                ConnectorGuiModuleLoader.LoadOwned(manifestPath, isCgos ? CgosGuiHost.SharedAssemblies : null);
-            if (handle is null && isCgos && FindBundledCgosGuiManifest() is { } bundled)
+                ConnectorGuiModuleLoader.LoadOwned(manifestPath, sharedAssemblies);
+            if (handle is null && fallbackManifest?.Invoke() is { } bundled)
             {
                 manifestPath = bundled;
-                handle = ConnectorGuiModuleLoader.LoadOwned(manifestPath, CgosGuiHost.SharedAssemblies);
+                handle = ConnectorGuiModuleLoader.LoadOwned(manifestPath, sharedAssemblies);
             }
             if (handle is null || handle.Module.Id == package.Id) return handle;
             handle.Dispose();
@@ -177,8 +185,12 @@ public partial class Game1
         var registrationId = package.Id;
         return new()
         {
-            GetService = type => type == typeof(CgosGuiHost) && registrationId == ConnectorRegistrationCatalog.CgosId
-                ? CreateCgosGuiHost() : null,
+            GetService = type =>
+            {
+                object? service = null;
+                ResolveBuiltInConnectorService(registrationId, type, ref service);
+                return service;
+            },
             Drawing=()=>_presentationServices!.Stationery, DrawBackground=()=>_presentationServices!.Stationery.DrawBackground(), Clipboard=_clipboardService,
             OpenFile=(title,patterns)=>_fileDialogService.OpenFile(new OpenFileDialogOptions {Title=title,Filters=[new FileDialogFilter("Configuration",patterns)],CheckFileExists=true}),
             Engines=()=>_session.GtpEngineProfiles.Select(e=>new ConnectorEngine(e.Id,e.DisplayName,e.ExecutablePath,e.WorkingDirectoryStr,e.Arguments)

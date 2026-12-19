@@ -83,12 +83,14 @@ public partial class Game1 : Game
     private void RefreshConnectorRegistration()
     {
         LoadConnectorGuiModules();
-        var cgos = _lobbyGuiController.Connectors?.Cgos;
+        var builtInItems = LobbyHomePresenter.Catalog.Skip(1).ToList();
+        var represented = new HashSet<string>(StringComparer.Ordinal);
+        ConfigureBuiltInConnectorHomeItems(builtInItems, represented);
         _lobbyInput.SetCatalog(new[] {
             new LobbyHomeItem(LobbyHomeTarget.Connections, "接続状況", "接続を保ったまま切り替え・対局を見る・切断", LobbyHomeAccent.Platform),
             new LobbyHomeItem(LobbyHomeTarget.AnotherLobby, "別のロビーを開く", "登録情報をコピーした別設定で開発・操作", LobbyHomeAccent.Platform),
-        }.Concat(LobbyHomePresenter.Catalog.Take(1)).Concat(LocalApplicationMenu()).Concat(LobbyHomePresenter.Catalog.Skip(1).Where(item => item.Target != LobbyHomeTarget.OnlineMatch || cgos is not null)).Concat(
-            (_lobbyGuiController.Connectors?.Registrations ?? []).Where(item=>item.Protocol!="CGOS" || item.Id!=cgos?.Id).Select(item=>
+        }.Concat(LobbyHomePresenter.Catalog.Take(1)).Concat(LocalApplicationMenu()).Concat(builtInItems).Concat(
+            (_lobbyGuiController.Connectors?.Registrations ?? []).Where(item=>!represented.Contains(item.Id)).Select(item=>
                 new LobbyHomeItem(LobbyHomeTarget.Connector, _connectorModules.TryGetValue(item.Id,out var module)?module.Title:item.DisplayName,
                     _connectorModules.TryGetValue(item.Id,out var loaded)?loaded.Caption:"外部コネクター",LobbyHomeAccent.Formal,item.Id))).ToArray());
     }
@@ -131,10 +133,10 @@ public partial class Game1 : Game
                 _connectorSelectedIndex = _lobbyGuiController.Connectors.Registrations.ToList().FindIndex(item => item.Id == entry.Id);
                 _connectorRegistrationMessage = entry.DisplayName + " v" + entry.Version + " を登録しました。";
             }
-            else if (screen.Add.IsHit(point) && !IsCgosConnectorRegistered)
+            else if (screen.Add.IsHit(point) && _lobbyGuiController.Connectors!.NextBundledRegistration is { } bundled)
             {
-                _lobbyGuiController.Connectors!.AddBundledCgos();
-                _connectorRegistrationMessage = "CGOS コネクターを追加しました。";
+                _lobbyGuiController.Connectors.AddBundled(bundled.Id);
+                _connectorRegistrationMessage = bundled.DisplayName + "を追加しました。";
             }
             else if (screen.Remove.IsHit(point) && registrations.Count > 0)
             {
@@ -790,7 +792,8 @@ public partial class Game1 : Game
                     ActiveConnectorModule?.Draw(backgroundMousePosition);
                 else if (_isConnectorRegistrationOpen)
                     Presentation.Pages.Connectors.ConnectorRegistrationScreen.Default.Draw(_presentationServices.Stationery,
-                        backgroundMousePosition, _lobbyGuiController.Connectors!.Registrations, _connectorSelectedIndex, IsSelectedConnectorBusy, _connectorRegistrationMessage, _connectorUpdate is not null);
+                        backgroundMousePosition, _lobbyGuiController.Connectors!.Registrations, _connectorSelectedIndex, IsSelectedConnectorBusy, _connectorRegistrationMessage, _connectorUpdate is not null,
+                        _lobbyGuiController.Connectors.NextBundledRegistration);
                 else if (_isApplicationSettingsOpen)
                 {
                     if (_applicationSettingsPage == ApplicationSettingsPage.RecordFolders)
@@ -2680,8 +2683,7 @@ public partial class Game1 : Game
                         _lobbyInput.Home.VisibleItems[connectorSlot].ModuleId is { } moduleId) OpenConnectorModule(moduleId);
                     break;
                 case LobbyHomeAction.OpenOnlineMatch:
-                    GuiOperationLog.User("Pressed CGOS button", "Navigate from title to CGOS connection selection");
-                    if (_lobbyGuiController.Connectors?.Cgos is { } package) OpenConnectorModule(package.Id);
+                    OpenBuiltInOnlineMatch();
                     break;
                 case LobbyHomeAction.ManageEngineProfiles:
                     _session.OpenGtpEngineManagementDialog();

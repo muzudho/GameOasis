@@ -12,8 +12,6 @@ using KifuwarabeGo2026.GameOasis.Gui.Application;
 using KifuwarabeGo2026.GameOasis.Gui.Domain;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Logging;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.Connections;
-using OasisGo.Connectors.Cgos.Gui;
-using KifuwarabeGo2026.Reference.PlayDomain.Go;
 
 public partial class Game1
 {
@@ -22,6 +20,7 @@ public partial class Game1
     private string _selectedConnection = "";
     private (string Id, string RunId)? _connectionToStop;
     private string _connectionsMessage = "";
+    partial void DismissBuiltInConnectorNotifications();
     private void TickRemoteConnections()
     {
         foreach (var module in _connectorModules.Values)
@@ -33,7 +32,7 @@ public partial class Game1
     {
         ClearGameServerSelector();
         CloseConnectorModuleViews(); _isConnectionsOpen = false;
-        _connectionToStop = null; CgosRuntime?.DismissNotification();
+        _connectionToStop = null; DismissBuiltInConnectorNotifications();
         _session.ReturnToLobbyKeepingConnections(); _lobbyInput.OpenHome();
         GuiOperationLog.User("Returned to lobby with connections running");
     }
@@ -50,14 +49,6 @@ public partial class Game1
         GuiOperationLog.User("Opened connection view", id + (watch ? "/watch" : "/connection"));
     }
 
-    private void DrawCgosModule(ICgosGuiPresentation module, Point mouse)
-    {
-        if (_presentationServices is not { } presentation) return;
-        if (_session.CgosConnectionFlowKind is CgosConnectionFlowKind.Watching or CgosConnectionFlowKind.Result)
-            presentation.Presentation.DrawCgosWatch(module, _session, _cgosGameObservation, mouse);
-        else if (_session.CgosConnectionFlowKind == CgosConnectionFlowKind.ConnectionStart)
-            presentation.Presentation.DrawCgosLogin(module, _session, mouse);
-    }
     private void HandleConnectionsClick(Point point)
     {
         var rows = _remoteConnections.Snapshots();

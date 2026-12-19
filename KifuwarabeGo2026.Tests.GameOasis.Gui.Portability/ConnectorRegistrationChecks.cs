@@ -20,6 +20,19 @@ internal static class ConnectorRegistrationChecks
         {
             var catalog = new ConnectorRegistrationCatalog(store);
             Check(catalog.IsCgosRegistered && catalog.Registrations.Count == 1, "First use registers bundled CGOS");
+            var genericStore = new FileConnectorRegistrationStore(Path.Combine(directory, "generic-connectors.json"));
+            var bundled = new ConnectorRegistration("fixture.bundled", "Bundled fixture", "Fixture");
+            var generic = new ConnectorRegistrationCatalog(genericStore, [bundled]);
+            Check(generic.Registrations.SequenceEqual([bundled]) && bundled.Transport == "game-oasis.fixture-stdio.v1",
+                "A platform can provide its own bundled connector and protocol defaults");
+            generic.Remove(bundled.Id);
+            generic = new ConnectorRegistrationCatalog(genericStore, [bundled]);
+            Check(generic.NextBundledRegistration == bundled && generic.Registrations.Count == 0,
+                "Removed bundled connectors are available for explicit re-registration");
+            generic.AddBundled(bundled.Id);
+            generic.AddBundled(bundled.Id);
+            Check(generic.Registrations.Count == 1 && generic.NextBundledRegistration is null,
+                "Generic bundled registration is idempotent and the add action becomes unavailable");
             for (var i = 0; i < 20; i++)
             {
                 catalog.AddBundledCgos();
@@ -56,6 +69,7 @@ internal static class ConnectorRegistrationChecks
             catalog = new ConnectorRegistrationCatalog(store);
             Check(catalog.Registrations.Count == 1 && catalog.Cgos!.ExecutablePath == executable,
                 "External executable survives reload and updates by stable ID");
+            Check(catalog.NextBundledRegistration is null, "A registered external CGOS package suppresses the bundled add action");
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(metadata).Replace("Connector.exe", "../Connector.exe"));
             try { _ = ConnectorManifestFile.LoadForExecutable(executable); throw new Exception("Expected traversal rejection"); }
             catch (InvalidDataException) { }

@@ -37,7 +37,7 @@ public static class ConnectionSessionsScreen
             Text(row.Activity.MoveNumber > 0 ? $"{row.Activity.MoveNumber} 手  {row.Activity.Status}" : row.Activity.Status,
                 new(box.X + 710, box.Y + 51, 760, 28), .28f, new Color(190, 200, 210));
         }
-        if (rows.Count == 0) Text("接続はまだありません。CGOS または CSA コネクターから接続を開始してください。", new(180, 310, 1500, 70), .4f);
+        if (rows.Count == 0) Text("接続はまだありません。コネクターから接続を開始してください。", new(180, 310, 1500, 70), .4f);
         var selected = rows.FirstOrDefault(row => row.Id == selectedId);
         Open.IsEnabled = selected is not null; Watch.IsEnabled = selected?.Activity.CanWatch == true;
         Stop.IsEnabled = selected?.Activity.IsRunning == true && selected.Activity.Phase != RemoteConnectionPhase.Stopping;

@@ -14,6 +14,7 @@ public partial class Game1
 {
     private Task<ConnectorRegistration?>? _connectorUpdate;
     private ConnectorRegistration? _connectorUpdateSource;
+    partial void OnBuiltInConnectorUpdateFailed(ConnectorRegistration? source);
     private void StartConnectorUpdate(ConnectorRegistration selected)
     {
         if (_connectorUpdate is not null || IsConnectorBusy(selected.Id)) return;
@@ -46,12 +47,7 @@ public partial class Game1
         catch (Exception error)
         {
             _connectorRegistrationMessage = "更新できませんでした（登録は保持）：" + error.Message;
-            if (_connectorUpdateSource?.Id == ConnectorRegistrationCatalog.CgosId &&
-                _session.UseKind == GoAppUseKind.CgosClient && CgosUi is null)
-            {
-                ReturnToLobbyWithConnections();
-                ShowMessage(_connectorRegistrationMessage, "CGOS コネクター");
-            }
+            OnBuiltInConnectorUpdateFailed(_connectorUpdateSource);
         }
         finally { _connectorUpdate = null; _connectorUpdateSource = null; }
     }

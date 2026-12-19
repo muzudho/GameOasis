@@ -7,7 +7,7 @@ public sealed record ConnectorUpdateSource(string Repository, string TagPrefix, 
 public sealed record ConnectorRegistration(string Id, string DisplayName, string Protocol)
 {
     public string Version { get; init; } = "1.0.0";
-    public string Transport { get; init; } = "game-oasis.cgos-stdio.v1";
+    public string Transport { get; init; } = $"game-oasis.{Protocol?.ToLowerInvariant()}-stdio.v1";
     public string ExecutablePath { get; init; } = "";
     public string ManifestPath { get; init; } = "";
     public ConnectorUpdateSource? UpdateSource { get; init; }
@@ -24,14 +24,22 @@ public interface IConnectorRegistrationStore
 }
 
 /// <summary>Installed connector registrations, independent of server profiles and credentials.</summary>
-public sealed class ConnectorRegistrationCatalog
+public sealed partial class ConnectorRegistrationCatalog
 {
-    public const string CgosId = "io.github.muzudho.gameoasis.connectors.cgos";
-    public static ConnectorRegistration BundledCgos { get; } = new(CgosId, "CGOS コネクター", "CGOS");
+    private static readonly Lazy<IReadOnlyList<ConnectorRegistration>> DefaultBundled = new(() =>
+    {
+        var registrations = new List<ConnectorRegistration>();
+        AddBundledDefinitions(registrations);
+        return registrations.AsReadOnly();
+    });
+
+    static partial void AddBundledDefinitions(List<ConnectorRegistration> registrations);
+
+    public static IReadOnlyList<ConnectorRegistration> DefaultBundledRegistrations => DefaultBundled.Value;
     private readonly IConnectorRegistrationStore _store;
     public IReadOnlyList<ConnectorRegistration> Registrations { get; private set; }
-    public ConnectorRegistration? Cgos => Registrations.FirstOrDefault(item => item.Protocol == "CGOS" && item.Transport == "game-oasis.cgos-stdio.v1");
-    public bool IsCgosRegistered => Cgos is not null;
+    public IReadOnlyList<ConnectorRegistration> BundledRegistrations { get; }
+    public ConnectorRegistration? NextBundledRegistration => BundledRegistrations.FirstOrDefault(IsBundledAvailable);
 
     public void Register(ConnectorRegistration registration)
     {
@@ -44,17 +52,24 @@ public sealed class ConnectorRegistrationCatalog
     }
 
     public ConnectorRegistrationCatalog(IConnectorRegistrationStore store)
+        : this(store, DefaultBundledRegistrations) { }
+
+    public ConnectorRegistrationCatalog(IConnectorRegistrationStore store, IEnumerable<ConnectorRegistration> bundledRegistrations)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        BundledRegistrations = Array.AsReadOnly(bundledRegistrations.ToArray());
         var loaded = store.Load();
-        Registrations = Array.AsReadOnly((loaded ?? [BundledCgos]).ToArray());
+        Registrations = Array.AsReadOnly((loaded ?? BundledRegistrations).ToArray());
         if (loaded is null) store.Save(Registrations);
     }
 
-    public void AddBundledCgos()
+    private bool IsBundledAvailable(ConnectorRegistration bundled) => !Registrations.Any(item =>
+        item.Id == bundled.Id || item.Protocol == bundled.Protocol && item.Transport == bundled.Transport);
+
+    public void AddBundled(string id)
     {
-        if (IsCgosRegistered) return;
-        Commit(Registrations.Append(BundledCgos).ToArray());
+        var bundled = BundledRegistrations.FirstOrDefault(item => item.Id == id);
+        if (bundled is not null && IsBundledAvailable(bundled)) Register(bundled);
     }
 
     public void Remove(string id)

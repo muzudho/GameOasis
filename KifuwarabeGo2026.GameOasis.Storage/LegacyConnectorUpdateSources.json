@@ -1,9 +1,4 @@
 {
-  "io.github.muzudho.gameoasis.connectors.cgos": {
-    "repository": "muzudho/KifuwarabeGo2026",
-    "tagPrefix": "cgos-connector-v",
-    "packageName": "CGOS-Connector"
-  },
   "io.github.muzudho.oasisshogi.connectors.csa": {
     "repository": "muzudho/OasisShogi",
     "tagPrefix": "csa-connector-v",

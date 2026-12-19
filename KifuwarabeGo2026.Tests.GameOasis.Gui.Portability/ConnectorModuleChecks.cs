@@ -6,9 +6,11 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using System.Reflection;
 using global::GameOasis.Shared.Gui.Connectors;
 using Microsoft.Xna.Framework;
 using KifuwarabeGo2026.GameOasis.Application.Connections;
+using KifuwarabeGo2026.GameOasis.Application.Catalogs;
 using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.Connect;
 using OasisGo.Connectors.Cgos.Gui;
 
@@ -21,10 +23,28 @@ internal static class ConnectorModuleChecks
             throw new InvalidOperationException("The host has a static reference to a connector implementation.");
 
         var manifest = manifestPath ?? FindDevelopmentManifest();
+        AssertUnloaded(VerifyHostLoad(ConnectorRegistrationCatalog.BundledCgos with { ManifestPath = manifest }));
+        if (manifestPath is null) AssertUnloaded(VerifyHostLoad(ConnectorRegistrationCatalog.BundledCgos));
         AssertUnloaded(VerifyModule(manifest));
         AssertUnloaded(VerifyModule(manifest));
         PortabilityChecks.VerifyCgosConnectorMigration();
         Console.WriteLine("PASS: dynamic CGOS GUI, existing control geometry, four routes, unload/reload and observation");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference VerifyHostLoad(ConnectorRegistration registration)
+    {
+        var readModule = typeof(KifuwarabeGo2026.GameOasis.Gui.Game1).GetMethod("ReadConnectorGuiModule",
+            BindingFlags.Static | BindingFlags.NonPublic) ?? throw new InvalidOperationException("Missing host loader.");
+        object?[] arguments = [registration, null];
+        using var handle = readModule.Invoke(null, arguments) as LoadedConnectorGuiModule
+            ?? throw new InvalidOperationException("The configured connector GUI could not be loaded.");
+        if (handle.Module is not ICgosGuiPresentation || handle.Module.Id != registration.Id ||
+            arguments[1] is not string resolved || !File.Exists(resolved))
+            throw new InvalidOperationException("The host did not resolve the connector's manifest and shared contracts.");
+        if (!string.IsNullOrEmpty(registration.ManifestPath) && resolved != registration.ManifestPath)
+            throw new InvalidOperationException("The host must prefer the registered GUI manifest.");
+        return new WeakReference(AssemblyLoadContext.GetLoadContext(handle.Module.GetType().Assembly)!);
     }
 
     private static void AssertUnloaded(WeakReference context)

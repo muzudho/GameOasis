@@ -18,6 +18,11 @@ removed after restart; only an absent registration document triggers initial
 bundled registration. Moving a package requires re-registering its new path.
 The manifest and executable are checked again before starting a connection.
 
+Bundled registration defaults, the bundled GUI manifest lookup, and the
+connector-specific host services are supplied by the game integration. OasisGo
+supplies the CGOS registration and its legacy update publisher. The registration
+catalog and ADD BUNDLED action work with the supplied connector definitions.
+
 ## game-oasis.cgos-stdio.v1
 
 Game Oasis starts the registered executable using the existing CGOS Host CLI:

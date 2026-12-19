@@ -2,7 +2,6 @@ namespace KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.Connectors;
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using KifuwarabeGo2026.GameOasis.Application.Catalogs;
 using Microsoft.Xna.Framework;
 using StationeryUI.MonoGame;
@@ -12,7 +11,7 @@ public sealed class ConnectorRegistrationScreen
 {
     public static ConnectorRegistrationScreen Default { get; } = new();
     public Button Back { get; } = new(new Rectangle(1500, 140, 200, 60), "BACK", .4f);
-    public Button Add { get; } = new(new Rectangle(1230, 710, 450, 64), "ADD BUNDLED CGOS", .35f);
+    public Button Add { get; } = new(new Rectangle(1230, 710, 450, 64), "ADD BUNDLED", .35f);
     public Button Browse { get; } = new(new Rectangle(180, 710, 450, 64), "REGISTER EXE...", .4f);
     public Button Remove { get; } = new(new Rectangle(1430, 350, 250, 64), "REMOVE", .4f);
     public Button Update { get; } = new(new Rectangle(1430, 450, 250, 64), "バージョン更新", .35f);
@@ -20,7 +19,8 @@ public sealed class ConnectorRegistrationScreen
     public Button Next { get; } = new(new Rectangle(380, 590, 180, 54), "NEXT", .35f);
     public static Rectangle Row(int index) => new(180, 330 + index * 80, 1200, 74);
     public void Draw(KfwStationeryDrawingTools drawing, Point mousePosition,
-        IReadOnlyList<ConnectorRegistration> registrations, int selectedIndex, bool running, string message, bool updating = false)
+        IReadOnlyList<ConnectorRegistration> registrations, int selectedIndex, bool running, string message,
+        bool updating = false, ConnectorRegistration? bundled = null)
     {
         var mouse = drawing.ToVirtualPoint(mousePosition);
         drawing.Begin(); drawing.DrawBackground();
@@ -48,7 +48,11 @@ public sealed class ConnectorRegistrationScreen
         if (page > 0) Previous.Draw(mouse, drawing);
         if ((page + 1) * 3 < registrations.Count) Next.Draw(mouse, drawing);
         if (!updating) Browse.Draw(mouse, drawing);
-        if (!updating && !registrations.Any(item => item.Protocol == "CGOS")) Add.Draw(mouse, drawing);
+        if (!updating && bundled is not null)
+        {
+            Add.Label = "ADD BUNDLED " + bundled.Protocol;
+            Add.Draw(mouse, drawing);
+        }
         drawing.DrawDynamicText("REGISTER EXE：解凍したフォルダーの.exeを選択します。同じ場所のconnector.jsonを読み込みます。",
             new Rectangle(180, 800, 1520, 60), new Color(180, 195, 195), .36f);
         drawing.DrawDynamicText("バージョン更新：GitHub の安定版を取得して登録先を切替。接続設定と元の配布フォルダーは残します。",

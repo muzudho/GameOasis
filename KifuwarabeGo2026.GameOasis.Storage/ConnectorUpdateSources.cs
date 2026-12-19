@@ -2,6 +2,7 @@ namespace KifuwarabeGo2026.GameOasis.Storage;
 
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using KifuwarabeGo2026.GameOasis.Application.Catalogs;
@@ -12,7 +13,8 @@ internal static class ConnectorUpdateSources
 
     public static ConnectorUpdateSource? ForRegistration(ConnectorRegistration registration)
     {
-        var source = registration.UpdateSource ?? LegacySources.GetValueOrDefault(registration.Id);
+        var source = registration.UpdateSource ?? ConnectorRegistrationCatalog.DefaultBundledRegistrations
+            .FirstOrDefault(item => item.Id == registration.Id)?.UpdateSource ?? LegacySources.GetValueOrDefault(registration.Id);
         return IsValid(source) ? source : null;
     }
 

@@ -21,7 +21,7 @@ internal static class ConnectorUpdateChecks
         try
         {
             var oldExe = Path.Combine(root, "old.exe"); File.WriteAllText(oldExe, "old-package");
-            var previous = ConnectorRegistrationCatalog.BundledCgos with { ExecutablePath = oldExe };
+            var previous = ConnectorRegistrationCatalog.BundledCgos with { ExecutablePath = oldExe, UpdateSource = null };
             using var handler = new Fixture(); using var client = new HttpClient(handler);
             var updater = new ConnectorPackageUpdater(client);
             var release = await updater.FindLatestAsync(previous) ?? throw new Exception("Expected update");
