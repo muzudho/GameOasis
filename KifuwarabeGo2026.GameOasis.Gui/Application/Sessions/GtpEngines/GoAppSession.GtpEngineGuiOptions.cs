@@ -3,8 +3,6 @@ namespace KifuwarabeGo2026.GameOasis.Gui.Application;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using KifuwarabeGo2026.Reference.PlayerEngine.Go.GtpExtensions.Engines;
-using KifuwarabeGo2026.Reference.PlayDomain.Go;
 
 /// <summary>GTP エンジンの GUI オプション編集ダイアログを管理します。</summary>
 public sealed partial class GoAppSession
@@ -62,7 +60,6 @@ public sealed partial class GoAppSession
         return option.Choices ?? option.Values?.Select(value => new GtpEngineGuiOptionChoice(value)).ToArray() ?? [];
     }
 
-    public string GtpEngineRandomMoveDraft => GtpEngineGuiOptionsDialogDraft.GetValueOrDefault(GtpEngineGuiOptions.RandomMoveId, GtpEngineGuiOptions.ChebyshevDistanceFromStarRandomMove);
     public string GetGtpEngineGuiOptionDraft(GtpEngineGuiOptionSpec option) => option.ExternallyManaged
         ? option.ExternalValue ?? "—"
         : GtpEngineGuiOptionsDialogDraft.GetValueOrDefault(option.Id, option.DefaultValue);
@@ -80,7 +77,7 @@ public sealed partial class GoAppSession
     public void SetGtpEngineGuiOptionDraft(GtpEngineGuiOptionSpec option, string value)
     {
         if (option.ExternallyManaged) return;
-        GtpEngineGuiOptionsDialogDraft[option.Id] = global::GameOasis.Shared.UniversalForms.FormEditing.LimitText(value, GtpEngineGuiOptions.MaximumTextLength);
+        GtpEngineGuiOptionsDialogDraft[option.Id] = global::GameOasis.Shared.UniversalForms.FormEditing.LimitText(value, GtpEngineGuiOptionSpec.MaximumTextLength);
     }
 
     public void ToggleGtpEngineButtonOption(GtpEngineGuiOptionSpec option)
@@ -89,22 +86,6 @@ public sealed partial class GoAppSession
         SetGtpEngineGuiOptionDraft(option, (!queued).ToString().ToLowerInvariant());
     }
 
-    public bool ConsumeQueuedGtpEngineButtonsForComputerPlayers()
-    {
-        var consumed = false;
-        foreach (var stone in new[] { GoStone.Black, GoStone.White })
-        {
-            if (GetPlayerKind(stone) != GoPlayerKind.Computer) continue;
-            var profile = GetGtpEngineProfile(stone);
-            foreach (var option in GtpEngineGuiOptions.Specs.Where(option => option.Type == "button"))
-            {
-                consumed |= bool.TryParse(profile.GuiOptions.GetValueOrDefault(option.Id), out var queued) && queued;
-                profile.GuiOptions[option.Id] = "false";
-            }
-        }
-
-        return consumed;
-    }
     // Kept for compatibility with legacy callers. Entry registration never negotiates a protocol.
     public bool CanEditEntryEngineOptions => false;
 
@@ -144,38 +125,6 @@ public sealed partial class GoAppSession
         IsGtpEngineGuiOptionsDialogOpen = true;
         ActivateWindow(ActiveWindowId.GtpEngineGuiOptions);
         ActiveGtpEngineEditField = null;
-    }
-
-    public void OpenAppProviderGameSettingsDialog(IReadOnlyList<GtpEngineGuiOptionSpec> specs)
-    {
-        _appProviderGameSettingSpecs = specs.Count > 0 ? specs : GtpEngineGuiOptions.PonnukiProviderSpecs;
-        GtpEngineEditProfileIndex = Math.Clamp(SelectedAppProviderEngineIndex, 0, _gtpEngineProfiles.Count - 1);
-        GtpEngineEditDraft = SelectedAppProviderEngine.Clone();
-        IsAppProviderGameSettingsDialogOpen = true;
-        OpenGtpEngineGuiOptionsDialog();
-    }
-
-    public void ApplyAppProviderGameSettingsEvaluation(IReadOnlyList<GtpEngineGuiOptionSpec> specs, IReadOnlyDictionary<string, string> values)
-    {
-        if (!IsAppProviderGameSettingsDialogOpen) return;
-        _appProviderGameSettingSpecs = specs.Count > 0 ? specs : _appProviderGameSettingSpecs;
-        foreach (var pair in values)
-            GtpEngineGuiOptionsDialogDraft[pair.Key] = pair.Value;
-        GtpEngineGuiOptionsPageIndex = Math.Clamp(GtpEngineGuiOptionsPageIndex, 0, GetGtpEngineGuiOptionsPageCount() - 1);
-    }
-
-    public void CancelAppProviderGameSettingsDialog()
-    {
-        CancelGtpEngineGuiOptionsDialog();
-        IsAppProviderGameSettingsDialogOpen = false;
-    }
-
-    public IReadOnlyList<GtpEngineProfile> CommitAppProviderGameSettingsDialog()
-    {
-        CommitGtpEngineGuiOptionsDialog();
-        _lobbyEngineSettings[(false, GoStone.Empty, GtpEngineEditDraft.Id)] = GtpEngineEditDraft.Clone();
-        IsAppProviderGameSettingsDialogOpen = false;
-        return _gtpEngineProfiles;
     }
 
     public void CancelGtpEngineGuiOptionsDialog()

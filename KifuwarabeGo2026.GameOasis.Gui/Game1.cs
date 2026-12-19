@@ -208,7 +208,7 @@ public partial class Game1 : Game
     private GoStone? _activeCgosRandomSeedStone;
     private KeyboardState _previousGtpEngineIntegerKeyboard;
     private string _gtpEngineIntegerInputMessage = "";
-    private readonly TextBoxController _gtpEngineStringOptionTextBox = new(GtpEngineGuiOptions.MaximumTextLength);
+    private readonly TextBoxController _gtpEngineStringOptionTextBox = new(GtpEngineGuiOptionSpec.MaximumTextLength);
     private GtpEngineGuiOptionSpec? _activeGtpEngineStringOption;
     private KeyboardState _previousGtpEngineStringKeyboard;
     private string _gtpEngineStringInputMessage = "";
@@ -486,7 +486,7 @@ public partial class Game1 : Game
             if(acceptsInput)UpdateScreenshotKeyboardInput(keyboard);
             UpdateMouseInput();_previousKeyboard=keyboard;base.Update(gameTime);return;
         }
-        EnsureGameServerSelector();
+        EnsureBuiltInGameServerSelector();
         if(_gameServerSelector is { } serverSelector)
         {
             serverSelector.Session.IsReadOnly=_gameServerReadOnly?.Invoke() ?? false;
@@ -2773,7 +2773,7 @@ public partial class Game1 : Game
         if (_activeGtpEngineStringOption is not null)
         {
             if (!_gtpEngineStringOptionTextBox.TryInputCharacter(e.Character))
-                _gtpEngineStringInputMessage = $"TEXT IS TOO LONG (MAX {GtpEngineGuiOptions.MaximumTextLength})";
+                _gtpEngineStringInputMessage = $"TEXT IS TOO LONG (MAX {GtpEngineGuiOptionSpec.MaximumTextLength})";
             return;
         }
         if (!IsActive || !_inputArmed) return;
@@ -3702,7 +3702,7 @@ public partial class Game1 : Game
         _gtpEngineStringOptionTextBox.Begin(_session.GetGtpEngineGuiOptionDraft(option));
         _gtpEngineStringComposition = TextCompositionState.Empty;
         _previousGtpEngineStringKeyboard = Keyboard.GetState();
-        _gtpEngineStringInputMessage = $"TEXT VALUE (MAX {GtpEngineGuiOptions.MaximumTextLength})";
+        _gtpEngineStringInputMessage = $"TEXT VALUE (MAX {GtpEngineGuiOptionSpec.MaximumTextLength})";
     }
 
     private void UpdateGtpEngineStringInputKeyboard(KeyboardState keyboard, GameTime gameTime)
@@ -3775,12 +3775,6 @@ public partial class Game1 : Game
             CancelGtpEngineIntegerInput();
         _previousGtpEngineIntegerKeyboard = keyboard;
     }
-
-    private bool IsEditingEntryRandomSeed => _session.IsEntryEngineOptionsDialogOpen &&
-        _activeGtpEngineIntegerOption?.Id == GtpEngineGuiOptions.RandomSeedId;
-
-    private bool IsEditingRandomSeed => _activeLocalMatchRandomSeedStone is not null ||
-        _activePonnukiRandomSeedRole is not null || _activeCgosRandomSeedStone is not null || IsEditingEntryRandomSeed;
 
     private void CommitGtpEngineIntegerInput()
     {
@@ -3859,8 +3853,8 @@ public partial class Game1 : Game
         });
         if (fileName is not null)
         {
-            if (fileName.Length > GtpEngineGuiOptions.MaximumTextLength)
-                ShowMessage($"The file path exceeds {GtpEngineGuiOptions.MaximumTextLength} characters.", "GTP engine option");
+            if (fileName.Length > GtpEngineGuiOptionSpec.MaximumTextLength)
+                ShowMessage($"The file path exceeds {GtpEngineGuiOptionSpec.MaximumTextLength} characters.", "GTP engine option");
             else
                 _session.SetGtpEngineGuiOptionDraft(option, fileName);
         }

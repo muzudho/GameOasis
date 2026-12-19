@@ -5,7 +5,6 @@
   <Project Path="OasisGo/OasisGo.Connectors.Cgos.Protocol/OasisGo.Connectors.Cgos.Protocol.csproj" />
   <Project Path="OasisGo/KifuwarabeGo2026.Tests.FormalAdapter.Cgos/KifuwarabeGo2026.Tests.FormalAdapter.Cgos.csproj" />
   <Project Path="OasisGo/KifuwarabeGo2026.FormalAdapter.Gtp/KifuwarabeGo2026.FormalAdapter.Gtp.csproj" />
-  <Project Path="KifuwarabeGo2026.FormalAdapter.Kif/KifuwarabeGo2026.FormalAdapter.Kif.csproj" />
   <Project Path="OasisGo/KifuwarabeGo2026.FormalAdapter.Sgf/KifuwarabeGo2026.FormalAdapter.Sgf.csproj" />
   <Project Path="OasisGo/KifuwarabeGo2026.Tests.FormalAdapter.Sgf/KifuwarabeGo2026.Tests.FormalAdapter.Sgf.csproj" />
   <Project Path="OasisGo/OasisGo.Connectors.Cgos.Host/OasisGo.Connectors.Cgos.Host.csproj" />
