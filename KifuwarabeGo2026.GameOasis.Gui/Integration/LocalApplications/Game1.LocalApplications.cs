@@ -28,9 +28,25 @@ public partial class Game1
             result.Add(new(LobbyHomeTarget.LocalApplication, "ローカルリーグ設定", "参加者と対局間隔を設定", LobbyHomeAccent.Platform, LocalLeagueId));
             result.Add(new(LobbyHomeTarget.LocalApplication, "イベントスケジュール", "実行中のローカルリーグと次回時刻", LobbyHomeAccent.Platform, EventScheduleId));
         }
-        try{result.AddRange(LocalApplications.Load().Select(app=>new LobbyHomeItem(LobbyHomeTarget.LocalApplication,app.Title,app.Caption,LobbyHomeAccent.Formal,app.Id)));}
+        try { result.AddRange(LocalApplications.Load().Select(CreateLocalApplicationHomeItem)); }
         catch(Exception error)when(error is not OutOfMemoryException){GuiOperationLog.App("Local application catalog load failed",error.Message);}
         result.Add(new(LobbyHomeTarget.RegisterLocalApplication,"ローカルアプリ登録","外部プレイルームの local-app.json を登録",LobbyHomeAccent.Platform));return result;
+    }
+
+    private static LobbyHomeItem CreateLocalApplicationHomeItem(LocalApplicationRegistration app)
+    {
+        string? badge = null;
+        try
+        {
+            var manifest = LocalApplicationManifest.Read(app.ManifestPath);
+            if (manifest.Id == app.Id) badge = manifest.GetLobbyBadge();
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            GuiOperationLog.App("Local application lobby metadata unavailable", app.Id);
+        }
+        return new(LobbyHomeTarget.LocalApplication, app.Title, app.Caption, LobbyHomeAccent.Formal, app.Id)
+        { Badge = badge };
     }
     private void RegisterLocalApplication()
     {

@@ -1,16 +1,21 @@
 namespace KifuwarabeGo2026.LobbyGui.Application;
 
 /// <summary>Lobby Homeの文言と意味上の強調を、描画フレームワークに依存せず構成します。</summary>
-public static class LobbyHomePresenter
+public static partial class LobbyHomePresenter
 {
     public const int PageSize = 4;
-    public static IReadOnlyList<LobbyHomeItem> Catalog { get; } = Array.AsReadOnly(new LobbyHomeItem[]
+    public static IReadOnlyList<LobbyHomeItem> Catalog { get; } = CreateBuiltInCatalog();
+
+    static partial void AddBuiltInHomeItems(List<LobbyHomeItem> items);
+    static partial void AddBuiltInHomeHints(List<LobbyHomeHint> hints);
+
+    private static IReadOnlyList<LobbyHomeItem> CreateBuiltInCatalog()
     {
-        new(LobbyHomeTarget.LocalMatch, "囲碁ローカルマッチ", "GTP対応エンジンや人間で対局", LobbyHomeAccent.Formal),
-        new(LobbyHomeTarget.OnlineMatch, "CGOS コネクター", "囲碁エンジンをCGOSへ接続・対局・観戦", LobbyHomeAccent.Formal),
-        new(LobbyHomeTarget.CaptureGame, "ポン抜き", "石を取る囲碁ゲーム", LobbyHomeAccent.Casual),
-        new(LobbyHomeTarget.ReferenceGo, "コンピューター囲碁サンプル", "開発者向けのプレイルーム・リファレンス実装", LobbyHomeAccent.Platform),
-    });
+        var items = new List<LobbyHomeItem>();
+        AddBuiltInHomeItems(items);
+        return items.AsReadOnly();
+    }
+
     private static readonly LobbyHomePresentation Presentation = new(
         "遊ぶプレイルームを選んでください。参加するエンジンやエントリーは上のメニューで準備できます。",
         [
@@ -18,17 +23,22 @@ public static class LobbyHomePresenter
             new(LobbyHomeTarget.EntryProfiles, "エントリー登録", "REGISTER ENTRIES", LobbyHomeAccent.Entry),
             .. Catalog,
         ],
-        [
+        CreateHomeHints());
+
+    private static IReadOnlyList<LobbyHomeHint> CreateHomeHints()
+    {
+        var hints = new List<LobbyHomeHint>
+        {
             new(LobbyHomeTarget.EntrySettings, "ENTRY SETTINGS とは？", ["エンジンを登録し、", "対局へ参加させる候補を準備します！"], LobbyHomeAccent.Engine),
-            new(LobbyHomeTarget.FormalApps, "FORMAL APPS とは？", ["他の人が作った GTP対応の", "コンピュータ碁の思考エンジンを", "動かせるよう、", "有名なエンジンの拡張仕様は", "取り込んでいます！"], LobbyHomeAccent.Formal),
             new(LobbyHomeTarget.CasualApps, "CASUAL APPS とは？", ["独自実装で", "機能追加を進めます！"], LobbyHomeAccent.Casual),
             new(LobbyHomeTarget.GamePlatform, "GAME PLATFORM とは？", ["Replaceable play-spaces connect through Game Oasis."], LobbyHomeAccent.Platform),
             new(LobbyHomeTarget.Settings, "SETTINGS とは？", ["アプリケーションを設定します！"], LobbyHomeAccent.Settings),
-            new(LobbyHomeTarget.LocalMatch, "LOCAL MATCH とは？", ["ローカルPCで、人間や碁エンジンが", "対局！ など。"], LobbyHomeAccent.Formal),
-            new(LobbyHomeTarget.OnlineMatch, "ONLINE MATCH とは？", ["インターネット上の碁サーバーにお邪魔して", "碁エンジンが対局！"], LobbyHomeAccent.Formal),
             new(LobbyHomeTarget.EngineProfiles, "ENGINE PROFILES とは？", ["思考エンジンの起動設定を管理します。"], LobbyHomeAccent.Engine),
             new(LobbyHomeTarget.EntryProfiles, "ENTRY PROFILES とは？", ["対局へ参加させる候補を準備します。"], LobbyHomeAccent.Entry),
-        ]);
+        };
+        AddBuiltInHomeHints(hints);
+        return hints.AsReadOnly();
+    }
 
     public static LobbyHomePresentation Create(int pageIndex = 0, IReadOnlyList<LobbyHomeItem>? catalog = null)
     {
@@ -62,7 +72,12 @@ public sealed record LobbyHomeItem(
     LobbyHomeTarget Target,
     string Title,
     string Caption,
-    LobbyHomeAccent Accent, string? ModuleId = null);
+    LobbyHomeAccent Accent, string? ModuleId = null)
+{
+    public string? Badge { get; init; }
+    public string? IconId { get; init; }
+    public bool BeforeLocalApplications { get; init; }
+}
 
 public sealed record LobbyHomeHint(
     LobbyHomeTarget Target,

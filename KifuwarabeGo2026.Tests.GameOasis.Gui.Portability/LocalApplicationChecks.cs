@@ -27,6 +27,22 @@ internal static class LocalApplicationChecks
             Require(catalog.Load().Count==1,"register is idempotent by application ID");
             Require(LocalApplicationManifest.Read(manifestPath).GameRecordDirectory is null,
                 "legacy manifests do not declare a game record folder");
+            Require(LocalApplicationManifest.Read(manifestPath).GetLobbyBadge() is null,
+                "A legacy app without a game or badge does not claim a protocol");
+            var legacyBadge = definition with { LocalLeagueGame = "Shogi" };
+            File.WriteAllText(manifestPath, JsonSerializer.Serialize(legacyBadge, LocalApplicationRequest.Json));
+            Require(LocalApplicationManifest.Read(manifestPath).GetLobbyBadge() == "SHOGI",
+                "A legacy app can display its declared game");
+            var ownBadge = legacyBadge with { LobbyBadge = "USI" };
+            File.WriteAllText(manifestPath, JsonSerializer.Serialize(ownBadge, LocalApplicationRequest.Json));
+            var makeCard = typeof(KifuwarabeGo2026.GameOasis.Gui.Game1).GetMethod("CreateLocalApplicationHomeItem",
+                BindingFlags.Static | BindingFlags.NonPublic)!;
+            var card = (LobbyHomeItem)makeCard.Invoke(null, [catalog.Load().Single()])!;
+            Require(card.Badge == "USI" && card.IconId is null && card.ModuleId == definition.Id,
+                "The lobby uses the app's own badge with the common icon and stable launch ID");
+            Require(LobbyHomePresenter.Catalog.Select(item => item.Badge).SequenceEqual(["GTP", "CGOS", "CAPTURE GAME", "SAMPLE"]) &&
+                LobbyHomePresenter.Catalog.All(item => item.IconId?.StartsWith("oasis-go.", StringComparison.Ordinal) == true),
+                "The bundled Go menu supplies each card label and icon identity");
             var reportingDefinition = definition with { GameRecordDirectory = "棋譜 Files" };
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(reportingDefinition, LocalApplicationRequest.Json));
             Require(LocalApplicationManifest.Read(manifestPath).GameRecordDirectory == "棋譜 Files",

@@ -427,6 +427,18 @@
       <CharacterRegion><Start>&#31532;</Start><End>&#31532;</End></CharacterRegion>
       <CharacterRegion><Start>&#35336;</Start><End>&#35336;</End></CharacterRegion>
       <CharacterRegion><Start>&#32368;</Start><End>&#32368;</End></CharacterRegion>
+      <CharacterRegion><Start>&#21521;</Start><End>&#21521;</End></CharacterRegion>
+      <CharacterRegion><Start>&#21839;</Start><End>&#21839;</End></CharacterRegion>
+      <CharacterRegion><Start>&#24373;</Start><End>&#24373;</End></CharacterRegion>
+      <CharacterRegion><Start>&#25313;</Start><End>&#25313;</End></CharacterRegion>
+      <CharacterRegion><Start>&#29420;</Start><End>&#29420;</End></CharacterRegion>
+      <CharacterRegion><Start>&#30707;</Start><End>&#30707;</End></CharacterRegion>
+      <CharacterRegion><Start>&#35013;</Start><End>&#35013;</End></CharacterRegion>
+      <CharacterRegion><Start>&#35440;</Start><End>&#35440;</End></CharacterRegion>
+      <CharacterRegion><Start>&#36938;</Start><End>&#36938;</End></CharacterRegion>
+      <CharacterRegion><Start>&#37034;</Start><End>&#37034;</End></CharacterRegion>
+      <CharacterRegion><Start>&#38988;</Start><End>&#38988;</End></CharacterRegion>
+      <CharacterRegion><Start>&#39764;</Start><End>&#39764;</End></CharacterRegion>
     </CharacterRegions>
   </Asset>
 </XnaContent>

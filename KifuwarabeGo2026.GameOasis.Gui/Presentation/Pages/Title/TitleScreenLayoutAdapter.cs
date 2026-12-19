@@ -7,21 +7,23 @@ using Microsoft.Xna.Framework;
 using StationeryUI.MonoGame;
 
 /// <summary>描画と入力が同じTitleScreenの座標・コントロールを使用するためのアダプター。</summary>
-public sealed class TitleScreenLayoutAdapter : ILobbyPageLayout
+public sealed partial class TitleScreenLayoutAdapter : ILobbyPageLayout
 {
     private readonly TitleScreen _screen = TitleScreen.Default;
+    partial void ResolveBuiltInHomeAlias(LobbyHomeTarget target, ref Rectangle? bounds);
 
-    public Rectangle GetItemBounds(LobbyHomeTarget target) => target switch
+    public Rectangle GetItemBounds(LobbyHomeTarget target)
     {
-        LobbyHomeTarget.EngineProfiles => _screen.EngineProfilesButton.Bounds,
-        LobbyHomeTarget.EntryProfiles => _screen.EntryProfilesButton.Bounds,
-        LobbyHomeTarget.LocalMatch => _screen.LocalMatchButton.Bounds,
-        LobbyHomeTarget.OnlineMatch => _screen.CgosClientButton.Bounds,
-        LobbyHomeTarget.CaptureGame => _screen.CaptureGameButton.Bounds,
-        LobbyHomeTarget.GamePlatform => _screen.GameOasisButton.Bounds,
-        LobbyHomeTarget.ReferenceGo => _screen.GameOasisButton.Bounds,
-        _ => throw new ArgumentOutOfRangeException(nameof(target), target, "Not a home item."),
-    };
+        if (target == LobbyHomeTarget.EngineProfiles) return _screen.EngineProfilesButton.Bounds;
+        if (target == LobbyHomeTarget.EntryProfiles) return _screen.EntryProfilesButton.Bounds;
+        var items = LobbyHomePresenter.Catalog;
+        for (var index = 0; index < items.Count; index++)
+            if (items[index].Target == target) return LobbyPortalLayout.Card(index % LobbyHomePresenter.PageSize);
+
+        Rectangle? bounds = null;
+        ResolveBuiltInHomeAlias(target, ref bounds);
+        return bounds ?? throw new ArgumentOutOfRangeException(nameof(target), target, "Not a home item.");
+    }
 
     public Rectangle GetSectionBounds(LobbyHomeTarget target) => target switch
     {

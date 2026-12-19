@@ -5,6 +5,8 @@ using Microsoft.Xna.Framework;
 
 public sealed partial class LobbyPageRenderer
 {
+    partial void DrawBuiltInRoomIcon(string? iconId, Rectangle bounds, Color color, ref bool drawn);
+
     private void DrawPortal(LobbyHomePresentation home, Point mouse)
     {
         DrawMenu(LobbyPortalLayout.Engine, "エンジン登録", mouse, 0);
@@ -26,10 +28,11 @@ public sealed partial class LobbyPageRenderer
             FillRect(bounds, hover ? new Color(36, 50, 58) : new Color(25, 33, 41));
             DrawRect(bounds, 2, hover ? accent : new Color(72, 89, 99));
             FillRect(new Rectangle(bounds.X, bounds.Y, 6, bounds.Height), accent);
-            DrawRoomIcon(new Rectangle(bounds.X + 30, bounds.Y + 30, 58, 58), item.Target, accent);
+            DrawRoomIcon(new Rectangle(bounds.X + 30, bounds.Y + 30, 58, 58), item, accent);
             DrawDynamicOptionText(item.Title, new Rectangle(bounds.X + 110, bounds.Y + 28, bounds.Width - 142, 58), Color.White, 0.59f);
             DrawDynamicOptionText(item.Caption, new Rectangle(bounds.X + 32, bounds.Y + 118, bounds.Width - 64, 46), new Color(199, 213, 217), 0.43f);
-            DrawText(item.Target == LobbyHomeTarget.ReferenceGo ? "SAMPLE" : item.Target == LobbyHomeTarget.CaptureGame ? "CAPTURE GAME" : "GTP", new Vector2(bounds.X + 32, bounds.Bottom - 61), accent, 0.32f);
+            if (item.Badge is { Length: > 0 } badge)
+                DrawDynamicOptionText(badge, new Rectangle(bounds.X + 32, bounds.Bottom - 65, bounds.Width - 224, 36), accent, 0.32f);
             var open = new Rectangle(bounds.Right - 176, bounds.Bottom - 80, 144, 52);
             FillRect(open, hover ? accent : new Color(44, 60, 69));
             DrawDynamicOptionText("開く  >", new Rectangle(open.X + 22, open.Y + 7, open.Width - 44, 36), hover ? new Color(21, 25, 32) : Color.White, 0.42f);
@@ -92,27 +95,25 @@ public sealed partial class LobbyPageRenderer
         DrawDynamicOptionText(text, new Rectangle(bounds.X + 64, bounds.Y + 12, bounds.Width - 78, 42), color, 0.41f);
     }
 
-    private void DrawRoomIcon(Rectangle bounds, LobbyHomeTarget target, Color color)
+    private void DrawRoomIcon(Rectangle bounds, LobbyHomeItem item, Color color)
     {
-        if (target == LobbyHomeTarget.ReferenceGo)
+        var drawn = false;
+        DrawBuiltInRoomIcon(item.IconId, bounds, color, ref drawn);
+        if (drawn) return;
+
+        if (item.Target == LobbyHomeTarget.Connector || item.Target == LobbyHomeTarget.Connections)
         {
-            DrawLine(new(bounds.X + 19, bounds.Y + 10), new(bounds.X + 4, bounds.Center.Y), 4, color);
-            DrawLine(new(bounds.X + 4, bounds.Center.Y), new(bounds.X + 19, bounds.Bottom - 10), 4, color);
-            DrawLine(new(bounds.Right - 19, bounds.Y + 10), new(bounds.Right - 4, bounds.Center.Y), 4, color);
-            DrawLine(new(bounds.Right - 4, bounds.Center.Y), new(bounds.Right - 19, bounds.Bottom - 10), 4, color);
-            DrawLine(new(bounds.Center.X + 5, bounds.Y + 8), new(bounds.Center.X - 5, bounds.Bottom - 8), 3, color);
+            var left = new Rectangle(bounds.X + 3, bounds.Y + 17, 19, 24);
+            var right = new Rectangle(bounds.Right - 22, bounds.Y + 17, 19, 24);
+            DrawRect(left, 2, color);
+            DrawRect(right, 2, color);
+            DrawLine(new(left.Right, left.Center.Y), new(right.Left, right.Center.Y), 3, color);
             return;
         }
-        DrawRect(bounds, 2, color);
-        for (var i = 1; i < 4; i++)
-        {
-            DrawLine(new(bounds.X + i * 14, bounds.Y), new(bounds.X + i * 14, bounds.Bottom), 1, color);
-            DrawLine(new(bounds.X, bounds.Y + i * 14), new(bounds.Right, bounds.Y + i * 14), 1, color);
-        }
-        _drawingContext.DrawStone(new(bounds.X + 14, bounds.Y + 28), 8, true);
-        _drawingContext.DrawStone(new(bounds.X + 42, bounds.Y + 14), 8, false);
-        if (target == LobbyHomeTarget.CaptureGame) _drawingContext.DrawStone(new(bounds.X + 28, bounds.Y + 42), 8, true);
-        if (target == LobbyHomeTarget.OnlineMatch)
-            DrawLine(new(bounds.Right - 8, bounds.Bottom - 8), new(bounds.Right + 8, bounds.Bottom + 8), 3, color);
+
+        var window = new Rectangle(bounds.X + 3, bounds.Y + 7, bounds.Width - 6, bounds.Height - 14);
+        DrawRect(window, 2, color);
+        DrawLine(new(window.X, window.Y + 12), new(window.Right, window.Y + 12), 2, color);
+        DrawLine(new(window.X + 9, window.Y + 25), new(window.Right - 9, window.Y + 25), 2, color);
     }
 }

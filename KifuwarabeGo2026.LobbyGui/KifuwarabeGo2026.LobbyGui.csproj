@@ -9,5 +9,7 @@
     <ProjectReference Include="..\KifuwarabeGo2026.GameOasis.Application\KifuwarabeGo2026.GameOasis.Application.csproj" />
     <ProjectReference Include="..\KifuwarabeGo2026.LobbyEngine\KifuwarabeGo2026.LobbyEngine.csproj" />
   </ItemGroup>
-<ItemGroup><ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj" /></ItemGroup>
+<ItemGroup><ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj" />
+  <Compile Include="$(OasisGoRoot)Compatibility/LobbyGui/**/*.cs" Link="OasisGo/%(RecursiveDir)%(Filename)%(Extension)" />
+</ItemGroup>
 </Project>

@@ -109,22 +109,6 @@ public sealed partial class LobbyPageRenderer(ILobbyPageLayout layout)
         DrawFittedText("OPEN  >", new Rectangle(bounds.Right - 92, bounds.Y + 28, 68, 28), new Color(180, 195, 195), 0.28f);
     }
 
-    /// <summary>
-    /// ［ポン抜きゲーム］へカーソルを合わせたときの紹介ポップアップ
-    /// </summary>
-    private void DrawCaptureGamePreview()
-    {
-        var accent = new Color(255, 190, 92);
-        DrawStickyNote(
-            StickyNoteKind.TitlePonnukiPreview,
-            new Vector2(1390, 432),
-            accent,
-            new Color(142, 105, 57),
-            "ポン抜きゲームとは？",
-            ["とにかく相手よりアゲハマを", "多く取った方が勝ち！"]);
-
-    }
-
     public void DrawHomeHint(LobbyHomeHint hint, Vector2? connectorTarget = null)
     {
         var accent = ToColor(hint.Accent);

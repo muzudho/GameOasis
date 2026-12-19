@@ -8,7 +8,7 @@ using System;
 using KifuwarabeGo2026.LobbyGui.MonoGame;
 
 /// <summary>タイトル画面のレイアウトと操作コントロールを所有します。</summary>
-public sealed class TitleScreen
+public sealed partial class TitleScreen
 {
     public static TitleScreen Default { get; } = new();
 
@@ -19,9 +19,6 @@ public sealed class TitleScreen
         CasualAppsLabel = new Headline("CASUAL APPS", new Vector2(1140, 338), new Color(255, 190, 92), 0.43f);
         EngineProfilesButton = new Button(LobbyPortalLayout.Engine, "エンジン登録", 0.38f);
         EntryProfilesButton = new Button(LobbyPortalLayout.Entry, "エントリー登録", 0.38f);
-        LocalMatchButton = new Button(LobbyPortalLayout.Card(0), "囲碁ローカルマッチ", 0.46f);
-        CgosClientButton = new Button(LobbyPortalLayout.Card(1), "囲碁オンラインマッチ（CGOS）", 0.42f);
-        CaptureGameButton = new Button(LobbyPortalLayout.Card(2), "ポン抜き", 0.40f);
         BackButton = new Button(new Rectangle(1260, 316, 152, 54), "BACK", 0.36f);
         UpdateButton = new Button(new Rectangle(1548, 972, 220, 62), "インストーラーを起動", 0.20f);
         SettingsButton = new Button(new Rectangle(1780, 972, 70, 62), string.Empty, 0.1f);
@@ -38,19 +35,12 @@ public sealed class TitleScreen
     public Headline EntrySettingsLabel { get; }
     public Headline FormalAppsLabel { get; }
 
-    public Button LocalMatchButton { get; }
-
-    public Button CgosClientButton { get; }
     #endregion
 
     #region ［CASUAL APPS］
     public Headline CasualAppsLabel { get; }
     public Headline GamePlatformLabel { get; } = new("GAME PLATFORM", new Vector2(460, 716), new Color(178, 145, 255), 0.43f);
 
-    public Button CaptureGameButton { get; }
-    public Button GameOasisButton { get; } = new(LobbyPortalLayout.Card(3), "コンピューター囲碁サンプル", 0.44f);
-    public Button GameOasisGoButton { get; } = new(new Rectangle(560, 430, 380, 180), "GO", 0.62f);
-    public Button GameOasisPonnukiButton { get; } = new(new Rectangle(980, 430, 380, 180), "PONNUKI", 0.52f);
     public Button EngineProfilesButton { get; }
     public Button EntryProfilesButton { get; }
 

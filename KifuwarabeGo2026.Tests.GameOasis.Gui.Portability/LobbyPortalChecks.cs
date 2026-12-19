@@ -18,8 +18,13 @@ internal static class LobbyPortalChecks
         Check(!input.ChangePage(-1) && !input.ChangePage(1), "Single page must not move");
         var actions = new[] { LobbyHomeAction.OpenLocalMatch, LobbyHomeAction.OpenOnlineMatch,
             LobbyHomeAction.OpenCaptureGame, LobbyHomeAction.OpenReferenceGo };
+        var layout = new TitleScreenLayoutAdapter();
+        Check(home.Catalog[0].BeforeLocalApplications && home.Catalog.Skip(1).All(item => !item.BeforeLocalApplications),
+            "The game integration declares which item precedes local applications");
         for (var slot = 0; slot < 4; slot++)
         {
+            Check(layout.GetItemBounds(home.Catalog[slot].Target) == LobbyPortalLayout.Card(slot),
+                "The catalog defines the legacy Home card geometry");
             input.OpenHome();
             var target = TitleScreen.Default.GetHomeTargetHit(LobbyPortalLayout.Card(slot).Center, home);
             Check(target == home.Select(slot) && input.Activate(target!.Value) == actions[slot], "Visible card must activate its intended entry");

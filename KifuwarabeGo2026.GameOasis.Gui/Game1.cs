@@ -83,16 +83,18 @@ public partial class Game1 : Game
     private void RefreshConnectorRegistration()
     {
         LoadConnectorGuiModules();
-        var builtInItems = LobbyHomePresenter.Catalog.Skip(1).ToList();
+        var builtInItems = LobbyHomePresenter.Catalog.ToList();
         var represented = new HashSet<string>(StringComparer.Ordinal);
         ConfigureBuiltInConnectorHomeItems(builtInItems, represented);
         _lobbyInput.SetCatalog(new[] {
             new LobbyHomeItem(LobbyHomeTarget.Connections, "接続状況", "接続を保ったまま切り替え・対局を見る・切断", LobbyHomeAccent.Platform),
             new LobbyHomeItem(LobbyHomeTarget.AnotherLobby, "別のロビーを開く", "登録情報をコピーした別設定で開発・操作", LobbyHomeAccent.Platform),
-        }.Concat(LobbyHomePresenter.Catalog.Take(1)).Concat(LocalApplicationMenu()).Concat(builtInItems).Concat(
+        }.Concat(builtInItems.Where(item => item.BeforeLocalApplications)).Concat(LocalApplicationMenu())
+            .Concat(builtInItems.Where(item => !item.BeforeLocalApplications)).Concat(
             (_lobbyGuiController.Connectors?.Registrations ?? []).Where(item=>!represented.Contains(item.Id)).Select(item=>
                 new LobbyHomeItem(LobbyHomeTarget.Connector, _connectorModules.TryGetValue(item.Id,out var module)?module.Title:item.DisplayName,
-                    _connectorModules.TryGetValue(item.Id,out var loaded)?loaded.Caption:"外部コネクター",LobbyHomeAccent.Formal,item.Id))).ToArray());
+                    _connectorModules.TryGetValue(item.Id,out var loaded)?loaded.Caption:"外部コネクター",LobbyHomeAccent.Formal,item.Id)
+                { Badge = item.Protocol.ToUpperInvariant() })).ToArray());
     }
 
     private void HandleConnectorRegistrationClick(Point point)

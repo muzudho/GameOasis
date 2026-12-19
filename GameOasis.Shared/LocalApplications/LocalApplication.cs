@@ -54,11 +54,19 @@ public sealed record LocalApplicationManifest(int SchemaVersion,string Id,string
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<LocalApplicationRecordService>? GameRecordServices { get; init; }
     public string? LocalLeagueGame { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? LobbyBadge { get; init; }
+
+    /// <summary>A card label supplied by the application, with its declared game as a legacy fallback.</summary>
+    public string? GetLobbyBadge() => !string.IsNullOrWhiteSpace(LobbyBadge) ? LobbyBadge.Trim() :
+        !string.IsNullOrWhiteSpace(LocalLeagueGame) ? LocalLeagueGame.Trim().ToUpperInvariant() : null;
 
     public static LocalApplicationManifest Read(string path)
     {
         var manifest=JsonSerializer.Deserialize<LocalApplicationManifest>(File.ReadAllText(path),LocalApplicationRequest.Json) ?? throw new FormatException("Empty local application manifest.");
         if(manifest.SchemaVersion!=1 || string.IsNullOrWhiteSpace(manifest.Id) || manifest.Id.Length>200 || string.IsNullOrWhiteSpace(manifest.Title) || manifest.Caption is null || string.IsNullOrWhiteSpace(manifest.Executable))throw new FormatException("Invalid local application manifest.");
+        if (manifest.LobbyBadge is { } badge && (badge.Length > 48 || badge.Any(char.IsControl)))
+            throw new FormatException("Invalid local application lobby badge.");
         if (manifest.GameRecordServices is { } services &&
             (services.Any(service => service is null || !service.IsValid) ||
              services.Select(service => service.Id).Distinct(StringComparer.Ordinal).Count() != services.Count))
