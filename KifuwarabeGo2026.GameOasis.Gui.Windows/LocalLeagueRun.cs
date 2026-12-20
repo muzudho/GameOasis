@@ -96,24 +96,25 @@ internal static class LocalLeagueRun
                 var schedule = LocalLeague.RoundRobin(reservation.Players, reservation.Reverse).ToArray();
                 var processed = state.Completed + state.Discarded;
                 var index = (int)(processed % schedule.Length);
+                var matchPath = LeagueEventStore.MatchPath(id);
                 if (index == 0) state = state with { Archive = null, Results = [] };
                 if (preparationError is null)
                 {
                     try
                     {
                         if (state.Archive is null) state = state with { Archive = CreateArchive(reservation.GameKey, clock.GetLocalNow()) };
-                        state = state with { Phase = LeagueEventPhase.Playing, NextAt = null, ActiveIndex = index };
+                        state = state with { Phase = LeagueEventPhase.Playing, NextAt = null, ActiveIndex = index, ActiveProgressPath = LocalLeague.ProgressPath(matchPath) };
                         LeagueEventStore.Update(id, state);
                     }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException) { preparationError = error; }
                 }
 
                 var result = preparationError is null
-                    ? await PlayAsync(LeagueEventStore.MatchPath(id),
+                    ? await PlayAsync(matchPath,
                         PlayRoomHostRegistry.ResolveLeagueExecutable(reservation.GameKey, reservation.Executable),
                         state.Archive!, schedule[index], index + 1, token, () => LeagueEventStore.IsSystemDiscardRequested(id))
                     : new LeagueGameResult(null, null, preparationError.Message, FileOperationFailed: true);
-                state = state with { Results = [.. state.Results, new LeagueCompletedGame(index + 1, result)] };
+                state = state with { Results = [.. state.Results, new LeagueCompletedGame(index + 1, result)], ActiveProgressPath = null };
                 if (result.Outcome is null && !result.IsDiscarded)
                     state = state with { Phase = LeagueEventPhase.Error, Error = result.Error ?? "対局結果を取得できませんでした。" };
                 else
@@ -219,7 +220,7 @@ internal static class LocalLeagueRun
             try
             {
                 LocalLeague.Write(path, new LeagueGameRequest(LeagueGameRequest.Version, Environment.ProcessId,
-                    fixture.First, fixture.Second, recordDirectory));
+                    fixture.First, fixture.Second, recordDirectory) { ProgressPath = LocalLeague.ProgressPath(path) });
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -266,6 +267,7 @@ internal static class LocalLeagueRun
             DeleteTemporary(path);
             DeleteTemporary(resultPath);
             DeleteTemporary(stopPath);
+            DeleteTemporary(LocalLeague.ProgressPath(path));
         }
     }
 

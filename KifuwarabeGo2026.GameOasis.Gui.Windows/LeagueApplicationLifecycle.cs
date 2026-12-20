@@ -3,6 +3,7 @@ namespace KifuwarabeGo2026.GameOasis.Gui;
 using global::GameOasis.Shared.LocalApplications;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 internal sealed class LeagueApplicationLifecycle : IApplicationLifecycleParticipant
@@ -10,6 +11,25 @@ internal sealed class LeagueApplicationLifecycle : IApplicationLifecycleParticip
     private readonly HashSet<Guid> _cancelled = [];
     private DateTimeOffset _nextStartAttempt;
     private System.Threading.Tasks.Task? _workerStart;
+
+    private static string? Remaining(Guid id, LeagueEventStatus? state)
+    {
+        if (state?.Phase != LeagueEventPhase.Playing) return null;
+        try
+        {
+            if (state.ActiveProgressPath is { } path && Path.GetDirectoryName(Path.GetFullPath(path)) == Path.GetFullPath(LeagueEventStore.DirectoryPath) &&
+                Path.GetFileName(path).StartsWith(id.ToString("N") + "-", StringComparison.Ordinal) && path.EndsWith(".match.json.progress.json", StringComparison.Ordinal))
+            {
+                var progress = LocalLeague.Read<LeagueGameProgress>(path);
+                static string Format(double? value) => value is >= 0 && double.IsFinite(value.Value)
+                    ? $"{(int)TimeSpan.FromSeconds(value.Value).TotalMinutes}:{TimeSpan.FromSeconds(value.Value).Seconds:00}" : "--:--";
+                if (progress.FirstRemainingSeconds.HasValue || progress.SecondRemainingSeconds.HasValue)
+                    return $"持ち時間 {Format(progress.FirstRemainingSeconds)} / {Format(progress.SecondRemainingSeconds)}";
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or OverflowException) { }
+        return "残り時間：取得できません";
+    }
 
     public IReadOnlyList<ApplicationLifecycleActivity> ActiveActivities() => LeagueEventStore.Listed()
         .Where(row => row.IsActive && !LeagueEventStore.IsSystemSuspended(row.Reservation.Id))
@@ -20,7 +40,7 @@ internal sealed class LeagueApplicationLifecycle : IApplicationLifecycleParticip
             var match = playing && row.Status!.ActiveIndex >= 0 && row.Status.ActiveIndex < schedule.Length ? schedule[row.Status.ActiveIndex] : null;
             return new ApplicationLifecycleActivity(new(row.Reservation.Id.ToString("N"), row.Reservation.Game + " / ローカルリーグ", new Dictionary<string, string>())
                 { Description = $"{row.Reservation.Players.Length} エントリー / {row.Reservation.Id.ToString("N")[..8]}" },
-                match is null ? "次局待ち" : match.First.Name + " vs " + match.Second.Name, playing, playing, playing ? "残り時間：取得できません" : null, "対局を破棄",
+                match is null ? "次局待ち" : match.First.Name + " vs " + match.Second.Name, playing, playing, Remaining(row.Reservation.Id, row.Status), "対局を破棄",
                 playing ? ((row.Status!.Completed + row.Status.Discarded).ToString()) : null);
         }).ToArray();
 
@@ -39,7 +59,7 @@ internal sealed class LeagueApplicationLifecycle : IApplicationLifecycleParticip
         if (!LeagueEventStore.Exists(key) || LeagueEventStore.IsLifecycleAcknowledged(key, "suspended") || !LeagueScheduleWorker.IsRunning())
             return new(ApplicationLifecyclePhase.Complete, "終了しました");
         return new(ApplicationLifecyclePhase.Pending, "終局・停止待ち",
-            LeagueEventStore.Status(key)?.Phase == LeagueEventPhase.Playing ? "残り時間：取得できません" : null);
+            Remaining(key, LeagueEventStore.Status(key)));
     }
 
     public void BeginResume(ApplicationResumeTarget target)

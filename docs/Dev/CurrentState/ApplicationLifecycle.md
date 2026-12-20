@@ -46,4 +46,7 @@ The league scheduler stores system suspension separately from manual pauses and
 exclusions. Resume clears the system suspension and keeps the existing
 reservation, completed results, schedule and interval. Cancelling a league's
 restart creates a manual pause. A participant may report unavailable clock
-information when its playroom has no live clock reporting mechanism.
+information when its playroom has no live clock reporting mechanism. League
+match requests can include an optional `progressPath`. Playrooms may call
+`LocalLeague.ReportProgress` with the two remaining times in seconds and the
+move number; the scheduler removes this transient file after the match.

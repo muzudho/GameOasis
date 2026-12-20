@@ -24,7 +24,10 @@ internal sealed record LeagueResume(Guid Id, DateTimeOffset RequestedAt, int? Fi
 internal sealed record LeagueRepetition(DateTimeOffset ConfiguredAt, int DelayMinutes);
 internal sealed record LeagueEventStatus(DateTimeOffset Slot, DateTimeOffset? NextAt, LeagueEventPhase Phase,
     long Completed, int ActiveIndex, string? Archive, LeagueCompletedGame[] Results, string? Error = null, Guid? ResumeId = null,
-    long Discarded = 0, string? LastFileIssue = null, DateTimeOffset? RoundEndedAt = null);
+    long Discarded = 0, string? LastFileIssue = null, DateTimeOffset? RoundEndedAt = null)
+{
+    public string? ActiveProgressPath { get; init; }
+}
 
 internal sealed record LeagueEventRow(LeagueReservation Reservation, LeagueEventStatus? Status, bool IsPaused, LeagueResume? Resume,
     LeagueRepetition? Repetition = null, bool SystemSuspended = false)

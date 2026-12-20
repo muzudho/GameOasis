@@ -15,9 +15,13 @@ public sealed record LeagueFixture(LeaguePlayer First, LeaguePlayer Second);
 public sealed record LeagueGameRequest(int SchemaVersion, int ParentProcessId, LeaguePlayer First,
     LeaguePlayer Second, string RecordDirectory)
 {
+    public string? ProgressPath { get; init; }
     public const string Command = "--game-oasis-league-match";
     public const int Version = 1;
 }
+
+/// <summary>Optional live match information published by a league playroom.</summary>
+public sealed record LeagueGameProgress(double? FirstRemainingSeconds, double? SecondRemainingSeconds, int MoveNumber);
 
 public enum LeagueOutcome { FirstWin, SecondWin, Draw }
 
@@ -33,6 +37,15 @@ public static class LocalLeague
 {
     private const int PublishRetryCount = 10;
     private const int PublishRetryDelayMilliseconds = 100;
+
+    public static string ProgressPath(string requestPath) => requestPath + ".progress.json";
+
+    public static void ReportProgress(LeagueGameRequest request, LeagueGameProgress progress)
+    {
+        if (string.IsNullOrWhiteSpace(request.ProgressPath)) return;
+        try { Write(request.ProgressPath, progress); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
 
     public static IEnumerable<LeagueFixture> RoundRobin(IReadOnlyList<LeaguePlayer> players, bool reverse)
     {

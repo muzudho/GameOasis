@@ -203,6 +203,8 @@ internal static class LocalLeagueScheduleChecks
             LeagueEventStore.Save(reservation);
             var worker = LeagueScheduleWorker.RunAsync(deadline.Token);
             await WaitFor(() => LeagueEventStore.Status(reservation.Id)?.Phase == LeagueEventPhase.Playing);
+            var lifecycle = new LeagueApplicationLifecycle();
+            await WaitFor(() => lifecycle.ActiveActivities().Any(activity => activity.RemainingTime == "持ち時間 2:00 / 1:30"));
             LeagueEventStore.SystemSuspend(reservation.Id, discard: false);
             Check(!LeagueEventStore.IsLifecycleAcknowledged(reservation.Id, "suspended") && !worker.IsCompleted,
                 "Shutdown waits while the current fixture is still playing");
@@ -388,6 +390,7 @@ internal static class LocalLeagueScheduleChecks
     internal static async Task<LeagueGameResult> PlayFixture(LeagueGameRequest request, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        LocalLeague.ReportProgress(request, new LeagueGameProgress(120, 90, 1));
         if (request.First.Options.TryGetValue("fixtureRelease", out var release))
             while (!File.Exists(release)) await Task.Delay(30, token);
         Directory.CreateDirectory(request.RecordDirectory);
