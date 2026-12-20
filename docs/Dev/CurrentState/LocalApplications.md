@@ -84,6 +84,12 @@ JSON は LocalApplications/Sessions/<ロビーID>/<要求ID>.local.json に置�
 
 プレイルームは指定されたプロトコルを確認し、`LocalApplicationEngineProtocolService.RunAsync` を利用して `EngineProtocolCheckResult` を要求ファイル名に `.result` を付けたファイルへ保存する。共有の `EngineProtocolCheck.RunAsync` には確認コマンド、応答の判定関数、タイムアウト、終了コマンドを渡せる。ロビーはプロトコルの具体的な通信内容を知る必要がない。子プロセスの終了と確認結果を待ち、キャンセル時にはプロセスツリーを終了する。
 
+### 思考エンジンの起動通知
+
+プレイルームや切替ラッパーは、思考エンジンを起動するときに `GameOasis.Shared.EngineSelector.EngineLaunchNotifications.Start` を利用できる。`ProcessStartInfo` または既存の `Process` と、必要に応じて実際のエンジンのファイルパスを渡す。シェルを経由する場合は `Begin` で起動要求を通知し、エンジンが起動したことを確認して `Started` を呼び出す。
+
+ロビーはセッション固有の通知フォルダーを環境変数 `GAME_OASIS_ENGINE_LAUNCH_NOTICES` で子プロセスへ渡す。起動要求・起動成功・失敗を画面上部のトーストで表示し、約5秒後に自動的に消す。通知には実行ファイルのパスだけを含み、起動引数や認証情報は含めない。通知フォルダーが利用できない場合も、思考エンジンの起動は継続する。
+
 新しいプロトコルについても同じ契約で確認結果を管理できる。ローカルリーグの一括確認がこのサービスを利用し、確認済みのエンジン起動構成は共通の確認履歴に保存される。
 
 ### エンジン登録カタログ

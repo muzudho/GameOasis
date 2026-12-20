@@ -291,9 +291,11 @@ public partial class Game1 : Game
         IInstallerMaintenanceService? launcherMaintenanceService = null,
         IPlayRoomProcessLauncher? playRoomProcessLauncher = null,
         Func<WifiConnectionSnapshot>? readWifiConnection = null,
-        global::GameOasis.Shared.LocalApplications.IApplicationLifecycleParticipant? leagueLifecycle = null)
+        global::GameOasis.Shared.LocalApplications.IApplicationLifecycleParticipant? leagueLifecycle = null,
+        global::GameOasis.Shared.EngineSelector.EngineLaunchInbox? engineLaunchInbox = null)
     {
         _leagueLifecycle = leagueLifecycle;
+        _engineLaunchInbox = engineLaunchInbox;
         _clipboardService = clipboardService;
         _textCompositionService = textCompositionService;
         _textCompositionService.CompositionChanged += OnTextCompositionChanged;
@@ -396,6 +398,7 @@ public partial class Game1 : Game
         ApplyInitialWindowLayout();
         LogWindowPositionChange();
         _inputClockSeconds = gameTime.TotalGameTime.TotalSeconds;
+        UpdateEngineLaunchToasts();
         LogPresentedScreenFrame();
         TickRemoteConnections();
         CompleteGuiReleaseUpdate();
@@ -530,7 +533,7 @@ public partial class Game1 : Game
     protected override void Draw(GameTime gameTime)
     {
         GraphicsDevice.Clear(new Color(11, 13, 18));
-        if (DrawLifecycleView(Mouse.GetState().Position)) { base.Draw(gameTime); return; }
+        if (DrawLifecycleView(Mouse.GetState().Position)) { DrawEngineLaunchToasts(); base.Draw(gameTime); return; }
         HeadUpDisplayComponent.Default.StickyNoteScreen = GetStickyNoteScreen();
         var backgroundMousePosition = _activeGtpEngineIntegerOption is not null || _activeGtpEngineStringOption is not null
             ? new Point(-1, -1)
@@ -649,6 +652,7 @@ public partial class Game1 : Game
             HeadUpDisplayComponent.Default.Breadcrumb.Draw(_presentationServices.Stationery,
                 GetScreenBreadcrumb(), visible: !hideBreadcrumbForReviewControls);
 
+        DrawEngineLaunchToasts();
         base.Draw(gameTime);
         _playingScene.MarkFrameDrawn();
         MarkScreenFrameDrawn();

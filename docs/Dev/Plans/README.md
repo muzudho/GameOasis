@@ -8,6 +8,7 @@
 
 - [Button 所有・ヒット判定の残作業](./ButtonOwnership.md)
 - [CGOS評価値チャート追加改善計画](./CgosChart.md)
+- [棋譜へのエンジンオプション記録計画](./EngineOptionsInGameRecords.md)
 - [FormalAdapterの継続開発方針](./FormalAdapterDevelopment.md)
 - [FormalAdapter移行後の最終検証](./FormalAdapterValidation.md)
 - [Game Oasisの横断的な後続課題](./GameOasisBacklog.md)

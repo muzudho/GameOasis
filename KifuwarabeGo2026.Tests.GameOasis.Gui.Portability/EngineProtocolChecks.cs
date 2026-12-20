@@ -1,6 +1,7 @@
 namespace KifuwarabeGo2026.Tests.GameOasis.Gui.Portability;
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -23,6 +24,16 @@ internal static class EngineProtocolChecks
         Environment.SetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable, directory);
         try
         {
+            var observation = new KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.Watching.CgosGameObservation();
+            observation.ProcessLogLine(OasisGo.Connectors.Cgos.Protocol.Observability.CgosNotificationJsonLines.Format(
+                new OasisGo.Connectors.Cgos.Protocol.Observability.CgosEngineOptionsNotification("fixture", 1, "black",
+                    new Dictionary<string, string> { ["random-move"] = "true", ["Password"] = "123" })));
+            observation.ProcessLogLine(OasisGo.Connectors.Cgos.Protocol.Observability.CgosNotificationJsonLines.Format(
+                new OasisGo.Connectors.Cgos.Protocol.Observability.CgosSetupNotification("fixture", 1, 9, 7, 60000, "White", "Black", [])));
+            Check(observation.CreateGameRecord().GameComment == "EngineOptions v1 black: random-move=true", "CGOS captures known side only and ignores private options");
+            observation.ProcessLogLine(OasisGo.Connectors.Cgos.Protocol.Observability.CgosNotificationJsonLines.Format(
+                new OasisGo.Connectors.Cgos.Protocol.Observability.CgosSetupNotification("fixture", 2, 9, 7, 60000, "White", "Black", [])));
+            Check(observation.CreateGameRecord().GameComment.Length == 0, "The next CGOS game cannot reuse a previous game's options");
             var confirmed = MakeProfile("confirmed", "gtp");
             var failure = MakeProfile("failure", "usi");
             var unknown = MakeProfile("unknown", "unknown");
@@ -31,7 +42,21 @@ internal static class EngineProtocolChecks
             var oldProfiles = GtpEngineCatalogDocumentCodec.Deserialize(catalogJson, directory).Profiles;
             Check(oldProfiles.All(profile => profile.GetConfirmedProtocols().Count == 0), "Existing catalog entries begin unverified");
 
-            var verified = await CgosEngineProtocol.CheckAsync(confirmed.GetLaunchConfiguration());
+            EngineProtocolCheckResult verified;
+            using (var inbox = new EngineLaunchInbox(directory))
+            {
+                verified = await CgosEngineProtocol.CheckAsync(confirmed.GetLaunchConfiguration());
+                var notices = inbox.ReadPending();
+                Check(notices.Count == 2 && notices[0].Id == notices[1].Id &&
+                    notices[0].Phase == EngineLaunchPhase.Starting && notices[1].Phase == EngineLaunchPhase.Started &&
+                    notices[1].Executable == confirmed.GetLaunchConfiguration().ResolveExecutable(),
+                    "Engine launch notifications report both the request and actual process start without arguments");
+                Check(inbox.ReadPending().Count == 0, "Engine launch notifications are consumed once");
+                using (EngineLaunchNotifications.Begin("missing-engine.exe")) { }
+                var failureNotices = inbox.ReadPending();
+                Check(failureNotices.Count == 2 && failureNotices[1].Phase == EngineLaunchPhase.Failed,
+                    "An unsuccessful engine launch produces a failure notification");
+            }
             Check(verified.Confirmed && File.ReadAllLines(marker).Single() == directory, "Probe uses the selected engine, arguments and working directory");
             confirmed.VerifiedEngineProtocols = new() { [CgosEngineProtocol.Id] = fingerprint };
             var profiles = GtpEngineCatalogDocumentCodec.Deserialize(

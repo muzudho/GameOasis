@@ -1,6 +1,7 @@
 namespace KifuwarabeGo2026.PlayRoom.Launching;
 
 using KifuwarabeGo2026.GameOasis.Contracts.PlayRoom;
+using KifuwarabeGo2026.GameOasis.Contracts.Common;
 
 public enum PlayRoomProcessCompletionStatus
 {
@@ -22,6 +23,7 @@ public sealed record PlayRoomProcessCompletionResult(
     MatchCompletion? Match = null)
 {
     public bool IsNormalExit => Status == PlayRoomProcessCompletionStatus.ExitedNormally;
+    public ContractDocument? GameRecord { get; init; }
 }
 
 /// <summary>子Hostが起動要求を受理し、画面ループを開始できる状態になった通知です。</summary>

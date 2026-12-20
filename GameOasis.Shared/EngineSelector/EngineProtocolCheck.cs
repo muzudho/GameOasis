@@ -88,7 +88,7 @@ public static class EngineProtocolCheck
         try
         {
             token.ThrowIfCancellationRequested();
-            using var process = Process.Start(start) ?? throw new InvalidOperationException();
+            using var process = EngineLaunchNotifications.Start(start, path) ?? throw new InvalidOperationException();
             // Windows can delay process creation before the engine can receive the request.
             deadline.CancelAfter(timeout);
             var stderr = process.StandardError.BaseStream.CopyToAsync(Stream.Null, token);

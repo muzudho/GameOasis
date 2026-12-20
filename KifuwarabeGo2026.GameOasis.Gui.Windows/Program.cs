@@ -53,6 +53,7 @@ internal static class Program
         try
         {
             GuiOperationLog.App("Application session started");
+            using var engineLaunchInbox = OpenEngineLaunchInbox();
             _ = System.Threading.Tasks.Task.Run(() =>
             {
                 try { LeagueScheduleWorker.EnsureStarted(); }
@@ -74,7 +75,7 @@ internal static class Program
                 new WindowsInstallerMaintenanceService(),
                 PlayRoomHostRegistry.CreateLauncher(),
                 WindowsWifiConnection.Read,
-                new LeagueApplicationLifecycle());
+                new LeagueApplicationLifecycle(), engineLaunchInbox);
             textCompositionService.Attach(game.Window.Handle);
             try
             {
@@ -93,6 +94,20 @@ internal static class Program
         finally
         {
             GuiOperationLog.Close();
+        }
+    }
+
+    private static global::GameOasis.Shared.EngineSelector.EngineLaunchInbox? OpenEngineLaunchInbox()
+    {
+        try
+        {
+            return new(global::System.IO.Path.Combine(KifuwarabeGo2026.GameOasis.Application.Runtime.LobbyDataDirectory.Root,
+                "LocalApplications", "EngineLaunchNotifications"));
+        }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ApplicationErrorLog.Write("ENGINE LAUNCH NOTIFICATIONS", "Could not open the engine launch inbox.", error);
+            return null;
         }
     }
 }

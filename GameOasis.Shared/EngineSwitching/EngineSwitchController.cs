@@ -131,7 +131,8 @@ public sealed class EngineSwitchController
             CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
         };
         foreach (string argument in engine.Arguments) start.ArgumentList.Add(argument);
-        return Process.Start(start) ?? throw new InvalidOperationException("Could not start the selected engine.");
+        return GameOasis.Shared.EngineSelector.EngineLaunchNotifications.Start(start, engine.Executable)
+            ?? throw new InvalidOperationException("Could not start the selected engine.");
     }
 
     private FileStream AcquireGate()
