@@ -55,6 +55,15 @@ internal static class LocalLeagueScheduleChecks
             var additionalRotating = additional with { SchemaVersion = LeagueReservation.RotatingVersion, RotatingHour = true,
                 Interval = LeagueHourRotation.Interval, HourlyStartMinute = 12 };
             LeagueEventStore.Save(additionalRotating);
+            LeagueEventStore.SystemSuspend(additional.Id, discard: false);
+            Check(LeagueEventStore.Listed().Single().CanResume && !LeagueEventStore.IsRequested(additional.Id),
+                "Application shutdown suspends the saved league without deleting it");
+            Check(LeagueEventStore.ReadResume(additional.Id) is null, "System suspension does not replace the configured interval");
+            LeagueEventStore.AcknowledgeLifecycle(additional.Id, "suspended");
+            Check(LeagueEventStore.IsLifecycleAcknowledged(additional.Id, "suspended"), "The scheduler acknowledges an orderly stop");
+            LeagueEventStore.SystemResume(additional.Id);
+            Check(!LeagueEventStore.IsLifecycleAcknowledged(additional.Id, "suspended") && LeagueEventStore.IsRequested(additional.Id),
+                "Application restart preserves the previous reservation and clears only the suspension marker");
             Check(LeagueHourRotation.NextSlot(LeagueEventStore.Read(additionalRotating.Id), origin) == origin.AddMinutes(12),
                 "a declared hour slot survives reservation persistence");
             LeagueEventStore.Exclude(additional.Id);
@@ -164,6 +173,7 @@ internal static class LocalLeagueScheduleChecks
             await CheckResumeAndExclude(go, players, directory, resumeDeadline.Token);
             using var discardDeadline = new CancellationTokenSource(2 * FixtureStartupBudget);
             await CheckFileDiscard(rotating, players, origin, discardDeadline.Token);
+            await CheckApplicationLifecycle(go, players, directory);
             Console.WriteLine("PASS: persisted schedules, recurring rounds, pause, resume, exclusion, file failure discard, and exclusive hourly rotation.");
         }
         finally
@@ -171,6 +181,54 @@ internal static class LocalLeagueScheduleChecks
             Environment.SetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable, previous);
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static async Task CheckApplicationLifecycle(LeagueReservation template, LeaguePlayer[] players, string directory)
+    {
+        var previous = Environment.GetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable);
+        var root = Path.Combine(directory, "application-lifecycle");
+        Environment.SetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable, root);
+        Directory.CreateDirectory(root);
+        using var deadline = new CancellationTokenSource(3 * FixtureStartupBudget);
+        try
+        {
+            async Task WaitFor(Func<bool> condition)
+            {
+                while (!condition()) await Task.Delay(50, deadline.Token);
+            }
+
+            var release = Path.Combine(root, "release");
+            var heldPlayers = players.Select(player => player with { Options = new Dictionary<string, string> { ["fixtureRelease"] = release } }).ToArray();
+            var reservation = template with { Id = Guid.NewGuid(), Players = heldPlayers, CreatedAt = DateTimeOffset.UtcNow, Interval = TimeSpan.FromSeconds(1) };
+            LeagueEventStore.Save(reservation);
+            var worker = LeagueScheduleWorker.RunAsync(deadline.Token);
+            await WaitFor(() => LeagueEventStore.Status(reservation.Id)?.Phase == LeagueEventPhase.Playing);
+            LeagueEventStore.SystemSuspend(reservation.Id, discard: false);
+            Check(!LeagueEventStore.IsLifecycleAcknowledged(reservation.Id, "suspended") && !worker.IsCompleted,
+                "Shutdown waits while the current fixture is still playing");
+            File.WriteAllText(release, "");
+            await worker.WaitAsync(deadline.Token);
+            Check(LeagueEventStore.Status(reservation.Id) is { Completed: 1 } && LeagueEventStore.IsLifecycleAcknowledged(reservation.Id, "suspended"),
+                "Finishing shutdown retains the just-completed fixture and stops starting new matches");
+            LeagueEventStore.SystemResume(reservation.Id);
+            var resumed = LeagueScheduleWorker.RunAsync(deadline.Token);
+            await WaitFor(() => LeagueEventStore.IsLifecycleAcknowledged(reservation.Id, "running"));
+            LeagueEventStore.SystemSuspend(reservation.Id, discard: false);
+            await resumed.WaitAsync(deadline.Token);
+            Check(LeagueEventStore.Status(reservation.Id)!.Completed >= 1, "Restart keeps previous results");
+            LeagueEventStore.Exclude(reservation.Id);
+
+            File.Delete(release);
+            var discarded = reservation with { Id = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow };
+            LeagueEventStore.Save(discarded);
+            var discardWorker = LeagueScheduleWorker.RunAsync(deadline.Token);
+            await WaitFor(() => LeagueEventStore.Status(discarded.Id)?.Phase == LeagueEventPhase.Playing);
+            LeagueEventStore.SystemSuspend(discarded.Id, discard: true);
+            await discardWorker.WaitAsync(deadline.Token);
+            Check(LeagueEventStore.Status(discarded.Id) is { Completed: 0, Discarded: 1 } state && state.Results.Single().Result.DiscardedByRequest,
+                "Explicit shutdown discard stops the fixture without fabricating a winner");
+        }
+        finally { Environment.SetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable, previous); }
     }
 
     private static async Task CheckStatusUpdateWithReader(LeagueReservation league, CancellationToken token)

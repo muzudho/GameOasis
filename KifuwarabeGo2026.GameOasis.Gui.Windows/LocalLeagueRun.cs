@@ -111,10 +111,10 @@ internal static class LocalLeagueRun
                 var result = preparationError is null
                     ? await PlayAsync(LeagueEventStore.MatchPath(id),
                         PlayRoomHostRegistry.ResolveLeagueExecutable(reservation.GameKey, reservation.Executable),
-                        state.Archive!, schedule[index], index + 1, token)
+                        state.Archive!, schedule[index], index + 1, token, () => LeagueEventStore.IsSystemDiscardRequested(id))
                     : new LeagueGameResult(null, null, preparationError.Message, FileOperationFailed: true);
                 state = state with { Results = [.. state.Results, new LeagueCompletedGame(index + 1, result)] };
-                if (result.Outcome is null && !result.FileOperationFailed)
+                if (result.Outcome is null && !result.IsDiscarded)
                     state = state with { Phase = LeagueEventPhase.Error, Error = result.Error ?? "対局結果を取得できませんでした。" };
                 else
                 {
@@ -122,8 +122,8 @@ internal static class LocalLeagueRun
                     var completedRound = reservation.RotatingHour && (processed + 1) % schedule.Length == 0;
                     state = state with
                     {
-                        Completed = state.Completed + (result.FileOperationFailed ? 0 : 1),
-                        Discarded = state.Discarded + (result.FileOperationFailed ? 1 : 0),
+                        Completed = state.Completed + (result.IsDiscarded ? 0 : 1),
+                        Discarded = state.Discarded + (result.IsDiscarded ? 1 : 0),
                         LastFileIssue = result.FileOperationFailed ? $"第 {index + 1} 局を破棄 · {result.Error}" : state.LastFileIssue,
                         Phase = completedRound ? LeagueEventPhase.Finished : LeagueEventPhase.Queued,
                         RoundEndedAt = completedRound ? endedAt : null,
@@ -140,8 +140,8 @@ internal static class LocalLeagueRun
                         LocalLeague.Write(Path.Combine(archive, "league.json"), new
                         {
                             schemaVersion = 1, game = reservation.GameKey, players = reservation.Players, schedule,
-                            completed = state.Results.Where(game => !game.Result.FileOperationFailed),
-                            discarded = state.Results.Where(game => game.Result.FileOperationFailed),
+                            completed = state.Results.Where(game => !game.Result.IsDiscarded),
+                            discarded = state.Results.Where(game => game.Result.IsDiscarded),
                         });
                     }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -209,7 +209,7 @@ internal static class LocalLeagueRun
     }
 
     private static async Task<LeagueGameResult> PlayAsync(string path, string executable, string archive,
-        LeagueFixture fixture, int number, CancellationToken token)
+        LeagueFixture fixture, int number, CancellationToken token, Func<bool> discardRequested)
     {
         var resultPath = LocalLeague.ResultPath(path);
         var stopPath = LocalLeague.StopPath(path);
@@ -231,13 +231,22 @@ internal static class LocalLeagueRun
             try { await worker.WaitForExitAsync(token); }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                File.WriteAllText(stopPath, "");
+                try { File.WriteAllText(stopPath, ""); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                { /* Still wait for and stop the child even if its request file could not be written. */ }
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 try { await worker.WaitForExitAsync(deadline.Token); }
                 catch (OperationCanceledException)
                 {
                     if (!worker.HasExited) worker.Kill(entireProcessTree: true);
                     await worker.WaitForExitAsync();
+                }
+                if (discardRequested())
+                {
+                    try { DeleteDiscardedGame(recordDirectory); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    { return new(null, null, error.Message, FileOperationFailed: true) { DiscardedByRequest = true }; }
+                    return new(null, null, "終了操作で対局を破棄しました。") { DiscardedByRequest = true };
                 }
                 throw;
             }

@@ -53,11 +53,12 @@ internal static class Program
         try
         {
             GuiOperationLog.App("Application session started");
-            try { LeagueScheduleWorker.EnsureStarted(); }
-            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            _ = System.Threading.Tasks.Task.Run(() =>
             {
-                ApplicationErrorLog.Write("EVENT SCHEDULE", "The schedule worker could not start.", error);
-            }
+                try { LeagueScheduleWorker.EnsureStarted(); }
+                catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                { ApplicationErrorLog.Write("EVENT SCHEDULE", "The schedule worker could not start.", error); }
+            });
             var platformExecutableService = new WindowsPlatformExecutableService();
             using var textCompositionService = new WindowsTextCompositionService();
             using var game = new Game1(
@@ -72,7 +73,8 @@ internal static class Program
                 new WindowsWindowScreenshotService(),
                 new WindowsInstallerMaintenanceService(),
                 PlayRoomHostRegistry.CreateLauncher(),
-                WindowsWifiConnection.Read);
+                WindowsWifiConnection.Read,
+                new LeagueApplicationLifecycle());
             textCompositionService.Attach(game.Window.Handle);
             try
             {

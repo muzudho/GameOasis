@@ -66,6 +66,8 @@ internal static class ConnectorModuleChecks
         var context = AssemblyLoadContext.GetLoadContext(module.GetType().Assembly);
         if (module is not ICgosGuiPresentation presentation || context?.IsCollectible != true)
             throw new InvalidOperationException("Expected CGOS presentation in a collectible context.");
+        if (module is not global::GameOasis.Shared.LocalApplications.IApplicationLifecycleParticipant)
+            throw new InvalidOperationException("CGOS must expose the shared application lifecycle contract.");
         if (module.GetType().Assembly.GetReferencedAssemblies().Any(a => a.Name == "KifuwarabeGo2026.GameOasis.Gui"))
             throw new InvalidOperationException("The module should not reference the host GUI.");
 

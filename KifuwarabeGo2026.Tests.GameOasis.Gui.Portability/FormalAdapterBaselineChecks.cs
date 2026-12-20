@@ -5,7 +5,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.Watching;
 using KifuwarabeGo2026.GameOasis.Gui.Sgf;
 
@@ -15,6 +19,8 @@ internal static class FormalAdapterBaselineChecks
     {
         VerifyGtpBaseline();
         VerifyCgosBaseline();
+        VerifyCgosDrain(false).GetAwaiter().GetResult();
+        VerifyCgosDrain(true).GetAwaiter().GetResult();
         VerifySgfBaseline();
     }
 
@@ -148,6 +154,65 @@ internal static class FormalAdapterBaselineChecks
         process.WaitForExit(10_000);
         Require(process.HasExited && process.ExitCode == 0, "CGOS Host --help failed: " + error);
         return output;
+    }
+
+    private static async Task VerifyCgosDrain(bool resign)
+    {
+        var directory = Directory.CreateTempSubdirectory("cgos-drain-fixture-");
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var host = Path.Combine(FindRepositoryRoot(), "OasisGo", "OasisGo.Connectors.Cgos.Host", "bin", "Release", "net8.0", "KifuwarabeGo2026.Reference.Communication.Cgos.Host.dll");
+        using var process = Process.Start(new ProcessStartInfo
+        {
+            FileName = "dotnet", ArgumentList = { host, "--host", "127.0.0.1", "--port", port.ToString(), "--account", "black",
+                "--login-name", "fixture", "--password", "fixture-only", "--human", "--log-directory", directory.FullName },
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+        }) ?? throw new InvalidOperationException("Could not launch CGOS drain fixture.");
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        var token = deadline.Token;
+        try
+        {
+            var stderr = process.StandardError.ReadToEndAsync(token);
+            using var client = await listener.AcceptTcpClientAsync(token);
+            await using var stream = client.GetStream();
+            using var reader = new StreamReader(stream);
+            using var writer = new StreamWriter(stream) { AutoFlush = true, NewLine = "\n" };
+            await writer.WriteLineAsync("protocol");
+            Require(await reader.ReadLineAsync(token) is not null, "CGOS protocol handshake");
+            await writer.WriteLineAsync("username");
+            Require(await reader.ReadLineAsync(token) == "fixture", "CGOS fixture login");
+            await writer.WriteLineAsync("password");
+            Require(await reader.ReadLineAsync(token) == "fixture-only", "CGOS fixture password");
+            await writer.WriteLineAsync("ok");
+            await writer.WriteLineAsync("setup 42 9 7 60000 opponent fixture");
+            async Task UntilOutput(string marker)
+            {
+                while (await process.StandardOutput.ReadLineAsync(token) is { } line)
+                    if (line.Contains(marker, StringComparison.Ordinal)) return;
+                throw new InvalidOperationException("CGOS fixture exited before " + marker);
+            }
+            await UntilOutput("Setup game 42");
+            await process.StandardInput.WriteLineAsync("drain"); await process.StandardInput.FlushAsync();
+            await UntilOutput("CGOS drain requested");
+            Require(!process.HasExited, "Drain waits for the current game");
+            if (resign)
+            {
+                await process.StandardInput.WriteLineAsync("resign 42"); await process.StandardInput.FlushAsync();
+                await writer.WriteLineAsync("genmove b 60000");
+                Require(await reader.ReadLineAsync(token) == "resign", "The selected game sends a resignation");
+            }
+            await writer.WriteLineAsync("gameover W+R");
+            Require(await reader.ReadLineAsync(token) == "quit", "CGOS drains instead of requesting another game");
+            await process.WaitForExitAsync(token);
+            _ = await stderr;
+            Require(process.ExitCode == 0, "CGOS drain completes normally");
+        }
+        finally
+        {
+            if (!process.HasExited) { process.Kill(entireProcessTree: true); await process.WaitForExitAsync(); }
+            directory.Delete(recursive: true);
+        }
     }
 
     private static T ReadJson<T>(string fileName) where T : class =>

@@ -27,12 +27,12 @@ internal sealed record LeagueEventStatus(DateTimeOffset Slot, DateTimeOffset? Ne
     long Discarded = 0, string? LastFileIssue = null, DateTimeOffset? RoundEndedAt = null);
 
 internal sealed record LeagueEventRow(LeagueReservation Reservation, LeagueEventStatus? Status, bool IsPaused, LeagueResume? Resume,
-    LeagueRepetition? Repetition = null)
+    LeagueRepetition? Repetition = null, bool SystemSuspended = false)
 {
     internal bool IsTerminal => Status?.Phase == LeagueEventPhase.Error ||
         Status?.Phase == LeagueEventPhase.Finished && Repetition is null;
-    internal bool IsActive => !IsPaused && !IsTerminal;
-    internal bool CanResume => IsPaused && !IsTerminal;
+    internal bool IsActive => !IsPaused && !SystemSuspended && !IsTerminal;
+    internal bool CanResume => (IsPaused || SystemSuspended) && !IsTerminal;
 }
 
 internal static class LeagueEventStore
@@ -45,6 +45,9 @@ internal static class LeagueEventStore
     private static string ExclusionPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".excluded");
     private static string ResumePath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".resume.json");
     private static string RepetitionPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".repetition.json");
+    private static string SystemSuspendPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".system-suspend");
+    private static string SystemDiscardPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".system-discard");
+    private static string LifecycleAckPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + ".lifecycle-ack");
     internal static string MatchPath(Guid id) => Path.Combine(DirectoryPath, id.ToString("N") + "-" + Guid.NewGuid().ToString("N") + ".match.json");
 
     internal static void Save(LeagueReservation reservation)
@@ -74,7 +77,35 @@ internal static class LeagueEventStore
     internal static void Update(Guid id, LeagueEventStatus status) => LocalLeague.Write(StatusPath(id), status);
     internal static bool Exists(Guid id) => File.Exists(ReservationPath(id));
     internal static bool IsExcluded(Guid id) => File.Exists(ExclusionPath(id));
-    internal static bool IsRequested(Guid id) => Exists(id) && !IsExcluded(id) && !File.Exists(StopPath(id));
+    internal static bool IsRequested(Guid id) => Exists(id) && !IsExcluded(id) && !File.Exists(StopPath(id)) && !IsSystemSuspended(id);
+    internal static bool IsSystemSuspended(Guid id) => File.Exists(SystemSuspendPath(id));
+    internal static bool IsSystemDiscardRequested(Guid id) => File.Exists(SystemDiscardPath(id));
+
+    internal static void SystemSuspend(Guid id, bool discard)
+    {
+        if (!Exists(id)) return;
+        if (!IsSystemSuspended(id)) File.Delete(LifecycleAckPath(id));
+        using (var marker = new FileStream(SystemSuspendPath(id), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { }
+        if (discard)
+            using (var marker = new FileStream(SystemDiscardPath(id), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { }
+    }
+
+    internal static void SystemResume(Guid id)
+    {
+        File.Delete(LifecycleAckPath(id));
+        File.Delete(SystemDiscardPath(id));
+        File.Delete(SystemSuspendPath(id));
+    }
+
+    internal static bool IsLifecycleAcknowledged(Guid id, string value)
+    {
+        try { return LocalLeague.Read<string>(LifecycleAckPath(id)) == value; }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+    }
+
+    internal static void AcknowledgeLifecycle(Guid id, string value) =>
+        LocalLeague.Write(LifecycleAckPath(id), value);
 
     internal static void Exclude(Guid id)
     {
@@ -125,12 +156,13 @@ internal static class LeagueEventStore
         if ((firstDelayMinutes is null) != (intervalMinutes is null) ||
             firstDelayMinutes is < 0 or > 1440 || intervalMinutes is < 1 or > 1440)
             throw new ArgumentOutOfRangeException(nameof(intervalMinutes));
-        if (!Exists(id) || IsExcluded(id) || !File.Exists(StopPath(id))) return;
+        if (!Exists(id) || IsExcluded(id) || (!File.Exists(StopPath(id)) && !IsSystemSuspended(id))) return;
         var phase = Status(id)?.Phase;
         if (phase == LeagueEventPhase.Error || phase == LeagueEventPhase.Finished && ReadRepetition(id) is null) return;
         var command = new LeagueResume(Guid.NewGuid(), DateTimeOffset.UtcNow, firstDelayMinutes, intervalMinutes);
         LocalLeague.Write(ResumePath(id), command);
         File.Delete(StopPath(id));
+        SystemResume(id);
     }
 
     internal static bool IsCurrent(Guid id, Guid? resumeId) => IsRequested(id) && ReadResume(id)?.Id == resumeId;
@@ -143,7 +175,7 @@ internal static class LeagueEventStore
         {
             var name = Path.GetFileName(file);
             if (!Guid.TryParseExact(name[..^".reservation.json".Length], "N", out var id) || IsExcluded(id)) continue;
-            try { rows.Add(new(Read(id), Status(id), File.Exists(StopPath(id)), ReadResume(id), ReadRepetition(id))); }
+            try { rows.Add(new(Read(id), Status(id), File.Exists(StopPath(id)), ReadResume(id), ReadRepetition(id), IsSystemSuspended(id))); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { }
         }
         return rows.OrderBy(row => row.Reservation.CreatedAt).ToArray();

@@ -290,8 +290,10 @@ public partial class Game1 : Game
         IWindowScreenshotService windowScreenshotService,
         IInstallerMaintenanceService? launcherMaintenanceService = null,
         IPlayRoomProcessLauncher? playRoomProcessLauncher = null,
-        Func<WifiConnectionSnapshot>? readWifiConnection = null)
+        Func<WifiConnectionSnapshot>? readWifiConnection = null,
+        global::GameOasis.Shared.LocalApplications.IApplicationLifecycleParticipant? leagueLifecycle = null)
     {
+        _leagueLifecycle = leagueLifecycle;
         _clipboardService = clipboardService;
         _textCompositionService = textCompositionService;
         _textCompositionService.CompositionChanged += OnTextCompositionChanged;
@@ -411,6 +413,7 @@ public partial class Game1 : Game
         var mouse = Mouse.GetState();
         SynchronizeOrArmWindowInput(keyboard, mouse);
         var acceptsInput = IsActive && _inputArmed;
+        if (UpdateLifecycleView(mouse, acceptsInput)) { _previousKeyboard = keyboard; base.Update(gameTime); return; }
         LogAutomaticScreenTransition();
         if (IsScreenTransitionActive)
             acceptsInput = false;
@@ -527,6 +530,7 @@ public partial class Game1 : Game
     protected override void Draw(GameTime gameTime)
     {
         GraphicsDevice.Clear(new Color(11, 13, 18));
+        if (DrawLifecycleView(Mouse.GetState().Position)) { base.Draw(gameTime); return; }
         HeadUpDisplayComponent.Default.StickyNoteScreen = GetStickyNoteScreen();
         var backgroundMousePosition = _activeGtpEngineIntegerOption is not null || _activeGtpEngineStringOption is not null
             ? new Point(-1, -1)
@@ -1686,6 +1690,7 @@ public partial class Game1 : Game
             foreach (var (id, lifetime) in _connectorModuleLifetimes) ReleaseConnectorGuiModule(id, lifetime);
             _connectorModules.Clear();
             _connectorModuleLifetimes.Clear();
+            _applicationResumeLease?.Dispose();
             _gameOasisComposition?.Dispose();
             _playingScene.Dispose();
             _upcomingMatchChimeInstance?.Dispose();

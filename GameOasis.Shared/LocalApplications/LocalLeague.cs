@@ -21,7 +21,13 @@ public sealed record LeagueGameRequest(int SchemaVersion, int ParentProcessId, L
 
 public enum LeagueOutcome { FirstWin, SecondWin, Draw }
 
-public sealed record LeagueGameResult(LeagueOutcome? Outcome, string? RecordPath, string? Error, bool FileOperationFailed = false);
+public sealed record LeagueGameResult(LeagueOutcome? Outcome, string? RecordPath, string? Error, bool FileOperationFailed = false)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DiscardedByRequest { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsDiscarded => FileOperationFailed || DiscardedByRequest;
+}
 
 public static class LocalLeague
 {

@@ -65,6 +65,7 @@ internal static class PortabilityChecks
 
     public static void Run()
     {
+        VerifyRestartJournal();
         VerifyStickyNoteRegistration();
         LocalApplicationChecks.Run();
         TournamentRuleChecks.Run();
@@ -1377,6 +1378,32 @@ internal static class PortabilityChecks
         practice.Reset();
         Require(!practice.IsStarted && practice.GameId == 0 && practice.MoveCount == 0,
             "Reset did not clear the duplicate practice observation.");
+    }
+
+    private static void VerifyRestartJournal()
+    {
+        var directory = Directory.CreateTempSubdirectory("game-oasis-restart-");
+        try
+        {
+            var store = new KifuwarabeGo2026.GameOasis.Application.Runtime.ApplicationResumeStore(directory.FullName);
+            using var lease = store.TryAcquire();
+            Require(lease is not null && store.TryAcquire() is null, "Only one lobby can own a profile's restart journal");
+            var target = new global::GameOasis.Shared.LocalApplications.ApplicationResumeTarget("fixture", "Fixture", new Dictionary<string, string>
+            { ["entryId"] = "entry-1", ["identityId"] = "identity-1" }) { Description = "saved fixture" };
+            var item = new KifuwarabeGo2026.GameOasis.Application.Runtime.ApplicationResumeItem("fixture.module", target);
+            store.Write(false, [item]);
+            Require(store.Read() is { Ready: false, Items.Length: 1 }, "An unfinished shutdown is not eligible for automatic restart");
+            store.Write(true, [item]);
+            var restored = store.Read();
+            Require(restored is { Ready: true, Items.Length: 1 } && restored.Items[0].Target.Selection["identityId"] == "identity-1",
+                "A completed shutdown restores references to the original registered settings");
+            store.Write(true, [item with { AutoResume = false }]);
+            Require(store.Read() is { Ready: true, Items.Length: 1 } inactive && !inactive.Items[0].AutoResume,
+                "A cancelled or manually stopped connection retains configuration without requesting another login");
+            store.Write(false, []);
+            Require(store.Read() is { Ready: false, Items.Length: 0 }, "The consumed restart journal does not relaunch activities");
+        }
+        finally { directory.Delete(recursive: true); }
     }
 
     private static void VerifyGoAppEngineSelectionCompatibility()

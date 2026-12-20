@@ -19,7 +19,7 @@ internal static class LeagueScheduleWorker
 
     internal static void EnsureStarted()
     {
-        if (!LeagueEventStore.Listed().Any(row => row.IsActive)) return;
+        if (!LeagueEventStore.Listed().Any(row => row.IsActive && !LeagueEventStore.IsSystemSuspended(row.Reservation.Id))) return;
         using (var probe = TryAcquireLease())
         {
             if (probe is null) return;
@@ -45,6 +45,12 @@ internal static class LeagueScheduleWorker
         catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33) { return null; }
     }
 
+    internal static bool IsRunning()
+    {
+        using var lease = TryAcquireLease();
+        return lease is null;
+    }
+
     internal static async Task RunAsync(CancellationToken token = default)
     {
         using var lease = TryAcquireLease();
@@ -63,17 +69,28 @@ internal static class LeagueScheduleWorker
                         run.Cancellation.Dispose();
                         await run.Task;
                     }
-                    else if (!LeagueEventStore.Exists(id))
+                    else if (!LeagueEventStore.Exists(id) || LeagueEventStore.IsSystemDiscardRequested(id))
                         run.Cancellation.Cancel();
                 }
 
-                foreach (var row in LeagueEventStore.Listed())
+                var rows = LeagueEventStore.Listed();
+                foreach (var row in rows)
                 {
                     var id = row.Reservation.Id;
-                    if (running.ContainsKey(id) || !row.IsActive) continue;
+                    if (running.ContainsKey(id)) continue;
+                    if (LeagueEventStore.IsSystemSuspended(id))
+                    {
+                        if (!LeagueEventStore.IsLifecycleAcknowledged(id, "suspended"))
+                            LeagueEventStore.AcknowledgeLifecycle(id, "suspended");
+                        continue;
+                    }
+                    if (!row.IsActive) continue;
                     var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
                     running.Add(id, (cancellation, RunLeagueAsync(row, rotation, cancellation.Token)));
+                    LeagueEventStore.AcknowledgeLifecycle(id, "running");
                 }
+                if (running.Count == 0 && rows.Any(row => LeagueEventStore.IsSystemSuspended(row.Reservation.Id)) &&
+                    !rows.Any(row => row.IsActive && !LeagueEventStore.IsSystemSuspended(row.Reservation.Id))) return;
                 await Task.Delay(500, token);
             }
         }
@@ -93,7 +110,11 @@ internal static class LeagueScheduleWorker
     {
         var id = row.Reservation.Id;
         try { await LocalLeagueRun.RunAsync(id, token, rotation: rotation); }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            if (LeagueEventStore.IsSystemDiscardRequested(id) && LeagueEventStore.Status(id) is { Phase: LeagueEventPhase.Playing } state)
+                LeagueEventStore.Update(id, state with { Phase = LeagueEventPhase.Queued, NextAt = null, LastFileIssue = "終了操作で対局を破棄しました。" });
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or Win32Exception or ArgumentException)
         {
             if (!LeagueEventStore.Exists(id)) return;

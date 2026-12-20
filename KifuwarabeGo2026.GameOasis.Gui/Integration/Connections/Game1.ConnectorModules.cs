@@ -224,7 +224,7 @@ public partial class Game1
                 connectionIds.Add(id);
                 ConnectorConnections.Bind(registrationId,id);
             },
-            CanStart=id=>_connectorModules.ContainsKey(registrationId) && _remoteConnections.CanStart(id),
+            CanStart=id=>_lifecycleView is not (LifecycleView.ConfirmShutdown or LifecycleView.ShuttingDown) && _connectorModules.ContainsKey(registrationId) && _remoteConnections.CanStart(id),
             Started=(id,info)=>{_remoteConnections.Started(id,new(info.Connector,info.Game,info.Destination,info.Entry));}
         };
     }
