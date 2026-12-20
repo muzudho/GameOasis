@@ -251,9 +251,10 @@ public partial class Game1 : Game
     private int? _lastReadOnlyChartPopupSeekMoveIndex;
     private GoGameRecord? _lastAutoSavedLocalGameRecord;
     private int _ponnukiProviderObservedMoveCount;
-    private string _appProviderSelectionLoadAppId = "";
     private Task<(bool IsSupported, string Message)>? _restoredAppProviderCheckTask;
     private string _restoredAppProviderCheckPath = "";
+    private string _restoredAppProviderCheckId = "";
+    private string? _restoredAppProviderCheckFingerprint;
     private int _appProviderSettingsEvaluationGeneration;
     private int _appProviderSettingsEvaluationTaskGeneration;
     private string _appProviderSettingsEvaluationPath = "";
@@ -395,7 +396,6 @@ public partial class Game1 : Game
         _inputClockSeconds = gameTime.TotalGameTime.TotalSeconds;
         LogPresentedScreenFrame();
         TickRemoteConnections();
-        CompleteAppProviderSelectionLoading();
         CompleteGuiReleaseUpdate();
         CompleteConnectorUpdate();
         CompleteGtpEngineSelectionLoading();
@@ -577,7 +577,7 @@ public partial class Game1 : Game
                         LobbyScreenPresenter.Create(
                             _lobbyInput.CurrentPage,
                             _gameOasisComposition?.Client.State.PlaySpaces ?? [], _lobbyInput.Home),
-                        _appProviderTabIndex, _appProviderSelectionLoadTask is not null);
+                        _appProviderTabIndex, false);
             }
         }
         else

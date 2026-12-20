@@ -1381,6 +1381,31 @@ internal static class PortabilityChecks
 
     private static void VerifyGoAppEngineSelectionCompatibility()
     {
+        var executable = Path.GetTempFileName();
+        try
+        {
+            var deferred = new GoAppSession();
+            deferred.SetGtpEngineProfiles([new GtpEngineProfile { ExecutablePath = executable },
+                new GtpEngineProfile { ExecutablePath = executable + ".missing" }]);
+            deferred.PreparePonnukiEngineChoices();
+            deferred.OpenAppProviderGtpEngineSelectionDialog("ponnuki");
+            deferred.SelectGtpEngineDialogItem(0);
+            Require(deferred.GetGtpEngineAppCompatibility(0).Kind == GtpEngineAppCompatibilityKind.Unchecked &&
+                    deferred.CanCommitGtpEngineSelection && !deferred.CanSelectGtpEngineForCurrentApp(1),
+                "Provider choices are displayed without starting even a non-executable fixture file");
+            deferred.CommitGtpEngineSelectionDialog();
+            Require(!deferred.CanStartSelectedAppProvider, "An unchecked provider cannot start a game");
+            deferred.PreparePonnukiEngineChoices();
+            deferred.OpenGtpEngineSelectionDialog(GoStone.Black, "ponnuki");
+            deferred.SelectGtpEngineDialogItem(0);
+            Require(deferred.GetEngineSelector().CanUse && !deferred.CanCommitGtpEngineSelection,
+                "Unchecked player can request a check but cannot commit before verification");
+            deferred.BeginSelectedPonnukiEngineCheck();
+            deferred.SetSelectedPonnukiEngineCompatibility(new(GtpEngineAppCompatibilityKind.Supported, "READY"));
+            Require(deferred.CanCommitGtpEngineSelection, "A verified player may commit");
+        }
+        finally { File.Delete(executable); }
+
         var session = new GoAppSession();
         session.SetGtpEngineProfiles(
         [
