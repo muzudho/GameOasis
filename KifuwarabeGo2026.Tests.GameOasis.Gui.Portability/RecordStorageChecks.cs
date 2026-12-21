@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using global::GameOasis.Shared.GameRecords;
+using OasisGo.Connectors.Cgos.Application;
+using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.Watching;
 
 internal static class RecordStorageChecks
 {
@@ -56,6 +58,29 @@ internal static class RecordStorageChecks
             Write(settings with { Modes = new() { [room] = GameRecordStorageMode.PlayRoom } });
             Require(GameRecordStorage.Read(room, "Renju").Candidates(fallback).SequenceEqual([fallback]),
                 "The play room can opt out of the shared destination.");
+
+            var cgosFolder = Path.Combine(root, "CGOS");
+            var localFolder = Path.Combine(root, "GoLocal");
+            Write(settings with { Folders = new() { [CgosRecordSaver.StorageId] = cgosFolder, ["builtin.oasis-go.local-match"] = localFolder } });
+            var server = new CgosConnectionProfile("Fixture", "fixture.invalid", 6809, "1", "");
+            var observation = new CgosGameObservation();
+            var saver = new CgosRecordSaver();
+            observation.ProcessLogLine("[CGOS] > setup 123 9 7.0 300000 WhitePlayer BlackPlayer");
+            observation.ProcessLogLine("[CGOS] > play black D4 290000");
+            var interrupted = saver.SaveInterrupted(server, observation, true, fallback);
+            Require(interrupted?.Path is { } interruptedPath && File.Exists(interruptedPath) && Path.GetDirectoryName(interruptedPath) == cgosFolder,
+                "Interrupted CGOS games use the CGOS-specific record storage service.");
+            observation.ProcessLogLine("[CGOS] > gameover B+R");
+            var completed = saver.SaveFinished(server, observation, true, fallback, practice: false);
+            Require(completed?.Path is { } completedPath && File.Exists(completedPath) && Path.GetDirectoryName(completedPath) == cgosFolder,
+                "Completed CGOS games use the connector's archive.");
+            Require(saver.SaveFinished(server, observation, true, fallback, practice: false) is null,
+                "Repeated observations of the same result do not save again.");
+            saver.ResetRegular();
+            Require(saver.SaveFinished(server, observation, true, fallback, practice: false)?.Path == completed?.Path,
+                "The user can explicitly save the result again.");
+            Require(GameRecordStorage.LastUsedDirectory(CgosRecordSaver.StorageId) == cgosFolder && !Directory.Exists(localFolder),
+                "CGOS saves report the correct service and leave local match storage independent.");
             Console.WriteLine("PASS record storage: per-game routing, override, fallback, strict mode, opt-out and report.");
         }
         finally

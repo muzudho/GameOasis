@@ -6,7 +6,6 @@ using global::StationeryUI.Platform;
 namespace KifuwarabeGo2026.GameOasis.Gui;
 
 using KifuwarabeGo2026.GameOasis.Gui.Application;
-using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.ConnectionTarget;
 using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.Watching;
 using KifuwarabeGo2026.GameOasis.Gui.Application.Local.Playing;
 using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Casual.Ponnuki;
@@ -250,7 +249,6 @@ public partial class Game1 : Game
     private Point _lastReviewPopupSeekClickPoint;
     private int? _lastReadOnlyChartPopupSeekMoveIndex;
     private GoGameRecord? _lastAutoSavedLocalGameRecord;
-    private int _ponnukiProviderObservedMoveCount;
     private Task<(bool IsSupported, string Message)>? _restoredAppProviderCheckTask;
     private string _restoredAppProviderCheckPath = "";
     private string _restoredAppProviderCheckId = "";

@@ -4,20 +4,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using KifuwarabeGo2026.InstallerEngine;
 
-public sealed partial class ApplicationSettings
+public sealed class ApplicationSettings
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
         WriteIndented = true,
     };
-
-    public ApplicationSettings()
-    {
-        InitializeGoDefaults();
-    }
 
     public static string FilePath { get; } = KifuwarabeGo2026.GameOasis.Application.Runtime.LobbyDataDirectory.IsIsolated
         ? Path.Combine(KifuwarabeGo2026.GameOasis.Application.Runtime.LobbyDataDirectory.Root, "application-settings.json") : SharedGuiSettings.FilePath;
@@ -30,6 +26,10 @@ public sealed partial class ApplicationSettings
     public string ScreenshotSaveDirectory { get; set; } = GetDefaultScreenshotSaveDirectory();
 
     public Dictionary<string, string> LastSelectedAppProviderEnginePaths { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    // Preserve settings owned by older versions or installed applications until their owners migrate them.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalSettings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public static void Save(string logRootDirectory)
     {
@@ -64,7 +64,6 @@ public sealed partial class ApplicationSettings
                 if (settings is not null && !string.IsNullOrWhiteSpace(settings.LogRootDirectory))
                 {
                     settings.LogRootDirectory = Path.GetFullPath(settings.LogRootDirectory);
-                    settings.NormalizeGoSettings(migrateLegacy: false);
                     settings.ScreenshotSaveDirectory = NormalizeScreenshotDirectory(settings.ScreenshotSaveDirectory);
                     settings.LastSelectedAppProviderEnginePaths ??= new(StringComparer.OrdinalIgnoreCase);
                     return settings;
@@ -78,7 +77,6 @@ public sealed partial class ApplicationSettings
                 if (legacy is not null && !string.IsNullOrWhiteSpace(legacy.LogRootDirectory))
                 {
                     legacy.LogRootDirectory = Path.GetFullPath(legacy.LogRootDirectory);
-                    legacy.NormalizeGoSettings(migrateLegacy: true);
                     legacy.ScreenshotSaveDirectory = NormalizeScreenshotDirectory(legacy.ScreenshotSaveDirectory);
                     legacy.LastSelectedAppProviderEnginePaths ??= new(StringComparer.OrdinalIgnoreCase);
                     TryWrite(legacy);

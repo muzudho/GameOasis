@@ -17,7 +17,6 @@ using KifuwarabeGo2026.GameOasis.Application.Catalogs;
 using KifuwarabeGo2026.GameOasis.Application.Profiles;
 using KifuwarabeGo2026.GameOasis.Application.Storage;
 using KifuwarabeGo2026.GameOasis.Storage;
-using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.ConnectionTarget;
 using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.Watching;
 using KifuwarabeGo2026.GameOasis.Gui.Application.Local.Playing;
 using KifuwarabeGo2026.GameOasis.Gui.Application.Local.Resting.TournamentRule;
@@ -3005,9 +3004,8 @@ internal static class PortabilityChecks
         Require(
             File.Exists(ReleaseDefaultSettings.FilePath),
             $"Release default settings file was not found: {ReleaseDefaultSettings.FilePath}");
-        var settings = new ApplicationSettings();
         Require(
-            settings.TournamentRules.Count == 3,
+            GoTournamentRuleDefaults.Create().Count == 3,
             "Default tournament rules must be supplied by OasisGo.TournamentRules (legacy overrides remain supported).");
         Require(
             ReleaseDefaultSettings.Current.SchemaVersion == ReleaseDefaultSettings.CurrentSchemaVersion,
@@ -3015,10 +3013,23 @@ internal static class PortabilityChecks
         Require(
             ReleaseDefaultSettings.Current.EngineSettings.GtpEngines.Count == 1,
             "Release default settings must contain one editable GTP engine example.");
-        Require(settings.CgosConnections.Count > 0, "Default settings must contain a CGOS connection.");
-        var profile = settings.CgosConnections[0];
-        Require(profile.DisplayName == "Yamashita CGOS Server", "Yamashita CGOS Server must be the first default connection.");
-        Require(profile.Host == "yss-aya.com" && profile.Port == 6809, "Yamashita CGOS Server endpoint is incorrect.");
+        var directory = Directory.CreateTempSubdirectory("oasis-go-cgos-defaults-");
+        var file = new CgosConnectionProfileFile(directory.FullName);
+        try
+        {
+            var connections = file.Load();
+            Require(connections.Count > 0, "Default settings must contain a CGOS connection.");
+            var profile = connections[0];
+            Require(profile.DisplayName == "Yamashita CGOS Server", "Yamashita CGOS Server must be the first default connection.");
+            Require(profile.Host == "yss-aya.com" && profile.Port == 6809, "Yamashita CGOS Server endpoint is incorrect.");
+        }
+        finally
+        {
+            File.Delete(file.ListPath);
+            var parent = Path.GetDirectoryName(file.ListPath)!;
+            if (Directory.Exists(parent)) Directory.Delete(parent);
+            directory.Delete();
+        }
     }
 
     private static void VerifyTournamentRulesJsonCompatibility()
