@@ -25,18 +25,8 @@ public interface IConnectorRegistrationStore
 }
 
 /// <summary>Installed connector registrations, independent of server profiles and credentials.</summary>
-public sealed partial class ConnectorRegistrationCatalog
+public sealed class ConnectorRegistrationCatalog
 {
-    private static readonly Lazy<IReadOnlyList<ConnectorRegistration>> DefaultBundled = new(() =>
-    {
-        var registrations = new List<ConnectorRegistration>();
-        AddBundledDefinitions(registrations);
-        return registrations.AsReadOnly();
-    });
-
-    static partial void AddBundledDefinitions(List<ConnectorRegistration> registrations);
-
-    public static IReadOnlyList<ConnectorRegistration> DefaultBundledRegistrations => DefaultBundled.Value;
     private readonly IConnectorRegistrationStore _store;
     public IReadOnlyList<ConnectorRegistration> Registrations { get; private set; }
     public IReadOnlyList<ConnectorRegistration> BundledRegistrations { get; }
@@ -57,21 +47,32 @@ public sealed partial class ConnectorRegistrationCatalog
         ArgumentNullException.ThrowIfNull(registration);
         if (string.IsNullOrWhiteSpace(registration.Id) || string.IsNullOrWhiteSpace(registration.DisplayName))
             throw new ArgumentException("Connector ID and name are required.");
+        registration = WithBundledDefaults(registration);
         var exists = Registrations.Any(item => item.Id == registration.Id);
         Commit(exists ? Registrations.Select(item => item.Id == registration.Id ? registration : item).ToArray()
             : Registrations.Append(registration).ToArray());
     }
 
     public ConnectorRegistrationCatalog(IConnectorRegistrationStore store)
-        : this(store, DefaultBundledRegistrations) { }
+        : this(store, []) { }
 
     public ConnectorRegistrationCatalog(IConnectorRegistrationStore store, IEnumerable<ConnectorRegistration> bundledRegistrations)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         BundledRegistrations = Array.AsReadOnly(bundledRegistrations.ToArray());
         var loaded = store.Load();
-        Registrations = Array.AsReadOnly((loaded ?? BundledRegistrations).ToArray());
+        Registrations = Array.AsReadOnly((loaded ?? BundledRegistrations).Select(WithBundledDefaults).ToArray());
         if (loaded is null) store.Save(Registrations);
+    }
+
+    private ConnectorRegistration WithBundledDefaults(ConnectorRegistration registration)
+    {
+        var definition = BundledRegistrations.FirstOrDefault(item => item.Id == registration.Id && item.Protocol == registration.Protocol && item.Transport == registration.Transport);
+        return definition is null ? registration : registration with
+        {
+            UpdateSource = registration.UpdateSource ?? definition.UpdateSource,
+            LogFolder = registration.LogFolder ?? definition.LogFolder,
+        };
     }
 
     private bool IsBundledAvailable(ConnectorRegistration bundled) => !Registrations.Any(item =>

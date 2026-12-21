@@ -23,8 +23,8 @@ internal static class ConnectorModuleChecks
             throw new InvalidOperationException("The host has a static reference to a connector implementation.");
 
         var manifest = manifestPath ?? FindDevelopmentManifest();
-        AssertUnloaded(VerifyHostLoad(ConnectorRegistrationCatalog.BundledCgos with { ManifestPath = manifest }));
-        if (manifestPath is null) AssertUnloaded(VerifyHostLoad(ConnectorRegistrationCatalog.BundledCgos));
+        AssertUnloaded(VerifyHostLoad(CgosConnectorRegistration.BundledCgos with { ManifestPath = manifest }));
+        if (manifestPath is null) AssertUnloaded(VerifyHostLoad(CgosConnectorRegistration.BundledCgos));
         AssertUnloaded(VerifyModule(manifest));
         AssertUnloaded(VerifyModule(manifest));
         PortabilityChecks.VerifyCgosConnectorMigration();

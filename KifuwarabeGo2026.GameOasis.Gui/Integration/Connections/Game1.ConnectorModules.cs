@@ -32,6 +32,7 @@ public partial class Game1
     partial void ResolveBuiltInConnectorService(string registrationId, Type type, ref object? service);
     partial void ConfigureBuiltInConnectorHomeItems(List<LobbyHomeItem> items, HashSet<string> represented);
     partial void OpenBuiltInOnlineMatch();
+    static partial void AddBundledConnectorRegistrations(List<ConnectorRegistration> registrations);
     private bool IsConnectorBusy(string id)
     {
         return ConnectorConnections.IsBusy(id) ||

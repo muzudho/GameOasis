@@ -15,7 +15,8 @@ internal static class LobbyGuiComposition
 {
     public static LobbyGuiController CreateDefault(Func<IReadOnlyDictionary<string, string>> readConnectionNames,
         Func<IEngineRegistrationCatalog> loadEngineCatalog,
-        Func<string, (string LoginName, string LoginPass)?>? readLegacyIdentity = null)
+        Func<string, (string LoginName, string LoginPass)?>? readLegacyIdentity = null,
+        IEnumerable<ConnectorRegistration>? bundledConnectors = null)
     {
         ILobbyEngine engine = InProcessLobbyEngine.CreateDefault(
             readConnectionNames,
@@ -29,7 +30,7 @@ internal static class LobbyGuiComposition
             ApplicationSettings.FilePath,
             () => (selectedEngine as JsonLinesLobbyEngine)?.CommunicationWarning,
             new KifuwarabeGo2026.GameOasis.Application.Catalogs.ConnectorRegistrationCatalog(
-                new KifuwarabeGo2026.GameOasis.Storage.FileConnectorRegistrationStore()));
+                new KifuwarabeGo2026.GameOasis.Storage.FileConnectorRegistrationStore(), bundledConnectors ?? []));
     }
 
     private static bool TryCreateHostStartInfo(out Func<ProcessStartInfo> factory)

@@ -313,7 +313,9 @@ public partial class Game1 : Game
             ? null
             : new LocalMatchProcessLaunchCoordinator(playRoomProcessLauncher);
         _gameOasisCompositionTask = GameOasisGuiComposition.CreateAsync().AsTask();
-        _lobbyGuiController = LobbyGuiComposition.CreateDefault(LoadPlayRoomConnectionNames, LoadLobbyEngineCatalog, ReadLegacyEngineIdentity);
+        var bundledConnectors = new List<KifuwarabeGo2026.GameOasis.Application.Catalogs.ConnectorRegistration>();
+        AddBundledConnectorRegistrations(bundledConnectors);
+        _lobbyGuiController = LobbyGuiComposition.CreateDefault(LoadPlayRoomConnectionNames, LoadLobbyEngineCatalog, ReadLegacyEngineIdentity, bundledConnectors);
         RefreshConnectorRegistration();
         _lobbyViewState = _lobbyGuiController.LoadViewState();
         if (!string.IsNullOrWhiteSpace(_lobbyViewState.CommunicationWarning))

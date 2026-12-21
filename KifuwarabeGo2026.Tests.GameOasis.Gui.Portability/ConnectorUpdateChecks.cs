@@ -21,7 +21,7 @@ internal static class ConnectorUpdateChecks
         try
         {
             var oldExe = Path.Combine(root, "old.exe"); File.WriteAllText(oldExe, "old-package");
-            var previous = ConnectorRegistrationCatalog.BundledCgos with { ExecutablePath = oldExe, UpdateSource = null };
+            var previous = CgosConnectorRegistration.BundledCgos with { ExecutablePath = oldExe };
             using var handler = new Fixture(); using var client = new HttpClient(handler);
             var updater = new ConnectorPackageUpdater(client);
             var release = await updater.FindLatestAsync(previous) ?? throw new Exception("Expected update");
@@ -96,7 +96,7 @@ internal static class ConnectorUpdateChecks
         Directory.CreateDirectory(root);
         try
         {
-            foreach (var entry in new[] { ConnectorRegistrationCatalog.BundledCgos,
+            foreach (var entry in new[] { CgosConnectorRegistration.BundledCgos,
                 new ConnectorRegistration("io.github.muzudho.oasisshogi.connectors.csa", "CSA", "CSA") { Transport = "game-oasis.csa-stdio.v1" } })
             {
                 var release = await updater.FindLatestAsync(entry) ?? throw new Exception("Expected published update");
@@ -111,7 +111,7 @@ internal static class ConnectorUpdateChecks
     private static async Task Reject(Func<Task> operation, string name)
     { try { await operation(); } catch (Exception error) when (error is InvalidDataException or HttpRequestException) { return; } throw new Exception("FAIL: " + name); }
     private sealed class Fixture(
-        string id = ConnectorRegistrationCatalog.CgosId, string protocol = "CGOS",
+        string id = CgosConnectorRegistration.CgosId, string protocol = "CGOS",
         string repository = "muzudho/KifuwarabeGo2026", string prefix = "cgos-connector-v", string package = "CGOS-Connector") : HttpMessageHandler
     {
         public bool BadHash, Traversal, WrongId, Failure, ChangePublisher;
