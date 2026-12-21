@@ -30,6 +30,7 @@ using System.Runtime.InteropServices;
 using KifuwarabeGo2026.GameOasis.Contracts.Common;
 using KifuwarabeGo2026.GameOasis.Contracts.PlayRoom;
 using KifuwarabeGo2026.PlayRoom.Launching;
+using KifuwarabeGo2026.Reference.MatchRunner.Go;
 using global::GameOasis.Shared.LocalApplications;
 
 internal static class Program
@@ -112,6 +113,26 @@ internal static class Program
 
     private static void VerifyGoPlayRoomHostResolution()
     {
+        var fixture = Directory.CreateTempSubdirectory("oasis-go-host-resolution-");
+        try
+        {
+            var lobby = Directory.CreateDirectory(Path.Combine(fixture.FullName, "Lobby", "bin", "Release", "net8.0-windows"));
+            var development = Directory.CreateDirectory(Path.Combine(fixture.FullName, "OasisGo", GoPlayRoomHostLocator.HostName, "bin", "Release", "net8.0"));
+            string HostFile(DirectoryInfo directory, string extension) => Path.Combine(directory.FullName, GoPlayRoomHostLocator.HostName + extension);
+            File.WriteAllText(HostFile(lobby, ".exe"), "incomplete apphost");
+            foreach (var suffix in new[] { ".dll", ".deps.json", ".runtimeconfig.json" })
+                File.WriteAllText(HostFile(development, suffix), "fixture");
+            Require(GoPlayRoomHostLocator.Find(lobby.FullName, "Release") == HostFile(development, ".dll"),
+                "An apphost without its managed assembly must fall back to the complete development host.");
+            foreach (var suffix in new[] { ".dll", ".deps.json", ".runtimeconfig.json" })
+                File.WriteAllText(HostFile(lobby, suffix), "fixture");
+            Require(GoPlayRoomHostLocator.Find(lobby.FullName, "Release") == HostFile(lobby, ".exe"),
+                "A complete bundled host must be preferred.");
+            File.Delete(HostFile(lobby, ".runtimeconfig.json"));
+            Require(GoPlayRoomHostLocator.Find(lobby.FullName, "Release") == HostFile(development, ".dll"),
+                "A host with missing runtime configuration must not shadow the development host.");
+        }
+        finally { fixture.Delete(recursive: true); }
         var request = new PlayRoomLaunchRequest(
             1,
             "windows-host-resolution",

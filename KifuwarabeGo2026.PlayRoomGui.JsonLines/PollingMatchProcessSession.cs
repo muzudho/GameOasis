@@ -8,6 +8,7 @@ using KifuwarabeGo2026.GameOasis.Contracts.PlayRoom;
 /// <summary>Single-reader polling window client. All requests must be awaited sequentially.</summary>
 public sealed class PollingMatchProcessSession : IAsyncDisposable
 {
+    public const string StartupDiagnosticKey = "PlayRoomStartupDiagnostic";
     private readonly Process _process;
     private readonly Task _stderr;
     private readonly StringBuilder _diagnostic = new();
@@ -53,7 +54,15 @@ public sealed class PollingMatchProcessSession : IAsyncDisposable
                 throw new InvalidDataException("Mismatched Play Room readiness response.");
             return client;
         }
-        catch { await client.DisposeAsync(); throw; }
+        catch (Exception error)
+        {
+            string? cleanupError = null;
+            try { await client.DisposeAsync(); }
+            catch (Exception cleanup) { cleanupError = cleanup.Message; }
+            error.Data[StartupDiagnosticKey] = $"Host: {start.FileName}\n{client.Diagnostic}" +
+                (cleanupError is null ? "" : $"\nCleanup: {cleanupError}");
+            throw;
+        }
     }
 
     public async Task UpdateAsync(MatchStateUpdate state, CancellationToken ct)
