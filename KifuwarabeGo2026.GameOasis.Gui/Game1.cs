@@ -196,19 +196,7 @@ public partial class Game1 : Game
     private MouseState _previousMouse;
     private KeyboardState _previousKeyboard;
     private KeyboardState _previousScreenshotKeyboard;
-    private string _gtpEngineIntegerInputMessage = "";
-    private string _gtpEngineStringInputMessage = "";
-    private TextCompositionState _gtpEngineStringComposition = TextCompositionState.Empty;
     private TextCompositionDiagnostics _textCompositionDiagnostics = TextCompositionDiagnostics.Empty;
-    private readonly TextBoxController _commentTextArea = new(50_000);
-    private string _commentEditorInitialText = "";
-    private bool _isCommentEditorOpen;
-    private int _commentEditorMoveIndex;
-    private GoAppSession? _commentEditorSession;
-    private KeyboardState _previousCommentEditorKeyboard;
-    private TextCompositionState _commentEditorComposition = TextCompositionState.Empty;
-    private bool _isReviewUnsavedChangesConfirmationOpen;
-    private ReviewExitAction? _pendingReviewExitAction;
     private readonly TextBoxController _humanPlayerNameTextBox = new(80);
     private KeyboardState _previousHumanPlayerNameKeyboard;
     private readonly TextBoxController _localMatchHandleTextBox = new(240);
@@ -221,7 +209,6 @@ public partial class Game1 : Game
     private bool _isApplicationSettingsOpen;
     private ApplicationSettingsPage _applicationSettingsPage = ApplicationSettingsPage.Log;
     private readonly LobbyHomeInputCoordinator _lobbyInput = new(new LobbyNavigationController());
-    private int _appProviderTabIndex;
     private readonly List<string> _guiLogFiles = new();
     private int _selectedGuiLogIndex = -1;
     private string _applicationSettingsMessage = "";
@@ -236,26 +223,9 @@ public partial class Game1 : Game
     private double _inputClockSeconds;
     private double _screenshotEffectStartedAt = double.NegativeInfinity;
     private double _screenTransitionStartedAt = double.NegativeInfinity;
-    private double _boardLensBannerStartedAt = double.NegativeInfinity;
     private bool _initialWindowLayoutPending = true;
     private WindowClientSize _lastLoggedWindowClientSize = new(-1, -1);
     private Point _lastLoggedWindowPosition = new(int.MinValue, int.MinValue);
-    private Keys? _reviewRepeatKey;
-    private double _reviewKeyboardNextRepeatAt;
-    private int? _reviewMouseRepeatCommand;
-    private double _reviewMouseNextRepeatAt;
-    private bool _reviewPopupSeekDragging;
-    private double _lastReviewPopupSeekClickAt = double.NegativeInfinity;
-    private Point _lastReviewPopupSeekClickPoint;
-    private int? _lastReadOnlyChartPopupSeekMoveIndex;
-    private GoGameRecord? _lastAutoSavedLocalGameRecord;
-    private Task<(bool IsSupported, string Message)>? _restoredAppProviderCheckTask;
-    private string _restoredAppProviderCheckPath = "";
-    private string _restoredAppProviderCheckId = "";
-    private string? _restoredAppProviderCheckFingerprint;
-    private int _appProviderSettingsEvaluationGeneration;
-    private int _appProviderSettingsEvaluationTaskGeneration;
-    private string _appProviderSettingsEvaluationPath = "";
     private Task? _catalogSaveTask;
     private string _catalogSaveMessage = "";
     private Task<GuiReleaseUpdateResult>? _guiReleaseUpdateTask;
@@ -263,15 +233,8 @@ public partial class Game1 : Game
     private MessageDialog? _messageDialog;
     private bool _exitAfterMessageDialog;
 
-    private const double ReviewRepeatInitialDelaySeconds = 0.42d;
-    private const double ReviewRepeatIntervalSeconds = 0.075d;
-    private const double ReviewPopupDoubleClickSeconds = 0.36d;
-    private const int ReviewPopupDoubleClickDistance = 18;
     private const double ScreenshotEffectDurationSeconds = 0.42d;
     private const double ScreenTransitionDurationSeconds = 1.5d;
-    private const double BoardLensBannerDurationSeconds = 2.2d;
-    private const double BoardLensBannerCompactStartSeconds = 1.35d;
-    private const double BoardLensBannerCompactDurationSeconds = 0.55d;
 
     private bool IsScreenTransitionActive =>
         _inputClockSeconds - _screenTransitionStartedAt is >= 0d and < ScreenTransitionDurationSeconds;
@@ -403,10 +366,7 @@ public partial class Game1 : Game
         TickRemoteConnections();
         CompleteGuiReleaseUpdate();
         CompleteConnectorUpdate();
-        CompleteGtpEngineSelectionLoading();
-        CompleteCgosEngineProtocolCheck();
-        CompleteRestoredAppProviderCheck();
-        CompleteAppProviderSettingsEvaluation();
+        CompleteBundledPlayRoomOperations();
         CompleteCatalogSave();
         CompleteGameOasisComposition();
         CompleteGameOasisPlayingOperation();
@@ -509,15 +469,7 @@ public partial class Game1 : Game
             _previousMouse = mouse;
             _previousKeyboard = keyboard;
             _previousScreenshotKeyboard = keyboard;
-            _previousGtpEngineIntegerKeyboard = keyboard;
-            _previousGtpEngineKeyboard = keyboard;
-            _previousHumanPlayerNameKeyboard = keyboard;
-            _previousLocalMatchHandleKeyboard = keyboard;
-            _previousCgosConnectionKeyboard = keyboard;
-            _previousCgosCredentialKeyboard = keyboard;
-            _previousPlayerEditKeyboard = keyboard;
-            _previousClientIdentityProfileEditKeyboard = keyboard;
-            _tournamentRulesSetting.SynchronizeKeyboardState(keyboard);
+            SynchronizeBundledPlayRoomKeyboard(keyboard);
         }
 
         if (IsActive && !_inputArmed &&
@@ -594,35 +546,7 @@ public partial class Game1 : Game
 
         if (_presentationServices is not null)
         {
-            var boardLensBannerAge = _inputClockSeconds - _boardLensBannerStartedAt;
-            if (boardLensBannerAge >= 0d && _session.IsRenParseDisplayEnabled)
-            {
-                var opacity = Math.Clamp(boardLensBannerAge / 0.12d, 0d, 1d);
-                var compactProgress = Math.Clamp(
-                    (boardLensBannerAge - BoardLensBannerCompactStartSeconds) /
-                    BoardLensBannerCompactDurationSeconds,
-                    0d,
-                    1d);
-                BoardLensBanner.Draw(_presentationServices.Stationery,
-                    _session.BoardLensDisplayName,
-                    _session.BoardLensAlias,
-                    _session.BoardLensGuide,
-                    (float)opacity,
-                    (float)compactProgress);
-            }
-            else if (boardLensBannerAge >= 0d && boardLensBannerAge < BoardLensBannerDurationSeconds)
-            {
-                var opacity = Math.Clamp(
-                    (BoardLensBannerDurationSeconds - boardLensBannerAge) / 0.35d,
-                    0d,
-                    1d);
-                BoardLensBanner.Draw(_presentationServices.Stationery,
-                    _session.BoardLensDisplayName,
-                    _session.BoardLensAlias,
-                    _session.BoardLensGuide,
-                    (float)opacity,
-                    0f);
-            }
+            DrawGoBoardLensBanner();
 
             var screenshotEffectAge = _inputClockSeconds - _screenshotEffectStartedAt;
             if (screenshotEffectAge >= 0d && screenshotEffectAge < ScreenshotEffectDurationSeconds)

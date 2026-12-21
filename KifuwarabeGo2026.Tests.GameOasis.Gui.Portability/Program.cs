@@ -181,6 +181,7 @@ internal static class Program
 
     private static int RunPlayRoomGtpTestEngine()
     {
+        string[] setupCommands = ["kfw-begin-position", "kfw-add-black", "kfw-add-white", "kfw-set-to-play", "kfw-commit-position", "kfw-abort-position"];
         while (Console.ReadLine() is { } command)
         {
             if (command == "quit")
@@ -188,8 +189,17 @@ internal static class Program
                 Console.WriteLine("=\n");
                 return 0;
             }
-            Console.WriteLine(command.StartsWith("genmove ", StringComparison.Ordinal) ? "= D4\n" :
-                command.StartsWith("known_command ", StringComparison.Ordinal) ? "= false\n" : "=\n");
+            var payload = command switch
+            {
+                "name" => "Kifuwarabe Test",
+                "version" => "1",
+                "list_commands" => "\n" + string.Join("\n", setupCommands),
+                _ when command.StartsWith("genmove ", StringComparison.Ordinal) => "D4",
+                _ when command.StartsWith("known_command ", StringComparison.Ordinal) =>
+                    Array.IndexOf(setupCommands, command["known_command ".Length..]) >= 0 ? "true" : "false",
+                _ => "",
+            };
+            Console.WriteLine($"= {payload}\n");
         }
         return 0;
     }

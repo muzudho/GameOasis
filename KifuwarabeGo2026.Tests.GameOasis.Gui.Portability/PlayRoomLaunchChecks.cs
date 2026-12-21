@@ -308,11 +308,11 @@ internal static class PlayRoomLaunchChecks
             Require(unreadable.ExitCode == GoPlayRoomHostExitCodes.RequestReadFailed && !unreadable.IsReady,
                 "The Go Play Room Windows Host did not reject malformed JSON with the read-failure exit code.");
 
-            File.WriteAllText(path, JsonSerializer.Serialize(request with { RoomTypeId = PlayRoomIds.Review }));
+            File.WriteAllText(path, JsonSerializer.Serialize(request with { RoomTypeId = PlayRoomIds.BoardEditor }));
             var unsupported = GoPlayRoomHostStartup.Load(["--launch-request", path]);
             Require(unsupported.ExitCode == GoPlayRoomHostExitCodes.RequestRejected &&
                     unsupported.Code == "unsupported-host-room-type",
-                "The first Go Play Room Windows Host slice accepted a non-Match request.");
+                "The Go Play Room Windows Host accepted an unsupported room type.");
         }
         finally
         {
@@ -352,6 +352,46 @@ internal static class PlayRoomLaunchChecks
                 session.ReviewMoveCount == 2 &&
                 session.ReviewRootComment == "saved review",
             $"The restored Go review request did not start a fresh review session: {warning}");
+        Require(session.TrySetReviewComment(0, "edited root"), "The initial review comment must be editable.");
+        var exported = session.CreateGameRecordForExport();
+        Require(exported.Moves.Count == 2 && exported.RootComment == "edited root" && session.ReviewMoveIndex == 0,
+            "Saving an early review position must preserve the entire game record and edited comment.");
+
+        var captureRecord = SgfGameRecordConverter.FromSgf("(;FF[4]GM[1]SZ[9]TM[300]AB[ba][ab][cb]AW[bb];B[bc]BL[290];W[]WL[280])");
+        captureRecord.Moves[0] = new GoGameMove(GoStone.Black, new GoPoint(1, 2), analysis: new GoMoveAnalysis(0.7, "", 3, null), timeLeftAfterMove: TimeSpan.FromSeconds(290));
+        captureRecord.Moves[1] = new GoGameMove(GoStone.White, null, analysis: new GoMoveAnalysis(0.2, "", -4, null), timeLeftAfterMove: TimeSpan.FromSeconds(280));
+        Require(GoRecordReplay.TryReplay(captureRecord, 2, out var replay, out _) && replay is not null &&
+                replay.BlackCaptures == 1 && replay.ConsecutivePasses == 1 && replay.BlackUsedTime == TimeSpan.FromSeconds(10) &&
+                replay.WhiteUsedTime == TimeSpan.FromSeconds(20) && replay.Board.GetStone(1, 1) == GoStone.Empty,
+            "Shared replay must account for captures, passes and clocks.");
+        var path = Path.Combine(Path.GetTempPath(), $"oasis-go-review-{Guid.NewGuid():N}.json");
+        try
+        {
+            var captureRequest = PlayRoomLaunchRequestFactory.CreateReview(captureRecord);
+            File.WriteAllText(path, JsonSerializer.Serialize(captureRequest));
+            var ready = GoPlayRoomHostStartup.Load(["--launch-request", path, "--contract-smoke"]);
+            Require(ready.IsReady && ready.ReviewSession is not null, "The independent Windows host must accept a valid SGF review.");
+            var external = ready.ReviewSession!;
+            Require(external.IsReviewing && external.CaptureDisplay().Board.GetStone(1, 1) == GoStone.White &&
+                !external.SubmitInput(MatchActionKind.PlayPoint, 0, 0), "Review starts at the initial position and rejects match input.");
+            external.SeekReview(1);
+            var first = external.CaptureDisplay();
+            Require(first.Board.BlackCaptures == 1 && first.Board.GetStone(1, 1) == GoStone.Empty &&
+                first.Board.LastMovePoint == new GoPoint(1, 2), "External review reconstructs the same capture as the old lobby.");
+            external.SeekReview(int.MaxValue);
+            var last = external.CaptureDisplay();
+            Require(last.Board.PlayedMoveCount == 2 && last.Board.LastMovePoint is null && last.Evaluations.Count == 2 &&
+                last.Evaluations[1].BlackWinRate is { } rate && Math.Abs(rate - 0.8d) < 0.00001 && last.Evaluations[1].BlackScore == 4,
+                "External review clamps navigation and keeps recorded analysis from black's perspective.");
+            external.SeekReview(int.MinValue);
+            Require(external.CaptureDisplay().Board.PlayedMoveCount == 0, "Review can return to the beginning.");
+
+            var badRecord = captureRequest.InitialPosition! with { Content = "(;FF[4]GM[1]SZ[9];B[aa];W[aa])" };
+            File.WriteAllText(path, JsonSerializer.Serialize(captureRequest with { InitialPosition = badRecord }));
+            var invalid = GoPlayRoomHostStartup.Load(["--launch-request", path]);
+            Require(!invalid.IsReady && invalid.Code == "invalid-go-review-record", "Illegal SGF is rejected before the host reports readiness.");
+        }
+        finally { File.Delete(path); }
 
         var missingRecord = restored with { InitialPosition = null };
         Require(!GoPlayRoomLaunchInterpreter.TryCreate(missingRecord, out _, out errorCode, out _) &&
