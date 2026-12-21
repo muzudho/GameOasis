@@ -7,6 +7,9 @@ using System.Text.Json;
 using global::GameOasis.Shared.GameRecords;
 using OasisGo.Connectors.Cgos.Application;
 using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.Watching;
+using KifuwarabeGo2026.GameOasis.Gui.Sgf;
+using KifuwarabeGo2026.Reference.PlayDomain.Go;
+using KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows;
 
 internal static class RecordStorageChecks
 {
@@ -66,11 +69,23 @@ internal static class RecordStorageChecks
             var observation = new CgosGameObservation();
             var saver = new CgosRecordSaver();
             observation.ProcessLogLine("[CGOS] > setup 123 9 7.0 300000 WhitePlayer BlackPlayer");
+            var snapshotPath = Path.Combine(temporary.FullName, "watch.json");
+            CgosWatchSnapshot.Capture(observation).Write(snapshotPath);
+            Require(CgosWatchSnapshot.Read(snapshotPath).MoveCount == 0, "CGOS viewer begins at the new game position.");
             observation.ProcessLogLine("[CGOS] > play black D4 290000");
+            CgosWatchSnapshot.Capture(observation).Write(snapshotPath);
+            var live = CgosWatchSnapshot.Read(snapshotPath);
+            var external = GoStdioSession.CreateReview(SgfGameRecordConverter.FromSgf(live.Sgf));
+            external.SeekReview(int.MaxValue);
+            Require(live.MoveCount == 1 && !live.Finished && external.CaptureDisplay().Board.GetStone(3, 5) == GoStone.Black,
+                "The external CGOS display receives each live move before the result.");
             var interrupted = saver.SaveInterrupted(server, observation, true, fallback);
             Require(interrupted?.Path is { } interruptedPath && File.Exists(interruptedPath) && Path.GetDirectoryName(interruptedPath) == cgosFolder,
                 "Interrupted CGOS games use the CGOS-specific record storage service.");
             observation.ProcessLogLine("[CGOS] > gameover B+R");
+            CgosWatchSnapshot.Capture(observation).Write(snapshotPath);
+            Require(CgosWatchSnapshot.Read(snapshotPath) is { Finished: true, Result: "B+R", MoveCount: 1 },
+                "The external CGOS display receives the result without requiring a new connection.");
             var completed = saver.SaveFinished(server, observation, true, fallback, practice: false);
             Require(completed?.Path is { } completedPath && File.Exists(completedPath) && Path.GetDirectoryName(completedPath) == cgosFolder,
                 "Completed CGOS games use the connector's archive.");
