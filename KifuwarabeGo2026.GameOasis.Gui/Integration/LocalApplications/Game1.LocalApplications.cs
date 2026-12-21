@@ -93,7 +93,11 @@ public partial class Game1
             var entries = _session.EntryProfiles.Where(e => e.Kind == EntryProfileKind.Computer)
                 .Select(e => new LocalApplicationEntry(e.Id, e.DisplayName, e.EngineProfileId, new Dictionary<string, string>(e.GetEngineOptions(remote: false)))
                 { OptionsPreset = e.LocalLeagueOptionPreset?.DisplayLabel }).ToArray();
-            var request=new LocalApplicationRequest(1,requestId,engines,entries);
+            var request=new LocalApplicationRequest(1,requestId,engines,entries)
+            {
+                HumanEntries = _session.EntryProfiles.Where(e => e.Kind == EntryProfileKind.Human)
+                    .Select(e => new LocalApplicationHumanEntry(e.Id, e.DisplayName)).ToArray(),
+            };
             var directory=Path.Combine(LobbyDataDirectory.Root,"LocalApplications","Sessions",LobbyDataDirectory.InstanceId);Directory.CreateDirectory(directory);
             requestPath=Path.Combine(directory,requestId+".local.json");File.WriteAllText(requestPath,JsonSerializer.Serialize(request,LocalApplicationRequest.Json));
             var start = manifest is null ? BuiltInStartInfo("--local-league", requestPath) : manifest.StartInfo(registration!.ManifestPath, requestPath);

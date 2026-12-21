@@ -9,5 +9,4 @@
   <ItemGroup>
     <ProjectReference Include="..\KifuwarabeGo2026.GameOasis.Contracts\KifuwarabeGo2026.GameOasis.Contracts.csproj" />
   </ItemGroup>
-  <ItemGroup><Compile Include="$(OasisGoRoot)Compatibility/Reference.PlayRoomGui.Common/**/*.cs" Link="OasisGo/%(RecursiveDir)%(Filename)%(Extension)" /></ItemGroup>
 </Project>

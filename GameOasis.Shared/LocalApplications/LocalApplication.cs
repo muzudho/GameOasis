@@ -12,15 +12,21 @@ public sealed record LocalApplicationEntry(string Id,string Name,string EngineId
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? OptionsPreset { get; init; }
 }
+public sealed record LocalApplicationHumanEntry(string Id, string Name);
 /// <summary>Launch-only projection. No remote identities or credentials are part of this contract.</summary>
 public sealed record LocalApplicationRequest(int SchemaVersion,string RequestId,IReadOnlyList<LocalApplicationEngine> Engines,IReadOnlyList<LocalApplicationEntry> Entries)
 {
+    public IReadOnlyList<LocalApplicationHumanEntry> HumanEntries { get; init; } = [];
     public static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web){WriteIndented=true};
     public static LocalApplicationRequest Read(string path)
     {
         var value=JsonSerializer.Deserialize<LocalApplicationRequest>(File.ReadAllText(path),Json) ?? throw new FormatException("Empty application request.");
         if(value.SchemaVersion!=1 || string.IsNullOrWhiteSpace(value.RequestId) || value.Engines is null || value.Entries is null)throw new FormatException("Invalid application request.");
         if(value.Engines.Any(e=>e is null || string.IsNullOrWhiteSpace(e.Id) || e.ConfirmedProtocols is null) || value.Engines.Select(e=>e.Id).Distinct().Count()!=value.Engines.Count || value.Entries.Any(e=>e is null || e.Options is null || string.IsNullOrWhiteSpace(e.Id)) || value.Entries.Select(e=>e.Id).Distinct().Count()!=value.Entries.Count)throw new FormatException("Invalid application registrations.");
+        if (value.HumanEntries is null || value.HumanEntries.Any(entry => entry is null ||
+            string.IsNullOrWhiteSpace(entry.Id) || string.IsNullOrWhiteSpace(entry.Name)) ||
+            value.HumanEntries.Select(entry => entry.Id).Distinct(StringComparer.Ordinal).Count() != value.HumanEntries.Count)
+            throw new FormatException("Invalid human entry registrations.");
         return value;
     }
 }

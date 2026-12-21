@@ -95,8 +95,11 @@ internal static partial class PlayRoomHostRegistry
     internal static string ResolveLeagueExecutable(string gameKey, string executable)
     {
         var name = Path.GetFileNameWithoutExtension(executable);
-        return ReadBundledLeagueServices().FirstOrDefault(item => item.GameKey == gameKey &&
-            item.LegacyExecutableNames?.Contains(name, StringComparer.OrdinalIgnoreCase) == true)?.Executable ?? executable;
+        var bundled = ReadBundledLeagueServices().FirstOrDefault(item => item.GameKey == gameKey &&
+            (item.LegacyExecutableNames?.Contains(name, StringComparer.OrdinalIgnoreCase) == true ||
+             string.Equals(Path.GetFileNameWithoutExtension(item.Executable), name, StringComparison.OrdinalIgnoreCase)));
+        if (bundled is null) return executable;
+        return ReadLeagueServices(out _).FirstOrDefault(item => item.GameKey == gameKey)?.Executable ?? bundled.Executable;
     }
 
     internal static ProcessStartInfo CreateExecutableStartInfo(string executable, bool usePackageDirectory = false)
@@ -119,7 +122,9 @@ internal static partial class PlayRoomHostRegistry
 
     internal static int ForwardLegacyLeagueMatch(string requestPath)
     {
-        var service = ReadBundledLeagueServices().FirstOrDefault(item => item.ForwardLegacyCommand);
+        var bundled = ReadBundledLeagueServices().FirstOrDefault(item => item.ForwardLegacyCommand);
+        var service = bundled is null ? null : ReadLeagueServices(out _)
+            .FirstOrDefault(item => item.GameKey == bundled.GameKey) ?? bundled;
         try
         {
             if (service is null) throw new InvalidOperationException("No legacy league service is registered.");

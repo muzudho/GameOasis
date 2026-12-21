@@ -54,9 +54,8 @@ public interface IStickyNotePlacementStrategy
 /// パンくずに対応する画面IDから、案内付箋の表示位置を一意に解決します。
 /// 組み合わせが未登録なら非表示にするため、新画面追加時に付箋が漏れて表示されません。
 /// </summary>
-public static partial class StickyNotePlacementStrategies
+public static class StickyNotePlacementStrategies
 {
-    static partial void AddBundledPlacements(Dictionary<(string Screen, string Kind), IStickyNotePlacementStrategy> strategies);
 
     private static readonly Dictionary<(string Screen, string Kind), IStickyNotePlacementStrategy> Strategies = CreateBuiltInPlacements();
 
@@ -80,7 +79,6 @@ public static partial class StickyNotePlacementStrategies
             [Key(StickyNoteScreenId.RecordFolders, StickyNoteKind.RecordFolderHelp)] = Fixed(
                 new Rectangle(825, 200, 830, 176), bounds => new Vector2(bounds.Right - 230, bounds.Top)),
         };
-        AddBundledPlacements(strategies);
         return strategies;
     }
 
@@ -96,6 +94,9 @@ public static partial class StickyNotePlacementStrategies
 
     public static IDisposable RegisterFixed(string screen, string kind, Rectangle bounds, Func<Rectangle, Vector2> connectorEnd) =>
         Register(screen, kind, Fixed(bounds, connectorEnd));
+
+    public static IDisposable RegisterAtScreenBottom(string screen, string kind) =>
+        Register(screen, kind, AtScreenBottom());
 
     public static bool TryGetPlacement(
         StickyNoteScreenId screen,
