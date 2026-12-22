@@ -33,6 +33,8 @@ internal static class Program
             Console.WriteLine("PASS: shared lobby and play-room modal ordering.");
             return 0;
         }
+        if (args is ["--wifi-connection"]) { PortabilityChecks.VerifyCgosWifiCheck(); Console.WriteLine("PASS: shared Wi-Fi and CGOS compatibility."); return 0; }
+        if (args is ["--play-space-composition"]) { PortabilityChecks.VerifyGameOasisGuiComposition(); PortabilityChecks.VerifyGameOasisPlayerParticipation(); Console.WriteLine("PASS: registered play-space composition, board operations and local matches."); return 0; }
         if (args is ["--lobby-catalogs"]) { PortabilityChecks.VerifyLobbyParticipationCatalogs(); Console.WriteLine("PASS: independent lobby participation catalogs and protocol confirmation."); return 0; }
         if (args is ["--record-storage"]) { RecordStorageChecks.Run(); return 0; }
         if (args is ["--connector-registration"]) { ConnectorRegistrationChecks.Run(); return 0; }

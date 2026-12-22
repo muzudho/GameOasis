@@ -456,7 +456,7 @@ internal static class Program
     {
         var executablePath = Path.Combine(AppContext.BaseDirectory, "KifuwarabeGo2026.Engine.exe");
         Require(File.Exists(executablePath), "The bundled engine executable was not copied for the Game Oasis computer-player smoke test.");
-        using var composition = GameOasisGuiComposition.CreateAsync().AsTask().GetAwaiter().GetResult();
+        using var composition = GameOasisGuiComposition.CreateAsync(GoGuiPlaySpaces.Create()).AsTask().GetAwaiter().GetResult();
         var session = new GoAppSession();
         session.SelectUseKind(GoAppUseKind.LocalPlay);
         session.SetPlayerKind(GoStone.Black, GoPlayerKind.Computer);

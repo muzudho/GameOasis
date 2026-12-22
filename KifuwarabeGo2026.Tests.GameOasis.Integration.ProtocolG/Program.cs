@@ -95,7 +95,7 @@ using (var goOutcome = JsonDocument.Parse(whitePass.Snapshot.Outcome!.Content))
 RequireSuccess(await gui.CloseSessionAsync(new(goOpened.InitialSnapshot.SessionId)));
 
 var client = new GameOasisGuiClient(gui);
-var boardController = new GameOasisBoardController(client);
+var boardController = new GameOasisBoardController(client, GoBoardActionAdapters.Official, GameBoardProjection.Project);
 var clientCatalog = RequireSuccess(await client.InitializeAsync());
 Require(clientCatalog.Count == 2 && client.State.PlaySpaces.Count == 2, "The reference GUI client must retain the Protocol G catalog.");
 var clientOpened = RequireSuccess(await boardController.OpenAsync(ponnuki.TypeId, configuration));
@@ -110,7 +110,7 @@ Require(generatedAction.SchemaId == GameOasisOfficialNames.Ponnuki + ".action.v1
 var clientSubmitted = RequireSuccess(await boardController.PlayAsync(1, 1));
 Require(clientSubmitted.IsAccepted && client.State.ActiveSnapshot?.IsTerminal == true, "The reference GUI client must advance its snapshot using the current revision.");
 var terminalBoard = RequireSuccess(GameBoardProjection.Project(client.State.ActiveSnapshot!));
-Require(terminalBoard.IsTerminal && terminalBoard.BlackCaptures == 1 && terminalBoard.Outcome is not null, "The common GUI board must preserve Ponnuki terminal captures and outcome.");
+Require(terminalBoard is KifuwarabeGo2026.Reference.PlayRoomGui.Go.GoGuiBoardView { IsTerminal: true, BlackCaptures: 1 } && terminalBoard.Outcome is not null, "The common GUI board must preserve Ponnuki terminal captures and outcome.");
 RequireSuccess(await boardController.RefreshAsync());
 RequireSuccess(await boardController.CloseAsync());
 Require(client.State.ActiveSnapshot is null && client.State.LastError is null, "Closing must clear the active GUI session and error.");

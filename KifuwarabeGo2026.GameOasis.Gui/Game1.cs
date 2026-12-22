@@ -1,3 +1,4 @@
+using WifiConnectionSnapshot = global::GameOasis.Shared.Connections.WifiConnectionSnapshot;
 using SharedEngineSelectorCommand = global::GameOasis.Shared.EngineSelector.EngineSelectorCommand;
 using SharedEngineSelectorScreen = global::GameOasis.Shared.Gui.EngineSelector.EngineSelectorScreen;
 using global::StationeryUI.MonoGame;
@@ -155,9 +156,10 @@ public partial class Game1 : Game
     private readonly IInitialWindowLayoutService _initialWindowLayoutService;
     private readonly IPlatformExecutableService _platformExecutableService;
     private readonly Func<WifiConnectionSnapshot> _readWifiConnection;
-    private DateTime _nextWifiRefreshUtc;
     private readonly IWindowScreenshotService _windowScreenshotService;
     private readonly IInstallerMaintenanceService _launcherMaintenanceService;
+    static partial void AddBundledPlaySpaces(List<GameOasisPlaySpaceRegistration> registrations);
+
     private Task<GameOasisGuiComposition>? _gameOasisCompositionTask;
     private GameOasisGuiComposition? _gameOasisComposition;
     private PlayRoomLaunchRequest? _pendingLocalMatchRequest;
@@ -260,7 +262,9 @@ public partial class Game1 : Game
         _localMatchProcessLaunch = playRoomProcessLauncher is null
             ? null
             : new LocalMatchProcessLaunchCoordinator(playRoomProcessLauncher);
-        _gameOasisCompositionTask = GameOasisGuiComposition.CreateAsync().AsTask();
+        var bundledPlaySpaces = new List<GameOasisPlaySpaceRegistration>();
+        AddBundledPlaySpaces(bundledPlaySpaces);
+        _gameOasisCompositionTask = GameOasisGuiComposition.CreateAsync(bundledPlaySpaces).AsTask();
         var bundledConnectors = new List<KifuwarabeGo2026.GameOasis.Application.Catalogs.ConnectorRegistration>();
         AddBundledConnectorRegistrations(bundledConnectors);
         _lobbyGuiController = LobbyGuiComposition.CreateDefault(LoadPlayRoomConnectionNames, LoadLobbyEngineCatalog, ReadLegacyEngineIdentity, bundledConnectors);
@@ -786,7 +790,7 @@ public partial class Game1 : Game
             return true;
         }
 
-        if (!GameOasisSessionPresets.TryCreate(playSpaceTypeId, out var configuration))
+        if (!composition.TryGetQuickStartConfiguration(playSpaceTypeId, out var configuration))
         {
             ShowMessage(
                 $"This play-space is registered, but its configuration screen is not implemented yet: {playSpaceTypeId.Value}",

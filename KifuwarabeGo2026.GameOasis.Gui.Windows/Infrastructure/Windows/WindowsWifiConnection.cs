@@ -1,6 +1,6 @@
 namespace KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Windows;
 
-using KifuwarabeGo2026.GameOasis.Gui.Application.GoApps.Formal.OnlineMatch.Cgos.Connect;
+using global::GameOasis.Shared.Connections;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;

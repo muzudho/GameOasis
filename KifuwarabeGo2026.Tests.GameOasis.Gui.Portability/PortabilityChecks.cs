@@ -370,7 +370,7 @@ internal static class PortabilityChecks
         Require(variationPresentation.Stones.Single().UseWhiteboardStyle,
             "The Go board presenter must retain the variation-editor stone style without using MonoGame types.");
 
-        var protocolBoard = new GuiBoardView(
+        var protocolBoard = new GoGuiBoardView(
             new GameOasisSessionId("gui-board-adapter"),
             new PlaySpaceTypeId(GameOasisOfficialNames.Go),
             4,
@@ -890,9 +890,18 @@ internal static class PortabilityChecks
             "CGOS lobby settings must reach its launch independently of local settings and registration defaults.");
     }
 
-    private static void VerifyCgosWifiCheck()
+    internal static void VerifyCgosWifiCheck()
     {
         const string tournament = "Tournament Wi-Fi";
+        foreach (var kind in Enum.GetValues<global::GameOasis.Shared.Connections.WifiConnectionKind>())
+        {
+            var shared = new global::GameOasis.Shared.Connections.WifiConnectionSnapshot(kind, tournament);
+            var compatibility = OasisGo.Connectors.Cgos.Application.WifiConnectionSnapshot.FromShared(shared);
+            Require(shared.DisplayName == compatibility.DisplayName &&
+                    shared.AllowsConnection(tournament) == compatibility.AllowsConnection(tournament) &&
+                    shared.AllowsConnection("") == compatibility.AllowsConnection(""),
+                "The CGOS module must preserve the shared Wi-Fi state and SSID check.");
+        }
         var connected = new OasisGo.Connectors.Cgos.Application.WifiConnectionSnapshot(
             OasisGo.Connectors.Cgos.Application.WifiConnectionKind.Connected,
             tournament);
@@ -975,7 +984,7 @@ internal static class PortabilityChecks
             "GameOasis.Application must preserve an opaque play-space configuration without interpreting game rules.");
     }
 
-    private static void VerifyGameOasisPlayerParticipation()
+    internal static void VerifyGameOasisPlayerParticipation()
     {
         var unavailableSession = new GoAppSession();
         unavailableSession.SelectUseKind(GoAppUseKind.LocalPlay);
@@ -994,7 +1003,7 @@ internal static class PortabilityChecks
                 "A normal local match must not fall back to the legacy path while Game Oasis is unavailable.");
         }
 
-        using var composition = GameOasisGuiComposition.CreateAsync().AsTask().GetAwaiter().GetResult();
+        using var composition = GameOasisGuiComposition.CreateAsync(GoGuiPlaySpaces.Create()).AsTask().GetAwaiter().GetResult();
         var projectedSession = new GoAppSession();
         using var playingScene = new PlayingScene(projectedSession, (_, _, _) => { }, () => { }, () => { });
         playingScene.AttachGameOasisPlayerBridge(composition.PlayerParticipationBridge);
@@ -1180,9 +1189,27 @@ internal static class PortabilityChecks
             "The reused Game Oasis lifecycle must close the second local match cleanly.");
     }
 
-    private static void VerifyGameOasisGuiComposition()
+    internal static void VerifyGameOasisGuiComposition()
     {
-        var composition = GameOasisGuiComposition.CreateAsync().AsTask().GetAwaiter().GetResult();
+        using (var empty = GameOasisGuiComposition.CreateAsync([]).AsTask().GetAwaiter().GetResult())
+        {
+            Require(empty.Client.State.PlaySpaces.Count == 0 &&
+                    !empty.TryGetQuickStartConfiguration(new(GameOasisOfficialNames.Go), out _) &&
+                    !empty.BoardController.SupportsAction(new(GameOasisOfficialNames.Go), GameOasisCapabilityIds.ActionPlayPoint),
+                "The shared GUI composition must start without any bundled game.");
+        }
+
+        var registrations = GoGuiPlaySpaces.Create();
+        using (var ponnukiOnly = GameOasisGuiComposition.CreateAsync([registrations[1]]).AsTask().GetAwaiter().GetResult())
+        {
+            Require(ponnukiOnly.Client.State.PlaySpaces.Single().TypeId.Value == GameOasisOfficialNames.Ponnuki &&
+                    ponnukiOnly.TryGetQuickStartConfiguration(new(GameOasisOfficialNames.Ponnuki), out _) &&
+                    !ponnukiOnly.TryGetQuickStartConfiguration(new(GameOasisOfficialNames.Go), out _) &&
+                    !ponnukiOnly.BoardController.SupportsAction(new(GameOasisOfficialNames.Go), GameOasisCapabilityIds.ActionPlayPoint),
+                "Only supplied game protocols, presets and actions should be registered.");
+        }
+
+        using var composition = GameOasisGuiComposition.CreateAsync(registrations).AsTask().GetAwaiter().GetResult();
         Require(composition.Client.State.PlaySpaces.Count == 2,
             "The current GUI composition must discover normal Go and Ponnuki through Protocol G.");
         Require(composition.Client.State.PlaySpaces.All(entry =>
@@ -1203,6 +1230,10 @@ internal static class PortabilityChecks
         var bridge = composition.PlayingBridge;
         var goPreset = GameOasisSessionPresets.Create(new(GameOasisOfficialNames.Go));
         var ponnukiPreset = GameOasisSessionPresets.Create(new(GameOasisOfficialNames.Ponnuki));
+        Require(composition.TryGetQuickStartConfiguration(new(GameOasisOfficialNames.Go), out var registeredGo) &&
+                registeredGo == goPreset &&
+                composition.TryGetQuickStartConfiguration(new(GameOasisOfficialNames.Ponnuki), out var registeredPonnuki) &&
+                registeredPonnuki == ponnukiPreset, "Registered quick-start presets must preserve the Go and Ponnuki configuration.");
         Require(goPreset.SchemaId == GameOasisOfficialNames.Go + ".configuration.v1" &&
                 ponnukiPreset.SchemaId == GameOasisOfficialNames.Ponnuki + ".configuration.v1",
             "The title quick-start presets must use the official configuration schemas.");
@@ -1217,7 +1248,7 @@ internal static class PortabilityChecks
                 new HashSet<string>(StringComparer.Ordinal) { GameOasisCapabilityIds.ActionPlayPoint }),
         ]);
         var externalBoard = new GuiBoardView(
-            new("external-session"), externalTypeId, 0, 9, [], [], "black", 0, 0, null, false, null, [], [], [], null, null, null);
+            new("external-session"), externalTypeId, 0, 9, [], [], "black", false, null, [], [], [], null, null, null);
         Require(externalAdapters.Supports(externalTypeId, GameOasisCapabilityIds.ActionPlayPoint) &&
                 !externalAdapters.Supports(externalTypeId, GameOasisCapabilityIds.ActionPass),
             "An external GUI action adapter must expose only its registered capabilities.");
@@ -1266,7 +1297,7 @@ internal static class PortabilityChecks
         Require(!bridge.BeginPlay(1, 2),
             "The GUI playing bridge must reject duplicate input while an action is pending.");
         CompleteBridgeOperation(bridge);
-        Require(bridge.State == GameOasisPlayingState.Terminal && bridge.Board is { IsTerminal: true, BlackCaptures: 1 },
+        Require(bridge.State == GameOasisPlayingState.Terminal && bridge.Board is GoGuiBoardView { IsTerminal: true, BlackCaptures: 1 },
             "The GUI playing bridge must publish the terminal Ponnuki board.");
         Require(bridge.LastError is null,
             "A successful retry must clear the preceding local input error.");
