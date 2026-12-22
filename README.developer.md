@@ -33,7 +33,8 @@ exeをダウンロードして使う方は、[利用者向けREADME](./README.md
 
 囲碁固有の既存ロビー画面・セッション処理も OasisGo の `Compatibility` 以下で管理しています。Game Oasis のビルドはこれらのソースを取り込みます。共通の画面・コントロールと競技に依存しないサービスの実装は Game Oasis にあります。
 
-    git clone --recurse-submodules https://github.com/muzudho/KifuwarabeGo2026.git
+    git clone --recurse-submodules https://github.com/muzudho/GameOasis.git
+    cd GameOasis
     git submodule update --init --recursive
 
 ## ビルド

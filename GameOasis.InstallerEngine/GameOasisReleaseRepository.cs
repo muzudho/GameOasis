@@ -6,8 +6,8 @@ public static class GameOasisReleaseRepository
     public static string RepositoryId { get; } = ReadRepositoryId();
     public static string LatestReleaseApiUrl { get; } = $"https://api.github.com/repositories/{RepositoryId}/releases/latest";
 
-    // The browser follows GitHub's rename redirect; automatic updates use the ID instead.
-    public const string WebReleasesUrl = "https://github.com/muzudho/KifuwarabeGo2026/releases/latest";
+    // Browser navigation uses the current name; automatic updates use the stable ID.
+    public const string WebReleasesUrl = "https://github.com/muzudho/GameOasis/releases/latest";
 
     private static string ReadRepositoryId()
     {

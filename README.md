@@ -11,7 +11,7 @@
 - **使いたい**
     - **[どういうアプリ](./docs/User/Products/README.md)** — このアプリでできること、画面の例はこちら。
     - **[始め方](./docs/User/Installation/README.md)** — ダウンロードからアプリのウィンドウを開くまでの手順はこちら。
-        - **[最新版のダウンロード](https://github.com/muzudho/KifuwarabeGo2026/releases/latest)** — GitHubのリリースページ。
+        - **[最新版のダウンロード](https://github.com/muzudho/GameOasis/releases/latest)** — GitHubのリリースページ。
 - **開発したい**
     - **[開発日誌](./docs/Dev/Log/2026/12.md)** — 2026年12月の開発日誌。
     - **[開発者向けドキュメント](./docs/Dev/README.md)** — 開発環境、設計、実装計画などはこちら。
