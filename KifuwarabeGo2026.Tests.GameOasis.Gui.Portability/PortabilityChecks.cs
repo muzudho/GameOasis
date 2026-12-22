@@ -530,6 +530,7 @@ internal static class PortabilityChecks
         controller.SaveEntriesAndClientIdentities(state.Entries, state.ClientIdentities);
         Require(engine.SaveCallCount == 4,
             "Lobby GUI commands must delegate persistence to ILobbyEngine.");
+        VerifyLobbyParticipationCatalogs();
 
         var propertyTypes = typeof(LobbyViewState).GetProperties()
             .Select(property => property.PropertyType.FullName ?? property.PropertyType.Name)
@@ -722,9 +723,46 @@ internal static class PortabilityChecks
             "The Lobby Game Oasis presentation must not expose Protocol G catalog or MonoGame drawing types.");
     }
 
+    public static void VerifyLobbyParticipationCatalogs()
+    {
+        var engine = new FakeLobbyEngine();
+        var controller = new LobbyGuiController(engine, "/catalog/settings.json");
+        var initial = controller.LoadViewState();
+        initial.Engines[0].DisplayName = "Changed only in editor";
+        Require(controller.GetEngineRegistrations()[0].DisplayName == "Engine", "The common catalog must not share editable objects with a play room.");
+        controller.SaveEngines([new EngineRegistration { Id = "engine", DisplayName = "Saved engine", ExecutablePath = "random" }]);
+        controller.SaveEntries([new EntryProfile { Id = "entry", DisplayName = "Saved player", Kind = EntryProfileKind.Computer, EngineProfileId = "engine" }]);
+        controller.SaveClientIdentities([new ClientIdentityProfile { Id = "identity", DisplayName = "Saved identity", LoginName = "saved-login" }]);
+        var snapshot = controller.CaptureParticipationCatalogs();
+        Require(snapshot.Engines[0].DisplayName == "Saved engine" && snapshot.Entries[0].DisplayName == "Saved player" &&
+                snapshot.ClientIdentities[0].LoginName == "saved-login", "External applications must receive newly saved neutral participation catalogs.");
+        snapshot.Entries[0].DisplayName = "Changed by reader";
+        Require(controller.GetEntries()[0].DisplayName == "Saved player", "External application snapshots must be detached from the lobby catalog.");
+        engine.FailNextSave = true;
+        try
+        {
+            controller.SaveEngines([new EngineRegistration { Id = "engine", DisplayName = "Failed save" }]);
+            throw new InvalidOperationException("Expected the fixture save to fail.");
+        }
+        catch (IOException) { }
+        Require(controller.GetEngineRegistrations()[0].DisplayName == "Saved engine", "A failed edit must not replace a saved registration exposed to connectors.");
+        Require(controller.ConfirmEngineProtocol("engine", "gtp", "stale") is null, "A stale confirmation must not modify the active registration.");
+        var previous = Environment.GetEnvironmentVariable("GAMEOASIS_DATA_DIRECTORY");
+        var directory = Directory.CreateTempSubdirectory("lobby-catalog-protocol-");
+        try
+        {
+            Environment.SetEnvironmentVariable("GAMEOASIS_DATA_DIRECTORY", directory.FullName);
+            var confirmed = controller.ConfirmEngineProtocol("engine", "gtp", "random");
+            Require(confirmed?.VerifiedEngineProtocols?.GetValueOrDefault("gtp") == "random" &&
+                controller.GetEngineRegistrations()[0].VerifiedEngineProtocols?.GetValueOrDefault("gtp") == "random", "The neutral controller must own protocol confirmation persistence.");
+        }
+        finally { Environment.SetEnvironmentVariable("GAMEOASIS_DATA_DIRECTORY", previous); directory.Delete(recursive: true); }
+    }
+
     private sealed class FakeLobbyEngine : ILobbyEngine
     {
         public int SaveCallCount { get; private set; }
+        public bool FailNextSave { get; set; }
 
         public LobbyState LoadState() => new(
             [new EngineRegistration { Id = "engine", DisplayName = "Engine" }],
@@ -735,7 +773,11 @@ internal static class PortabilityChecks
             "/catalog/identities.json",
             false);
 
-        public void SaveEngines(IEnumerable<EngineRegistration> profiles, EngineRegistrationCopy? copy = null) => SaveCallCount++;
+        public void SaveEngines(IEnumerable<EngineRegistration> profiles, EngineRegistrationCopy? copy = null)
+        {
+            if (FailNextSave) { FailNextSave = false; throw new IOException("Fixture save failed."); }
+            SaveCallCount++;
+        }
         public void SaveEntries(IEnumerable<EntryProfile> profiles) => SaveCallCount++;
         public void SaveClientIdentities(IEnumerable<ClientIdentityProfile> profiles) => SaveCallCount++;
         public void SaveEntriesAndClientIdentities(

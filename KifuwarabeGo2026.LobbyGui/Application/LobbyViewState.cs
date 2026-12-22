@@ -12,3 +12,9 @@ public sealed record LobbyViewState(
     string EngineSettingsPath,
     bool DuplicateEngineIdsRepaired,
     string? CommunicationWarning = null);
+
+/// <summary>Saved participation information available to every play room and connector.</summary>
+public sealed record LobbyParticipationCatalogs(
+    IReadOnlyList<EngineRegistration> Engines,
+    IReadOnlyList<EntryProfile> Entries,
+    IReadOnlyList<ClientIdentityProfile> ClientIdentities);

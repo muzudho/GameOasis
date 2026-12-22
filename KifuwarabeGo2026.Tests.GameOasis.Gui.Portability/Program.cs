@@ -14,6 +14,7 @@ internal static class Program
         if (args is ["--cgos-disconnect", var disconnectManifest])
         { CgosDisconnectChecks.RunAsync(disconnectManifest).GetAwaiter().GetResult(); return 0; }
         if (args is ["--local-applications"]) { LocalApplicationChecks.Run(); return 0; }
+        if (args is ["--lobby-catalogs"]) { PortabilityChecks.VerifyLobbyParticipationCatalogs(); Console.WriteLine("PASS: independent lobby participation catalogs and protocol confirmation."); return 0; }
         if (args is ["--record-storage"]) { RecordStorageChecks.Run(); return 0; }
         if (args is ["--connector-registration"]) { ConnectorRegistrationChecks.Run(); return 0; }
         if (args is ["--game-oasis-launch", var localAppRequestPath]) return LocalApplicationChecks.Fixture(localAppRequestPath);

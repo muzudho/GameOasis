@@ -33,6 +33,7 @@ public partial class Game1
     partial void ConfigureBuiltInConnectorHomeItems(List<LobbyHomeItem> items, HashSet<string> represented);
     partial void OpenBuiltInOnlineMatch();
     static partial void AddBundledConnectorRegistrations(List<ConnectorRegistration> registrations);
+    partial void ApplyBundledEngineRegistration(EngineRegistration registration);
     private bool IsConnectorBusy(string id)
     {
         return ConnectorConnections.IsBusy(id) ||
@@ -194,11 +195,11 @@ public partial class Game1
             },
             Drawing=()=>_presentationServices!.Stationery, DrawBackground=()=>_presentationServices!.Stationery.DrawBackground(), Clipboard=_clipboardService,
             OpenFile=(title,patterns)=>_fileDialogService.OpenFile(new OpenFileDialogOptions {Title=title,Filters=[new FileDialogFilter("Configuration",patterns)],CheckFileExists=true}),
-            Engines=()=>_session.EngineRegistrations.Select(e=>new ConnectorEngine(e.Id,e.DisplayName,e.ExecutablePath,e.WorkingDirectoryStr,e.Arguments)
+            Engines=()=>_lobbyGuiController.GetEngineRegistrations().Select(e=>new ConnectorEngine(e.Id,e.DisplayName,e.ExecutablePath,e.WorkingDirectoryStr,e.Arguments)
                 { VerifiedEngineProtocols = EngineProtocolConfirmations.GetVerifiedProtocols(e) }).ToArray(),
             ConfirmEngineProtocol=RememberEngineProtocol,
-            Entries=()=>_session.EntryProfiles.Select(e=>new ConnectorEntry(e.Id,e.DisplayName,e.Kind==EntryProfileKind.Computer,e.EngineProfileId,e.GetEngineOptions(remote: true),e.ClientIdentityProfileIds.ToArray())).ToArray(),
-            Identities=()=>_session.ClientIdentityProfiles.Select(e=>new ConnectorIdentity(e.Id,e.DisplayName,e.ConnectionProfileId,e.LoginName,e.LoginPass)).ToArray(),
+            Entries=()=>_lobbyGuiController.GetEntries().Select(e=>new ConnectorEntry(e.Id,e.DisplayName,e.Kind==EntryProfileKind.Computer,e.EngineProfileId,e.GetEngineOptions(remote: true),e.ClientIdentityProfileIds.ToArray())).ToArray(),
+            Identities=()=>_lobbyGuiController.GetClientIdentities().Select(e=>new ConnectorIdentity(e.Id,e.DisplayName,e.ConnectionProfileId,e.LoginName,e.LoginPass)).ToArray(),
             FindConnector=protocol=>
             {
                 var item = _connectorModules.ContainsKey(registrationId)
@@ -252,19 +253,8 @@ public partial class Game1
 
     private bool RememberEngineProtocol(string engineId, string protocol, string fingerprint)
     {
-        var registrations = _session.EngineRegistrations;
-        var profile = registrations.FirstOrDefault(item => item.Id == engineId);
-        if (profile is null || profile.GetLaunchConfiguration().GetFingerprint() != fingerprint)
-            return false;
-        if (global::GameOasis.Shared.LocalApplications.LocalApplicationEngineProtocolService.IsValidProtocolId(protocol.ToLowerInvariant()) &&
-            !EngineProtocolConfirmations.Contains(protocol, fingerprint))
-            EngineProtocolConfirmations.Record(protocol, fingerprint);
-        if (profile.VerifiedEngineProtocols?.GetValueOrDefault(protocol) == fingerprint)
-            return true;
-
-        (profile.VerifiedEngineProtocols ??= new())[protocol] = fingerprint;
-        _lobbyGuiController.SaveEngines(registrations);
-        _session.ApplyEngineRegistration(profile);
+        if (_lobbyGuiController.ConfirmEngineProtocol(engineId, protocol, fingerprint) is not { } profile) return false;
+        ApplyBundledEngineRegistration(profile);
         return true;
     }
     private void OpenConnectorModule(string id)

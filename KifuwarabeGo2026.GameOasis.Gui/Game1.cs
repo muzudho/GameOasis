@@ -277,11 +277,11 @@ public partial class Game1 : Game
         var bundledConnectors = new List<KifuwarabeGo2026.GameOasis.Application.Catalogs.ConnectorRegistration>();
         AddBundledConnectorRegistrations(bundledConnectors);
         _lobbyGuiController = LobbyGuiComposition.CreateDefault(LoadPlayRoomConnectionNames, LoadLobbyEngineCatalog, ReadLegacyEngineIdentity, bundledConnectors);
-        RefreshConnectorRegistration();
         _lobbyViewState = _lobbyGuiController.LoadViewState();
         if (!string.IsNullOrWhiteSpace(_lobbyViewState.CommunicationWarning))
             GuiOperationLog.App("Lobby engine communication fallback", _lobbyViewState.CommunicationWarning);
         (_tournamentRulesSetting, _playingScene, _playRoomInstaller) = InitializeBundledPlayRoom();
+        RefreshConnectorRegistration();
 
         _graphics = new GraphicsDeviceManager(this);
         _graphics.PreferredBackBufferWidth = VirtualScreen.Width;

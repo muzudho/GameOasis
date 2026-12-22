@@ -77,7 +77,8 @@ public partial class Game1
             var manifest=registration is null?null:LocalApplicationManifest.Read(registration.ManifestPath);
             if(manifest is not null && manifest.Id!=registration!.Id)throw new InvalidDataException("アプリ定義の ID が変わっています。再登録してください。");
             var requestId=Guid.NewGuid().ToString("N");
-            var engines = _session.EngineRegistrations.Select(engine =>
+            var participation = _lobbyGuiController.CaptureParticipationCatalogs();
+            var engines = participation.Engines.Select(engine =>
             {
                 var launch = engine.GetLaunchConfiguration();
                 var fingerprint = launch.GetFingerprint();
@@ -90,12 +91,12 @@ public partial class Game1
                 return new LocalApplicationEngine(engine.Id, engine.DisplayName, executable, engine.Arguments, directory, protocols)
                 { LaunchFingerprint = fingerprint };
             }).ToArray();
-            var entries = _session.EntryProfiles.Where(e => e.Kind == EntryProfileKind.Computer)
+            var entries = participation.Entries.Where(e => e.Kind == EntryProfileKind.Computer)
                 .Select(e => new LocalApplicationEntry(e.Id, e.DisplayName, e.EngineProfileId, new Dictionary<string, string>(e.GetEngineOptions(remote: false)))
                 { OptionsPreset = e.LocalLeagueOptionPreset?.DisplayLabel }).ToArray();
             var request=new LocalApplicationRequest(1,requestId,engines,entries)
             {
-                HumanEntries = _session.EntryProfiles.Where(e => e.Kind == EntryProfileKind.Human)
+                HumanEntries = participation.Entries.Where(e => e.Kind == EntryProfileKind.Human)
                     .Select(e => new LocalApplicationHumanEntry(e.Id, e.DisplayName)).ToArray(),
             };
             var directory=Path.Combine(LobbyDataDirectory.Root,"LocalApplications","Sessions",LobbyDataDirectory.InstanceId);Directory.CreateDirectory(directory);

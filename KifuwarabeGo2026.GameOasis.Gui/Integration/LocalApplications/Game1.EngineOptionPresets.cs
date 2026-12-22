@@ -26,7 +26,7 @@ public partial class Game1
 
     private void PickEntryOptionPreset(bool remote)
     {
-        var engine = _session.EngineRegistrations.FirstOrDefault(e => e.Id == _session.PlayerEditDraft.EngineProfileId);
+        var engine = _lobbyGuiController.GetEngineRegistrations().FirstOrDefault(e => e.Id == _session.PlayerEditDraft.EngineProfileId);
         var executable = engine?.GetLaunchConfiguration().ResolveExecutable();
         if (executable is null)
         {
