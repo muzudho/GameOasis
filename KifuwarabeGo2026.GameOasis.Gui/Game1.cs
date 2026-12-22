@@ -9,7 +9,6 @@ using KifuwarabeGo2026.GameOasis.Gui.Application;
 using KifuwarabeGo2026.GameOasis.Gui.Application.Local.Playing;
 using KifuwarabeGo2026.GameOasis.Gui.Application.Updates;
 using KifuwarabeGo2026.GameOasis.Gui.Domain;
-using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.FileSystem;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Logging;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation;
@@ -22,10 +21,7 @@ using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.SavingOverlay;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.ApplicationSettings;
 using StationeryUI.MonoGame.Audio;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.Title;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.LocalMatch;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.LocalMatch.Intermission;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.PopupTrendChart.MoveCommentPanel;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.MoveTrendChart;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.PopupTrendChart;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.TextAreaDialog;
 using StationeryUI.MonoGame.Controls;
@@ -34,7 +30,6 @@ using StationeryUI.MonoGame.Controls.PopupNumberUnderline;
 using StationeryUI.MonoGame.SpinButton;
 using StationeryUI.MonoGame.MessageDialog;
 using Microsoft.Xna.Framework;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.LocalMatch.Play;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.PlayersComponent;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.CatalogOrder;
 using Microsoft.Xna.Framework.Audio;
@@ -46,8 +41,6 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.LiveBoardPreview;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.RandomSeedRow;
 using KifuwarabeGo2026.GameOasis.Gui.Application.GameOasis;
 using KifuwarabeGo2026.GameOasis.Gui.Application.InstallerMaintenance;
 using KifuwarabeGo2026.GameOasis.Contracts.Common;
@@ -162,7 +155,6 @@ public partial class Game1 : Game
 
     private Task<GameOasisGuiComposition>? _gameOasisCompositionTask;
     private GameOasisGuiComposition? _gameOasisComposition;
-    private PlayRoomLaunchRequest? _pendingLocalMatchRequest;
     private readonly LocalMatchProcessLaunchCoordinator? _localMatchProcessLaunch;
     private readonly LobbyGuiController _lobbyGuiController;
     private readonly LobbyViewState _lobbyViewState;
@@ -184,15 +176,6 @@ public partial class Game1 : Game
     private KeyboardState _previousKeyboard;
     private KeyboardState _previousScreenshotKeyboard;
     private TextCompositionDiagnostics _textCompositionDiagnostics = TextCompositionDiagnostics.Empty;
-    private readonly TextBoxController _humanPlayerNameTextBox = new(80);
-    private KeyboardState _previousHumanPlayerNameKeyboard;
-    private readonly TextBoxController _localMatchHandleTextBox = new(240);
-    private KeyboardState _previousLocalMatchHandleKeyboard;
-    private readonly TextBoxController _playerEditTextBox = new(240);
-    private KeyboardState _previousPlayerEditKeyboard;
-    private readonly TextBoxController _targetProfileEditTextBox = new(240);
-    private KeyboardState _previousClientIdentityProfileEditKeyboard;
-    private bool _receivedClientIdentityTextInput;
     private bool _isApplicationSettingsOpen;
     private ApplicationSettingsPage _applicationSettingsPage = ApplicationSettingsPage.Log;
     private readonly List<LobbyHomeItem> _bundledLobbyItems = [];
@@ -217,6 +200,7 @@ public partial class Game1 : Game
     private WindowClientSize _lastLoggedWindowClientSize = new(-1, -1);
     private Point _lastLoggedWindowPosition = new(int.MinValue, int.MinValue);
     private Task? _catalogSaveTask;
+    private bool IsCatalogSaveInProgress => _catalogSaveTask is { IsCompleted: false };
     private string _catalogSaveMessage = "";
     private Task<GuiReleaseUpdateResult>? _guiReleaseUpdateTask;
     private GuiUpdateProgressDialog? _guiUpdateProgressDialog;
@@ -250,7 +234,7 @@ public partial class Game1 : Game
         var lobbyPages = new List<LobbyCasualAppPresentation>();
         AddBundledLobbyContent(_bundledLobbyItems, lobbyHints, lobbyPages);
         _lobbyInput = new LobbyHomeInputCoordinator(new LobbyNavigationController(lobbyPages), _bundledLobbyItems, lobbyHints);
-        _session = CreateBundledPlayRoomSession(_modalWindows);
+        InitializeBundledSession();
         _leagueLifecycle = leagueLifecycle;
         _engineLaunchInbox = engineLaunchInbox;
         _clipboardService = clipboardService;
@@ -278,7 +262,7 @@ public partial class Game1 : Game
         _lobbyViewState = _lobbyGuiController.LoadViewState();
         if (!string.IsNullOrWhiteSpace(_lobbyViewState.CommunicationWarning))
             GuiOperationLog.App("Lobby engine communication fallback", _lobbyViewState.CommunicationWarning);
-        (_tournamentRulesSetting, _playingScene, _playRoomInstaller) = InitializeBundledPlayRoom();
+        InitializeBundledPlayRoom();
         RefreshConnectorRegistration();
 
         _graphics = new GraphicsDeviceManager(this);
@@ -384,7 +368,7 @@ public partial class Game1 : Game
             Exit();
         }
 
-        if (TryUpdateBundledTournamentSelector(keyboard, gameTime, acceptsInput))
+        if (_bundledPlayRoom.TryUpdateTournamentSelector?.Invoke(keyboard, gameTime, acceptsInput) == true)
         {
             base.Update(gameTime);
             return;
@@ -404,7 +388,13 @@ public partial class Game1 : Game
         if (acceptsInput)
             UpdateScreenshotKeyboardInput(keyboard);
 
-        UpdateBundledPlayRoomFrame(keyboard, gameTime, acceptsInput);
+        if (_bundledPlayRoom.UpdateFrame is { } updateBundled) updateBundled(keyboard, gameTime, acceptsInput);
+        else
+        {
+            UpdateLobbyPagingKeyboard(keyboard, acceptsInput);
+            UpdateMouseInput();
+            _previousKeyboard = keyboard;
+        }
         base.Update(gameTime);
     }
 
@@ -481,9 +471,9 @@ public partial class Game1 : Game
         GraphicsDevice.Clear(new Color(11, 13, 18));
         if (DrawLifecycleView(Mouse.GetState().Position)) { DrawEngineLaunchToasts(); base.Draw(gameTime); return; }
         HeadUpDisplayComponent.Default.StickyNoteScreen = GetStickyNoteScreen();
-        var backgroundMousePosition = GetBundledBackgroundMousePosition(Mouse.GetState().Position);
+        var backgroundMousePosition = _bundledPlayRoom.BackgroundMousePosition?.Invoke(Mouse.GetState().Position) ?? Mouse.GetState().Position;
         var gameOasisBridge = _gameOasisComposition?.PlayingBridge;
-        if (TryDrawBundledTournamentSelector(backgroundMousePosition))
+        if (_bundledPlayRoom.TryDrawTournamentSelector?.Invoke(backgroundMousePosition) == true)
         {
         }
         else if(_gameServerSelector is { } serverSelector && _presentationServices is not null)
@@ -494,7 +484,7 @@ public partial class Game1 : Game
             boardPresentation.DrawBoard(gameOasisBoard, backgroundMousePosition,
                 GetBoardActionAvailability(gameOasisBridge, gameOasisBoard), gameOasisBridge.LastError);
         }
-        else if (!IsBundledPlayRoomOpen)
+        else if (_bundledPlayRoom.IsOpen?.Invoke() != true)
         {
             if (_presentationServices is not null)
             {
@@ -552,7 +542,7 @@ public partial class Game1 : Game
             SavingOverlay.Default.Draw(_presentationServices.Stationery, _catalogSaveMessage);
 
         var virtualMousePosition = VirtualScreen.ToVirtualPoint(GraphicsDevice.Viewport, Mouse.GetState().Position);
-        var hideBreadcrumbForReviewControls = HideBreadcrumbForBundledPlayRoom(virtualMousePosition);
+        var hideBreadcrumbForReviewControls = _bundledPlayRoom.HideBreadcrumb?.Invoke(virtualMousePosition) == true;
         if (_presentationServices is not null)
             HeadUpDisplayComponent.Default.Breadcrumb.Draw(_presentationServices.Stationery,
                 GetScreenBreadcrumb(), visible: !hideBreadcrumbForReviewControls);
@@ -659,7 +649,7 @@ public partial class Game1 : Game
             _previousMouse = mouse;
             return;
         }
-        if (TryClickBundledTournamentSelector(point, mouse))
+        if (_bundledPlayRoom.TryClickTournamentSelector?.Invoke(point, mouse) == true)
         {
             _previousMouse = mouse;
             return;
@@ -670,7 +660,7 @@ public partial class Game1 : Game
                 selector.Click(point,_presentationServices!.Stationery);
             _previousMouse=mouse;return;
         }
-        if (TryHandleBundledReviewMouse(mouse, point))
+        if (_bundledPlayRoom.TryHandleReviewMouse?.Invoke(mouse, point) == true)
         {
             _previousMouse = mouse;
             return;
@@ -694,12 +684,12 @@ public partial class Game1 : Game
                 return;
             }
 
-            if (TryHandleBundledInputPopupClick(point))
+            if (_bundledPlayRoom.TryHandleInputPopupClick?.Invoke(point) == true)
             {
                 _previousMouse = mouse;
                 return;
             }
-            if (!IsBundledPlayRoomOpen)
+            if (_bundledPlayRoom.IsOpen?.Invoke() != true)
             {
                 if (_isConnectionsOpen) HandleConnectionsClick(point);
                 else if (IsConnectorModuleOpen)
@@ -714,7 +704,7 @@ public partial class Game1 : Game
                 {
                     HandleApplicationSettingsClick(point);
                 }
-                else if (TryHandleBundledLobbyEditorClick(point))
+                else if (_bundledPlayRoom.TryHandleLobbyEditorClick?.Invoke(point) == true)
                 {
                 }
                 else if (TryHandleTitleMenuClick(point))
@@ -761,7 +751,7 @@ public partial class Game1 : Game
     /// </summary>
     private bool TryHandleActiveWindowClick(Point point)
     {
-        if (_modalWindows.Current != LobbyModalWindowIds.ApplicationSettings) return TryHandlePlayRoomModalClick(point);
+        if (_modalWindows.Current != LobbyModalWindowIds.ApplicationSettings) return _bundledPlayRoom.TryHandleModalClick?.Invoke(point) == true;
         HandleApplicationSettingsClick(point);
         return true;
     }
@@ -813,19 +803,13 @@ public partial class Game1 : Game
         if (task.IsCompletedSuccessfully)
         {
             _gameOasisComposition = task.Result;
-            AttachBundledPlayRoomBridges();
+            OnBundledCompositionReady();
             GuiOperationLog.App("Game Oasis GUI connected", $"playSpaces={_gameOasisComposition.Client.State.PlaySpaces.Count}");
-            if (_pendingLocalMatchRequest is { } pendingRequest)
-                HandlePlayRoomLaunchResult(_playRoomInstaller.Launch(pendingRequest), "LOCAL MATCH");
         }
         else
         {
             GuiOperationLog.App("Game Oasis GUI connection failed", task.Exception?.GetBaseException().ToString() ?? "Unknown error");
-            if (_pendingLocalMatchRequest is not null)
-            {
-                _pendingLocalMatchRequest = null;
-                ShowMessage("Game Oasis could not be initialized. The queued local match was not started.", "LOCAL MATCH");
-            }
+            OnBundledCompositionFailed();
         }
     }
 
@@ -987,18 +971,20 @@ public partial class Game1 : Game
                         _lobbyInput.Home.VisibleItems[connectorSlot].ModuleId is { } moduleId) OpenConnectorModule(moduleId);
                     break;
                 case LobbyHomeAction.ManageEngineProfiles:
-                    OpenBundledEngineRegistration();
+                    if (_bundledPlayRoom.OpenEngineRegistration is { } openEngines) openEngines();
+                    else OpenSettingsFolder(_lobbyViewState.EngineSettingsPath, "engine settings");
                     GuiOperationLog.User("Opened engine profile management", "source=title");
                     break;
                 case LobbyHomeAction.ManageEntryProfiles:
-                    OpenBundledEntryRegistration();
+                    if (_bundledPlayRoom.OpenEntryRegistration is { } openEntries) openEntries();
+                    else OpenSettingsFolder(KifuwarabeGo2026.GameOasis.Storage.CatalogDocumentStorage.Paths.EntryListPath, "entry settings");
                     GuiOperationLog.User("Opened entry profile management", "source=title");
                     break;
                 case LobbyHomeAction.OpenGameOasis:
                     GuiOperationLog.User("Opened Game Oasis", "Navigate from title to play-space selection");
                     break;
                 default:
-                    return TryHandleBundledHomeAction(action);
+                    return _bundledPlayRoom.TryHandleHomeAction?.Invoke(action) == true;
             }
 
             return true;
@@ -1012,7 +998,7 @@ public partial class Game1 : Game
                 return BeginGameOasisSession(intent.PlaySpaceTypeId);
         }
 
-        return TryHandleBundledLobbyPage(point);
+        return _bundledPlayRoom.TryHandleLobbyPage?.Invoke(point) == true;
     }
 
     private void HandlePlayRoomLaunchResult(PlayRoomLaunchResult result, string title)
@@ -1025,7 +1011,7 @@ public partial class Game1 : Game
 
     private void OnTextInput(object? sender, TextInputEventArgs e)
     {
-        if (TryInputBundledTournamentRuleCharacter(e.Character)) return;
+        if (_bundledPlayRoom.TryInputTournamentCharacter?.Invoke(e.Character) == true) return;
         if(_gameServerSelector is { } selector){selector.InputCharacter(e.Character);return;}
         if (TryInputConnectorModuleCharacter(e.Character)) return;
         RouteBundledPlayRoomTextInput(e.Character);
@@ -1070,7 +1056,7 @@ public partial class Game1 : Game
         _modalWindows.Activate(LobbyModalWindowIds.MessageDialog);
     }
 
-    private string? _pendingLobbySettingsEngineId;
+
 
     private void HandleApplicationSettingsClick(Point point)
     {
@@ -1290,8 +1276,7 @@ public partial class Game1 : Game
             (input is null ? "; trigger=automatic" : $"; elapsedFromButton={FormatElapsedMilliseconds(changedAt - input.PressedAt)}ms"));
         _screenWaitingForFirstDraw = new ScreenPresentationTrace(current, changedAt, input);
         _lastScreenInput = null;
-        // Board Lens の案内は操作した画面だけで表示し、画面遷移先へ持ち越さない。
-        _boardLensBannerStartedAt = double.NegativeInfinity;
+        OnBundledScreenChanged();
         _lastScreenState = current;
     }
 
@@ -1339,13 +1324,13 @@ public partial class Game1 : Game
 
     private string GetCurrentScreenState()
     {
-        var screen = GetBundledTournamentRulesScreenState()
+        var screen = _bundledPlayRoom.TournamentScreenState?.Invoke()
             ?? (_gameServerSelector is { } selector ? selector.Session.IsEditing ? "GameServers/Properties" : "GameServers/Select"
             : _isConnectionsOpen ? "Connections/List"
             : IsConnectorModuleOpen ? ActiveConnectorModule!.ScreenPath
             : _isConnectorRegistrationOpen ? "Connectors/Registration"
             : _isApplicationSettingsOpen ? "Application settings"
-            : GetBundledPlayRoomScreenState() ?? $"Title/{_lobbyInput.CurrentPage}");
+            : _bundledPlayRoom.ScreenState?.Invoke() ?? $"Title/{_lobbyInput.CurrentPage}");
 
         var overlay = _guiUpdateProgressDialog is not null
             ? "GuiUpdateProgress"

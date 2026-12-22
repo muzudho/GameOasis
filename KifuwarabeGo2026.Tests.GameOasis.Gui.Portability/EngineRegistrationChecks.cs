@@ -69,6 +69,33 @@ internal static class EngineRegistrationChecks
             var neutralRestored = EngineCatalog<EngineRegistration>.Load(store, neutralPath, EngineRegistrationCatalogFormat.Instance).Profiles.Single();
             Check(neutralRestored.Id == engine.Id && neutralRestored.Arguments == engine.Arguments && !store.ReadAllText(neutralPath).Contains("gtpParticipationDefaults"),
                 "A competition-independent catalog can store and restore generic engine registrations");
+            store.WriteAllText(neutralPath, JsonSerializer.Serialize(new
+            {
+                engines = new[] { new { id = engine.Id, engine.DisplayName, engine.ExecutablePath, pluginOption = 42 } },
+                pluginSettings = new { mode = "fixture" },
+            }));
+            var independent = EngineCatalog<EngineRegistration>.Load(store, neutralPath, EngineRegistrationCatalogFormat.Instance);
+            var edited = independent.Registrations.Single();
+            edited.DisplayName = "Edited";
+            independent.SaveRegistrations([edited]);
+            using (var preserved = JsonDocument.Parse(store.ReadAllText(neutralPath)))
+            {
+                Check(preserved.RootElement.GetProperty("pluginSettings").GetProperty("mode").GetString() == "fixture" &&
+                    preserved.RootElement.GetProperty("engines")[0].GetProperty("pluginOption").GetInt32() == 42,
+                    "The generic catalog must preserve metadata it does not manage.");
+            }
+            var unknownLegacyPath = Path.Combine(Path.GetTempPath(), "external-legacy-engines.json");
+            store.WriteAllText(unknownLegacyPath, JsonSerializer.Serialize(new
+            {
+                externalEngines = new[] { new { id = engine.Id, engine.DisplayName, executablePath = engine.ExecutablePath, pluginOption = 3 } },
+            }));
+            var independentLegacy = EngineCatalog<EngineRegistration>.Load(store, unknownLegacyPath, EngineRegistrationCatalogFormat.Instance);
+            Check(independentLegacy.Registrations.Single().Id == engine.Id, "A single legacy registration array can be read without a game-specific parser.");
+            independentLegacy.SaveRegistrations(independentLegacy.Registrations);
+            using (var preserved = JsonDocument.Parse(store.ReadAllText(unknownLegacyPath)))
+                Check(preserved.RootElement.GetProperty("externalEngines")[0].GetProperty("pluginOption").GetInt32() == 3,
+                    "The generic writer must retain the legacy array key and unknown item metadata.");
+
             var path = Path.Combine(Path.GetTempPath(), "engines.json");
             store.WriteAllText(path, old);
             var catalog = GoEngineCatalog.Load(store, path); catalog.Save(catalog.Profiles); catalog.Save(catalog.Profiles);

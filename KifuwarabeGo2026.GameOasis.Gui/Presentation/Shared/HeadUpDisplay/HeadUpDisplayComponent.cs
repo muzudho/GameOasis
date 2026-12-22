@@ -1,6 +1,5 @@
 namespace KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.HeadUpDisplay;
 
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.ReviewUnsavedChangesConfirmation;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.ScreenTransition;
 using StationeryUI.MonoGame.Effects;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.Breadcrumb;
@@ -29,7 +28,6 @@ public sealed class HeadUpDisplayComponent
 
     public ScreenshotEffect ScreenshotEffect { get; } = new();
 
-    public ReviewUnsavedChangesConfirmation ReviewUnsavedChangesConfirmation { get; } = new();
 
     public PopupNumberUnderline PopupNumberUnderline { get; } = new();
 
