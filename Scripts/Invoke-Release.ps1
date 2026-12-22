@@ -182,6 +182,8 @@ if (-not $SkipBuild) {
     Invoke-CheckedCommand -Command dotnet -Arguments @('build', 'KifuwarabeGo2026.slnx', '-c', 'Release')
 
     if (-not $SkipSmokeTests) {
+        # OasisGo's test project now belongs to its own solution and is not built by Game Oasis.slnx.
+        Invoke-CheckedCommand -Command dotnet -Arguments @('build', 'OasisGo/KifuwarabeGo2026.Tests.Reference.MatchRunner.Go\KifuwarabeGo2026.Tests.Reference.MatchRunner.Go.csproj', '-c', 'Release')
         Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.InstallerEngine\GameOasis.Tests.InstallerEngine.csproj', '-c', 'Release', '--no-build')
         Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.Gui.Portability\GameOasis.Tests.Gui.Portability.csproj', '-c', 'Release', '--no-build')
         Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.Gui.Windows\GameOasis.Tests.Gui.Windows.csproj', '-c', 'Release', '--no-build')
