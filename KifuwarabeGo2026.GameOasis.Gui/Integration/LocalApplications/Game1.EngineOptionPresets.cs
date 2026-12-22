@@ -11,11 +11,10 @@ using Microsoft.Xna.Framework;
 
 public partial class Game1
 {
-    private bool HandleEntryOptionPresetClick(EditEntryProfile editor, Point point)
+    private bool HandleEntryOptionPresetClick(EntryProfile draft, EditEntryProfile editor, Point point)
     {
-        var draft = _session.PlayerEditDraft;
-        if (editor.LeaguePresetButton.IsHit(point)) PickEntryOptionPreset(remote: false);
-        else if (editor.RemotePresetButton.IsHit(point)) PickEntryOptionPreset(remote: true);
+        if (editor.LeaguePresetButton.IsHit(point)) PickEntryOptionPreset(draft, remote: false);
+        else if (editor.RemotePresetButton.IsHit(point)) PickEntryOptionPreset(draft, remote: true);
         else if (draft.LocalLeagueOptionPreset is not null && editor.ClearLeaguePresetButton.IsHit(point))
             draft.LocalLeagueOptionPreset = null;
         else if (draft.RemoteMatchOptionPreset is not null && editor.ClearRemotePresetButton.IsHit(point))
@@ -24,9 +23,9 @@ public partial class Game1
         return true;
     }
 
-    private void PickEntryOptionPreset(bool remote)
+    private void PickEntryOptionPreset(EntryProfile draft, bool remote)
     {
-        var engine = _lobbyGuiController.GetEngineRegistrations().FirstOrDefault(e => e.Id == _session.PlayerEditDraft.EngineProfileId);
+        var engine = _lobbyGuiController.GetEngineRegistrations().FirstOrDefault(e => e.Id == draft.EngineProfileId);
         var executable = engine?.GetLaunchConfiguration().ResolveExecutable();
         if (executable is null)
         {
@@ -57,8 +56,8 @@ public partial class Game1
         try
         {
             var preset = EngineOptionPreset.Read(file);
-            if (remote) _session.PlayerEditDraft.RemoteMatchOptionPreset = preset;
-            else _session.PlayerEditDraft.LocalLeagueOptionPreset = preset;
+            if (remote) draft.RemoteMatchOptionPreset = preset;
+            else draft.LocalLeagueOptionPreset = preset;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
         {

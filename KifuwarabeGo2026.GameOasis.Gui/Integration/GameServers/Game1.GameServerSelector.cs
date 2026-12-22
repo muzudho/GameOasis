@@ -20,7 +20,7 @@ public partial class Game1
     private void OpenGameServerSelector(IGameServerCatalog catalog,string? selectedId,Func<bool> readOnly,Action<GameServerEntry> accept)
     {
         CloseConnectorModuleViews();_isConnectionsOpen=false;_isConnectorRegistrationOpen=false;_isApplicationSettingsOpen=false;
-        CloseBuiltInGameServerEditor();_session.ReturnToLobbyKeepingConnections();
+        CloseBuiltInGameServerEditor();ReturnBundledPlayRoomToLobby();
         var state=new GameServerSelectorSession(catalog,selectedId){IsReadOnly=readOnly()};
         var controller=new GameServerSelectorController(state);
         controller.Accepted+=entry=>{accept(entry);ClearGameServerSelector();};

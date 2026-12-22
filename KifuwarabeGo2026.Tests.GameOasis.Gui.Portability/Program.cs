@@ -14,6 +14,25 @@ internal static class Program
         if (args is ["--cgos-disconnect", var disconnectManifest])
         { CgosDisconnectChecks.RunAsync(disconnectManifest).GetAwaiter().GetResult(); return 0; }
         if (args is ["--local-applications"]) { LocalApplicationChecks.Run(); return 0; }
+        if (args is ["--modal-windows"])
+        {
+            var stack = new global::GameOasis.Shared.Gui.ModalWindows.ModalWindowStack();
+            var go = new KifuwarabeGo2026.GameOasis.Gui.Application.GoAppSession(stack);
+            var engineSelection = KifuwarabeGo2026.GameOasis.Gui.Application.ActiveWindowId.GtpEngineSelection;
+            stack.Activate("ApplicationSettings");
+            go.ActivateModalWindow(engineSelection);
+            stack.Activate("MessageDialog");
+            if (stack.Current != "MessageDialog") throw new Exception("The top modal must own input.");
+            stack.Deactivate("MessageDialog");
+            if (go.ActiveWindowId != engineSelection) throw new Exception("Closing a lobby modal must restore the Go modal.");
+            go.DeactivateModalWindow(engineSelection);
+            if (stack.Current != "ApplicationSettings") throw new Exception("Closing the Go modal must restore the lobby modal.");
+            stack.Activate("ApplicationSettings");
+            stack.Deactivate("ApplicationSettings");
+            if (stack.Current is not null) throw new Exception("Duplicate activation must not leave stale modals.");
+            Console.WriteLine("PASS: shared lobby and play-room modal ordering.");
+            return 0;
+        }
         if (args is ["--lobby-catalogs"]) { PortabilityChecks.VerifyLobbyParticipationCatalogs(); Console.WriteLine("PASS: independent lobby participation catalogs and protocol confirmation."); return 0; }
         if (args is ["--record-storage"]) { RecordStorageChecks.Run(); return 0; }
         if (args is ["--connector-registration"]) { ConnectorRegistrationChecks.Run(); return 0; }

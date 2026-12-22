@@ -33,7 +33,7 @@ public partial class Game1
         ClearGameServerSelector();
         CloseConnectorModuleViews(); _isConnectionsOpen = false;
         _connectionToStop = null; DismissBuiltInConnectorNotifications();
-        _session.ReturnToLobbyKeepingConnections(); _lobbyInput.OpenHome();
+        ReturnBundledPlayRoomToLobby(); _lobbyInput.OpenHome();
         GuiOperationLog.User("Returned to lobby with connections running");
     }
     private void OpenConnections()
