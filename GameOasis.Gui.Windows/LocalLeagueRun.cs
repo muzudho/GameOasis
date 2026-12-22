@@ -59,7 +59,7 @@ internal static class LocalLeagueRun
             var due = fixedWindow ? scheduledAt : state.Phase == LeagueEventPhase.Waiting && state.NextAt is { } savedDue
                 ? savedDue : WithJitter(scheduledAt, jitter, Random.Shared.NextDouble());
             var now = clock.GetUtcNow();
-            if (fixedWindow && due + LeagueHourRotation.Window <= now)
+            if (fixedWindow && due + LeagueHourRotation.Window(reservation) <= now)
                 scheduledAt = due = LeagueHourRotation.NextSlot(reservation, clock.GetLocalNow());
             if (!fixedWindow && due < now && (state.Phase != LeagueEventPhase.Waiting || now - due >= interval))
             {
@@ -80,7 +80,7 @@ internal static class LocalLeagueRun
             if (!LeagueEventStore.IsCurrent(id, resume?.Id)) return;
 
             var gate = reservation.RotatingHour ? rotation : null;
-            var windowEnd = due + (fixedWindow ? LeagueHourRotation.Window : interval);
+            var windowEnd = due + (fixedWindow ? LeagueHourRotation.Window(reservation) : interval);
             if (gate is not null)
             {
                 if (!await WaitForRotationAsync(id, resume?.Id, gate, windowEnd, clock, token)) continue;
@@ -171,7 +171,7 @@ internal static class LocalLeagueRun
             var first = earliest > state.Slot ? earliest : state.Slot;
             return first > now ? first : now;
         }
-        if (state.Slot >= earliest && state.Slot + LeagueHourRotation.Window > now) return state.Slot;
+        if (state.Slot >= earliest && state.Slot + LeagueHourRotation.Window(reservation) > now) return state.Slot;
         return LeagueHourRotation.NextSlot(reservation, (earliest > now ? earliest : now).ToOffset(now.Offset));
     }
 

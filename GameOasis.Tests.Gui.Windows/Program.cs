@@ -191,7 +191,8 @@ internal static class Program
             var catalog = new LocalApplicationCatalog(Path.Combine(temporary.FullName, "local-applications.local.json"));
             var manifest = new LocalApplicationManifest(1, "fixture.play-room", "Fixture", "Fixture", Path.GetFileName(assembly))
             {
-                LocalLeague = new("Fixture", "Fixture game", "fixture-protocol", "One", "Two", 12, ProvidesEngineProtocolCheck: true),
+                LocalLeague = new("Fixture", "Fixture game", "fixture-protocol", "One", "Two", 12, ProvidesEngineProtocolCheck: true)
+                { HourlyWindowMinutes = 7 },
                 PlayRoomHosts = [new("fixture.game", PlayRoomIds.Review)],
             };
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, LocalApplicationRequest.Json));
@@ -204,13 +205,29 @@ internal static class Program
                 $"An explicit registered host must receive the common launch request and acknowledge readiness. {result.Status}: {result.ErrorCode} {result.Message} {result.Diagnostic}");
             Require(PlayRoomHostRegistry.ReadLeagueServices(out _).Any(service => service.Game == manifest.LocalLeague && service.Executable == assembly),
                 "League provider discovery must accept an independent registered service.");
+            Require(LeagueHourRotation.ResolveStartMinute("Fixture", null) == 12,
+                "A reservation without a start minute can use the registered competition's declaration.");
             var checkedProtocol = LocalApplicationEngineProtocolService.CheckAsync(assembly, "fixture-protocol",
                 new(assembly, temporary.FullName, "fixture argument"), TimeSpan.FromSeconds(5), CancellationToken.None).GetAwaiter().GetResult();
             Require(checkedProtocol.Confirmed && checkedProtocol.Message == "fixture result",
                 "The registered play room can independently check a protocol unknown to the lobby.");
             catalog.Remove(manifest.Id);
+            Require(LeagueHourRotation.ResolveStartMinute("Fixture", null) is null,
+                "Removing the provider must remove the implicit start minute for its competition.");
             var missing = launcher.LaunchAsync(request).GetAwaiter().GetResult();
             Require(missing.ErrorCode == "play-room-host-not-registered", "Removing the app must remove its launch route without restarting the Lobby.");
+
+            foreach (var invalidWindow in new[] { 0, 61 })
+            {
+                var invalid = manifest with { LocalLeague = manifest.LocalLeague! with { HourlyWindowMinutes = invalidWindow } };
+                File.WriteAllText(manifestPath, JsonSerializer.Serialize(invalid, LocalApplicationRequest.Json));
+                try
+                {
+                    LocalApplicationManifest.Read(manifestPath);
+                    throw new InvalidOperationException("The manifest accepted an invalid hourly window.");
+                }
+                catch (FormatException) { }
+            }
         }
         finally
         {

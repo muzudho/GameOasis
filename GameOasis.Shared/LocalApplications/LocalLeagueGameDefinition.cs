@@ -7,6 +7,11 @@ public sealed record LocalLeagueGameDefinition(string GameKey, string DisplayNam
     string FirstPlayer, string SecondPlayer, int? HourlyStartMinute = null, string? ProtocolLabel = null,
     bool ProvidesEngineProtocolCheck = false)
 {
+    public const int DefaultHourlyWindowMinutes = 15;
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? HourlyWindowMinutes { get; init; }
+
     public static bool IsValidGameKey(string? key) => key is { Length: > 0 and <= 80 } && key.All(char.IsAsciiLetterOrDigit);
 
     internal bool IsValid => IsValidGameKey(GameKey) && IsLabel(DisplayName) &&
@@ -14,6 +19,7 @@ public sealed record LocalLeagueGameDefinition(string GameKey, string DisplayNam
         (ProvidesEngineProtocolCheck || EngineProtocolProbe.Protocols.Contains(EngineProtocol, StringComparer.Ordinal)) &&
         IsLabel(FirstPlayer) && IsLabel(SecondPlayer) &&
         (HourlyStartMinute is null or >= 0 and <= 59) &&
+        (HourlyWindowMinutes is null || HourlyStartMinute is not null && HourlyWindowMinutes is >= 1 and <= 60) &&
         (ProtocolLabel is null || IsLabel(ProtocolLabel));
 
     private static bool IsLabel(string? value) => !string.IsNullOrWhiteSpace(value) &&

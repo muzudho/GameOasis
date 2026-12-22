@@ -1,6 +1,8 @@
 namespace KifuwarabeGo2026.GameOasis.Gui;
 
 using System.Linq;
+using System.IO;
+using System.Text.Json;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Windows;
 using global::GameOasis.Shared.LocalApplications;
 
@@ -11,10 +13,16 @@ internal static class LegacyLocalLeagueGames
     [
         .. PlayRoomHostRegistry.ReadBundledLeagueServices().Select(service =>
             service.Game with { ProvidesEngineProtocolCheck = false }),
-        new("Shogi", "将棋", "usi", "先手", "後手", 15),
-        new("Renju", "連珠", "renju-json-v1", "黒", "白", 30, "renju-json-v1"),
-        new("Chess", "チェス", "uci", "白", "黒", 45),
+        .. ReadCompatibilityDefinitions(),
     ];
 
     internal static LocalLeagueGameDefinition? Find(string? key) => Definitions.FirstOrDefault(game => game.GameKey == key);
+
+    private static LocalLeagueGameDefinition[] ReadCompatibilityDefinitions()
+    {
+        using var stream = typeof(LegacyLocalLeagueGames).Assembly.GetManifestResourceStream("GameOasis.LegacyLocalLeagueGames.json")
+            ?? throw new InvalidDataException("Missing legacy league compatibility definitions.");
+        return JsonSerializer.Deserialize<LocalLeagueGameDefinition[]>(stream, LocalApplicationRequest.Json)
+            ?? throw new InvalidDataException("Invalid legacy league compatibility definitions.");
+    }
 }

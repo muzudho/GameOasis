@@ -67,7 +67,7 @@ internal sealed class LocalLeagueWindow : Game
     private readonly Dictionary<int, LeagueOutcome> outcomes = [];
     private readonly Button[] intervalChoices = Intervals.Select((minutes, index) =>
         new Button(new Rectangle(1284, 357 + index * 46, 210, 46),
-            minutes == HourlyRotation ? "毎時の15分枠" : $"{minutes} 分間隔", .41f)).ToArray();
+            minutes == HourlyRotation ? "毎時の開始枠" : $"{minutes} 分間隔", .41f)).ToArray();
 
     private readonly Button close = new(new(1524, 126, 220, 52), "CLOSE", .36f);
     private readonly Button create = new(new(176, 220, 280, 54), "リーグを作成する", .42f);
@@ -254,6 +254,9 @@ internal sealed class LocalLeagueWindow : Game
         gamePrev.IsEnabled = idle && gamePage > 0;
         gameNext.IsEnabled = idle && (gamePage + 1) * GamePageSize < providers.Length;
         intervalChoices[^1].IsEnabled = provider?.Game.HourlyStartMinute is not null;
+        intervalChoices[^1].Label = provider is { } selectedProvider
+            ? $"毎時の{selectedProvider.Game.HourlyWindowMinutes ?? LocalLeagueGameDefinition.DefaultHourlyWindowMinutes}分枠"
+            : "毎時の開始枠";
         pairing.IsEnabled = interval.IsEnabled = idle;
         jitter.IsEnabled = idle && intervalMinutes != HourlyRotation;
         interval.Label = intervalMinutes == HourlyRotation && provider is { } game
@@ -600,7 +603,11 @@ internal sealed class LocalLeagueWindow : Game
             game.Game.GameKey, game.Game.DisplayName, players.Select(player => player.Player).ToArray(), reverse,
             rotatingHour ? LeagueHourRotation.Interval : TimeSpan.FromMinutes(intervalMinutes),
             TimeSpan.FromSeconds(jitterSeconds), DateTimeOffset.UtcNow, rotatingHour)
-        { HourlyStartMinute = rotatingHour ? game.Game.HourlyStartMinute : null };
+        {
+            HourlyStartMinute = rotatingHour ? game.Game.HourlyStartMinute : null,
+            HourlyWindowMinutes = rotatingHour
+                ? game.Game.HourlyWindowMinutes ?? LocalLeagueGameDefinition.DefaultHourlyWindowMinutes : null,
+        };
         try
         {
             LeagueEventStore.Save(reservation);

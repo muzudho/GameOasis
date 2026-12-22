@@ -17,6 +17,7 @@
     <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.Shared.Gui" />
     <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.InstallerGui" />
     <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.InstallerGui.Presentation" />
+    <UiFontSourceFile Include="$(MSBuildProjectDirectory)/../GameOasis.Gui.Windows/Compatibility/legacy-local-league-games.json" />
   </ItemGroup>
   <Target Name="CheckUiFontCoverage" BeforeTargets="PrepareForBuild"
           Condition="'$(DesignTimeBuild)' != 'true'">
@@ -25,7 +26,7 @@
       <UiFontDotnet Condition="'$(UiFontDotnet)' == ''">dotnet</UiFontDotnet>
       <UiFontCoverageArgument Condition="'$(UpdateUiFontCoverage)' == 'true'">--update</UiFontCoverageArgument>
     </PropertyGroup>
-    <Exec Command="&quot;$(UiFontDotnet)&quot; run --project &quot;$(MSBuildProjectDirectory)/../tools/UiFontCoverage/UiFontCoverage.csproj&quot; --no-launch-profile --configuration &quot;$(Configuration)&quot; -- &quot;$(UiFontDefinition)&quot; @(UiFontSourceDirectory->'&quot;%(FullPath)&quot;', ' ') $(UiFontCoverageArgument)"
+    <Exec Command="&quot;$(UiFontDotnet)&quot; run --project &quot;$(MSBuildProjectDirectory)/../tools/UiFontCoverage/UiFontCoverage.csproj&quot; --no-launch-profile --configuration &quot;$(Configuration)&quot; -- &quot;$(UiFontDefinition)&quot; @(UiFontSourceDirectory->'&quot;%(FullPath)&quot;', ' ') @(UiFontSourceFile->'&quot;%(FullPath)&quot;', ' ') $(UiFontCoverageArgument)"
           WorkingDirectory="$(MSBuildProjectDirectory)/.." UseUtf8Encoding="Always" StdOutEncoding="utf-8" StdErrEncoding="utf-8" />
   </Target>
   <ItemGroup>

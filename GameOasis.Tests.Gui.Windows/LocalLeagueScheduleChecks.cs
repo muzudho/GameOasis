@@ -53,8 +53,20 @@ internal static class LocalLeagueScheduleChecks
             LeagueEventStore.Save(additional);
             Check(LeagueEventStore.Read(additional.Id).GameKey == "Fixture", "a declared new game can schedule a normal league");
             var additionalRotating = additional with { SchemaVersion = LeagueReservation.RotatingVersion, RotatingHour = true,
-                Interval = LeagueHourRotation.Interval, HourlyStartMinute = 12 };
+                Interval = LeagueHourRotation.Interval, HourlyStartMinute = 12, HourlyWindowMinutes = 7 };
             LeagueEventStore.Save(additionalRotating);
+            var savedWindow = LeagueEventStore.Read(additionalRotating.Id);
+            Check(LeagueHourRotation.Window(savedWindow) == TimeSpan.FromMinutes(7),
+                "A new game's declared window duration survives reservation storage.");
+            Check(LeagueHourRotation.Window(savedWindow with { HourlyWindowMinutes = null }) == TimeSpan.FromMinutes(15),
+                "Existing reservations retain the default fifteen-minute window.");
+            var firstSlot = origin.AddMinutes(12);
+            var waiting = new LeagueEventStatus(firstSlot, firstSlot, LeagueEventPhase.Waiting, 0, 0, null, []);
+            var repetition = new LeagueRepetition(origin, 0);
+            Check(LocalLeagueRun.NextRoundStart(savedWindow, waiting, repetition, null, firstSlot.AddMinutes(6)) == firstSlot,
+                "A new round can resume within the declared window.");
+            Check(LocalLeagueRun.NextRoundStart(savedWindow, waiting, repetition, null, firstSlot.AddMinutes(7)) == firstSlot.AddHours(1),
+                "A new round must wait for the next hour when the declared window has expired.");
             LeagueEventStore.SystemSuspend(additional.Id, discard: false);
             Check(LeagueEventStore.Listed().Single().CanResume && !LeagueEventStore.IsRequested(additional.Id),
                 "Application shutdown suspends the saved league without deleting it");

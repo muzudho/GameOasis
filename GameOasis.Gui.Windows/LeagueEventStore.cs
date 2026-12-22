@@ -16,6 +16,7 @@ internal sealed record LeagueReservation(int SchemaVersion, Guid Id, string Exec
     internal const int Version = 1;
     internal const int RotatingVersion = 2;
     public int? HourlyStartMinute { get; init; }
+    public int? HourlyWindowMinutes { get; init; }
 }
 
 internal sealed record LeagueCompletedGame(int Number, LeagueGameResult Result);
@@ -196,6 +197,8 @@ internal static class LeagueEventStore
             reservation.Interval <= TimeSpan.Zero || reservation.Interval > TimeSpan.FromHours(24) ||
             reservation.Jitter < TimeSpan.Zero || reservation.Jitter >= reservation.Interval / 2 ||
             reservation.HourlyStartMinute is < 0 or > 59 ||
+            reservation.HourlyWindowMinutes is < 1 or > 60 ||
+            reservation.HourlyWindowMinutes is not null && !reservation.RotatingHour ||
             reservation.RotatingHour && (reservation.Interval != TimeSpan.FromHours(1) || reservation.Jitter != TimeSpan.Zero ||
                 LeagueHourRotation.ResolveStartMinute(reservation.GameKey, reservation.HourlyStartMinute) is null))
             throw new InvalidDataException("ローカルリーグの予約ファイルが不正です。");

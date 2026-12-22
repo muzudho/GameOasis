@@ -64,7 +64,8 @@ JSON は LocalApplications/Sessions/<ロビーID>/<要求ID>.local.json に置�
     "providesEngineProtocolCheck": true,
     "firstPlayer": "白",
     "secondPlayer": "黒",
-    "hourlyStartMinute": 10
+    "hourlyStartMinute": 10,
+    "hourlyWindowMinutes": 20
   }
 }
 ```
@@ -72,11 +73,11 @@ JSON は LocalApplications/Sessions/<ロビーID>/<要求ID>.local.json に置�
 - `gameKey` は競技・予約・棋譜フォルダーを識別する安定した半角英数字（1〜80文字）。既存の識別子は変更しない。
 - `displayName` はリーグ設定画面・イベントスケジュールに表示する競技名。`firstPlayer`、`secondPlayer` は対局順と勝者を表示するときの呼称。
 - `engineProtocol` はエンジンの通信規約を識別する小文字の半角英数字とハイフン（1〜80文字）。任意の `protocolLabel` で表示用ラベルを指定できる。`providesEngineProtocolCheck` が `true` のとき、プレイルームが通信規約の確認を担当する。旧パッケージは共有の `gtp`、`usi`、`renju-json-v1`、`uci` の確認処理を利用できる。
-- `hourlyStartMinute` は任意の0〜59の整数。指定した場合は毎時その分から15分間の枠を選択できる。通常の間隔指定はすべての競技で利用できる。予約には選択した開始分を保存する。
+- `hourlyStartMinute` は任意の0〜59の整数。指定した場合は毎時その分からの開始枠を選択できる。`hourlyWindowMinutes` は開始分を指定した場合に使える任意の1〜60の整数で、省略時は15分。通常の間隔指定はすべての競技で利用できる。予約には開始分と枠の長さを保存するため、アプリの更新後も作成時の設定を維持できる。
 
 登録したアプリの `executable` は `--game-oasis-league-match <要求JSONの絶対パス>` を受け付ける。共有の `GameOasis.Shared.LocalApplications.LeagueGameRequest`、`LeagueGameResult`、`LocalLeague.RunMatch` が、対局要求、結果の書き出し、停止通知の契約を提供する。`First` と `Second` はマニフェストで宣言した側の順序で渡る。対局のルール、エンジン操作、棋譜出力は各アプリで実装する。ロビーは登録を読み直して競技を一覧に追加する。
 
-既存の `localLeagueGame` だけを持つ4競技の旧パッケージと旧予約には互換定義を使用する。新しいパッケージは `localLeague` を宣言する。従来の Game Oasis にも対応する場合は `localLeagueGame` に同じ `gameKey` を併記できる。同梱の OasisGo は同じ定義型を使用して登録する。
+既存の `localLeagueGame` だけを持つ旧パッケージと旧予約には互換定義を使用する。互換定義は `GameOasis.Gui.Windows/Compatibility/legacy-local-league-games.json` と同梱プレイルームの登録から読み込む。新しいパッケージは `localLeague` を宣言する。従来の Game Oasis にも対応する場合は `localLeagueGame` に同じ `gameKey` を併記できる。同梱の OasisGo は同じ定義型を使用して登録する。開始枠の長さを持たない旧予約は15分間の枠を使用する。
 
 ### エンジンプロトコル確認サービス
 

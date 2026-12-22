@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 Console.OutputEncoding = new UTF8Encoding(false);
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: UiFontCoverage <spritefont> <source directory> ... [--update]");
+    Console.Error.WriteLine("Usage: UiFontCoverage <spritefont> <source directory or file> ... [--update]");
     return 2;
 }
 
@@ -18,7 +18,9 @@ var uses = new SortedDictionary<Rune, (string File, int Line)>();
 var parseOptions = new CSharpParseOptions(LanguageVersion.Preview);
 foreach (var root in args.Skip(1).Where(arg => arg != "--update"))
 {
-    foreach (var path in EnumerateSources(Path.GetFullPath(root)))
+    var source = Path.GetFullPath(root);
+    IEnumerable<string> paths = File.Exists(source) ? [source] : EnumerateSources(source);
+    foreach (var path in paths)
     {
         if (Path.GetExtension(path) == ".cs")
         {

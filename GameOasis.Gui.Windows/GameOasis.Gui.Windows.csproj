@@ -42,6 +42,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="KifuwarabeGo2026.Tests.GameOasis.Gui.Windows" />
+    <EmbeddedResource Include="Compatibility/legacy-local-league-games.json" LogicalName="GameOasis.LegacyLocalLeagueGames.json" />
   </ItemGroup>
   <ItemGroup><PackageReference Include="StationeryUI.Windows" Version="0.1.0" /></ItemGroup>
   <Import Project="$(OasisGoRoot)Compatibility/GameOasis.Gui.Windows/OasisGo.Windows.targets" Condition="Exists('$(OasisGoRoot)Compatibility/GameOasis.Gui.Windows/OasisGo.Windows.targets')" />

@@ -1,0 +1,27 @@
+[
+  {
+    "gameKey": "Shogi",
+    "displayName": "将棋",
+    "engineProtocol": "usi",
+    "firstPlayer": "先手",
+    "secondPlayer": "後手",
+    "hourlyStartMinute": 15
+  },
+  {
+    "gameKey": "Renju",
+    "displayName": "連珠",
+    "engineProtocol": "renju-json-v1",
+    "firstPlayer": "黒",
+    "secondPlayer": "白",
+    "hourlyStartMinute": 30,
+    "protocolLabel": "renju-json-v1"
+  },
+  {
+    "gameKey": "Chess",
+    "displayName": "チェス",
+    "engineProtocol": "uci",
+    "firstPlayer": "白",
+    "secondPlayer": "黒",
+    "hourlyStartMinute": 45
+  }
+]

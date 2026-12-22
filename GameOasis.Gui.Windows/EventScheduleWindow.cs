@@ -461,7 +461,8 @@ internal sealed class EventScheduleWindow : Game
         if (item.RotatingHour)
         {
             var minute = LeagueHourRotation.StartMinute(item);
-            cadence = $"開始枠 毎時 {minute:00}–{minute + 15:00} 分";
+            var windowMinutes = LeagueHourRotation.Window(item).TotalMinutes;
+            cadence = $"開始枠 毎時 {minute:00} 分から {windowMinutes:0} 分間";
         }
         else if (item.Jitter > TimeSpan.Zero)
             cadence = $"ジッター ±{item.Jitter.TotalSeconds:0} 秒";

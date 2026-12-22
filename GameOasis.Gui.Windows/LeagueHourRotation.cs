@@ -1,14 +1,20 @@
 namespace KifuwarabeGo2026.GameOasis.Gui;
 
 using System;
+using System.Linq;
+using global::GameOasis.Shared.LocalApplications;
+using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Windows;
 
 internal static class LeagueHourRotation
 {
-    internal static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
     internal static readonly TimeSpan Interval = TimeSpan.FromHours(1);
 
     internal static int? ResolveStartMinute(string game, int? configuredMinute) =>
-        configuredMinute ?? LegacyLocalLeagueGames.Find(game)?.HourlyStartMinute;
+        configuredMinute ?? LegacyLocalLeagueGames.Find(game)?.HourlyStartMinute ??
+        PlayRoomHostRegistry.ReadLeagueServices(out _).FirstOrDefault(service => service.GameKey == game)?.Game.HourlyStartMinute;
+
+    internal static TimeSpan Window(LeagueReservation reservation) =>
+        TimeSpan.FromMinutes(reservation.HourlyWindowMinutes ?? LocalLeagueGameDefinition.DefaultHourlyWindowMinutes);
 
     internal static int StartMinute(LeagueReservation reservation) =>
         ResolveStartMinute(reservation.GameKey, reservation.HourlyStartMinute) ??
