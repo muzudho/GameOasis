@@ -2,6 +2,8 @@
   <PropertyGroup>
     <!-- Installer, GUI, Engine, and their current supporting projects share one release version. -->
     <OasisGoRoot Condition="'$(OasisGoRoot)' == ''">$(MSBuildThisFileDirectory)OasisGo/</OasisGoRoot>
+    <!-- Project references outside the solution use the same build configuration as their caller. -->
+    <ShouldUnsetParentConfigurationAndPlatform Condition="'$(ShouldUnsetParentConfigurationAndPlatform)' == ''">false</ShouldUnsetParentConfigurationAndPlatform>
     <Version>4.14.0</Version>
     <AssemblyVersion>4.14.0.0</AssemblyVersion>
     <FileVersion>4.14.0.0</FileVersion>
