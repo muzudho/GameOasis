@@ -11,8 +11,8 @@
 リポジトリー直下で対象ホストをビルドします。
 
 ```powershell
-dotnet build KifuwarabeGo2026.Reference.PlayRoomGui.BoardEditor.JsonLinesHost -c Release
-python Samples/External.PlayRoomClient/client.py --room board-editor --trace -- dotnet KifuwarabeGo2026.Reference.PlayRoomGui.BoardEditor.JsonLinesHost/bin/Release/net8.0/KifuwarabeGo2026.Reference.PlayRoomGui.BoardEditor.JsonLinesHost.dll
+dotnet build GameOasis.Reference.PlayRoomGui.BoardEditor.JsonLinesHost -c Release
+python Samples/External.PlayRoomClient/client.py --room board-editor --trace -- dotnet GameOasis.Reference.PlayRoomGui.BoardEditor.JsonLinesHost/bin/Release/net8.0/KifuwarabeGo2026.Reference.PlayRoomGui.BoardEditor.JsonLinesHost.dll
 ```
 
 Review / Matchはホスト名と `--room review` / `--room match` を変更します。Board Editorの `--discard` は編集後に破棄する例です。`--trace` は実際の送受信JSONをstderrへ表示します。正常終了は0、通信・ホスト・契約失敗は1です。
@@ -30,7 +30,7 @@ Review / Matchはホスト名と `--room review` / `--room match` を変更し�
 
 v1では列挙値は文字列でなく数値です。Board EditorのAdopted/Discarded/Closedは0/1/2、ReviewのPositionSelected/Closedは0/1、MatchのFinished/Closedは0/1、操作PlayPoint/Pass/Resignは0/1/2です。`playSpaceTypeId` は文字列ではなく `{"value":"…"}`、`ContractDocument.content` はJSONやSGFを格納した**文字列**です。
 
-[操作の仕様](../../KifuwarabeGo2026.PlayRoomGui.JsonLines/PROTOCOL.md) / [外部利用の実装計画](../../docs/Dev/Plans/ExternalPlayRoomIntegration.md)
+[操作の仕様](../../GameOasis.PlayRoomGui.JsonLines/PROTOCOL.md) / [外部利用の実装計画](../../docs/Dev/Plans/ExternalPlayRoomIntegration.md)
 
 ## 試験
 
@@ -41,9 +41,9 @@ python -m unittest discover -s Samples/External.PlayRoomClient -v
 これはタイムアウト、壊れた応答、ID不一致、途中終了、大量stderr、終了しないホストを検査します。公式ホストとの試験も実行する場合は、3つのホストを同じ発行先へpublishして指定します。
 
 ```powershell
-dotnet publish KifuwarabeGo2026.Reference.PlayRoomGui.BoardEditor.JsonLinesHost -c Release -o artifacts/playroom-hosts
-dotnet publish KifuwarabeGo2026.Reference.PlayRoomGui.Review.JsonLinesHost -c Release -o artifacts/playroom-hosts
-dotnet publish KifuwarabeGo2026.Reference.PlayRoomGui.Match.JsonLinesHost -c Release -o artifacts/playroom-hosts
+dotnet publish GameOasis.Reference.PlayRoomGui.BoardEditor.JsonLinesHost -c Release -o artifacts/playroom-hosts
+dotnet publish GameOasis.Reference.PlayRoomGui.Review.JsonLinesHost -c Release -o artifacts/playroom-hosts
+dotnet publish GameOasis.Reference.PlayRoomGui.Match.JsonLinesHost -c Release -o artifacts/playroom-hosts
 $env:PLAYROOM_HOST_DIRECTORY = (Resolve-Path artifacts/playroom-hosts).Path
 python -m unittest discover -s Samples/External.PlayRoomClient -v
 ```
@@ -55,7 +55,7 @@ python -m unittest discover -s Samples/External.PlayRoomClient -v
 `board_editor_host.py`はPythonだけで書いた、画面のない独立Board Editor参照実装です。標準入力の要求を読み、標準出力へ応答します。ゲームルールやSGFの意味解釈は行わず、局面文書のコピーを受け渡します。
 
 ```powershell
-dotnet run --project KifuwarabeGo2026.Tests.PlayRoomGui.JsonLines -c Release -- --external-board-editor python Samples/External.PlayRoomClient/board_editor_host.py
+dotnet run --project GameOasis.Tests.PlayRoomGui.JsonLines -c Release -- --external-board-editor python Samples/External.PlayRoomClient/board_editor_host.py
 ```
 
 公式.NETクライアントで採用・破棄と日本語文書の往復を検査します。外部呼出元と公式ホストの方向に加え、公式クライアントと外部ホストの方向でも同じ通信境界を使用できる最小例です。完成版ロビー・画面付きプレイルームの交換は後続段階です。

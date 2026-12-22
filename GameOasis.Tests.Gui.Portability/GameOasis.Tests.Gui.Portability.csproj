@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>KifuwarabeGo2026.Tests.GameOasis.Gui.Portability</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.Tests.GameOasis.Gui.Portability</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../GameOasis.Shared/GameOasis.Shared.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.FormalAdapter.Gtp\KifuwarabeGo2026.FormalAdapter.Gtp.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.FormalAdapter.Gtp.PlayerEngine\KifuwarabeGo2026.FormalAdapter.Gtp.PlayerEngine.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Protocol\OasisGo.Connectors.Cgos.Protocol.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.FormalAdapter.Sgf\KifuwarabeGo2026.FormalAdapter.Sgf.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayerEngine.Go.GtpExtensions\KifuwarabeGo2026.Reference.PlayerEngine.Go.GtpExtensions.csproj" />
+    <ProjectReference Include="..\GameOasis.Gui\GameOasis.Gui.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows\KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj" />
+    <ProjectReference Include="..\GameOasis.Concierge\GameOasis.Concierge.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayerEngine\KifuwarabeGo2026.Reference.PlayerEngine.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Host\OasisGo.Connectors.Cgos.Host.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(OasisGoRoot)Conformance\FormalAdapters\v1\**\*" Link="Vectors\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+<ItemGroup><ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj" /></ItemGroup>
+</Project>

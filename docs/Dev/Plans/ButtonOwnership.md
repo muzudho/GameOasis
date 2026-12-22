@@ -16,7 +16,7 @@
 ## 確認
 
 ```powershell
-rg -n --glob "*.cs" "ButtonBounds|Is[A-Za-z]+Hit" KifuwarabeGo2026.GameOasis.Gui
+rg -n --glob "*.cs" "ButtonBounds|Is[A-Za-z]+Hit" GameOasis.Gui
 dotnet build KifuwarabeGo2026.slnx --no-restore
 ```
 

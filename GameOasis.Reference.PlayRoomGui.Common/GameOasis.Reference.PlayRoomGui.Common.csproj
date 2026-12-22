@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>KifuwarabeGo2026.Reference.PlayRoomGui.Common</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.Reference.PlayRoomGui.Common</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOasis.Contracts\GameOasis.Contracts.csproj" />
+  </ItemGroup>
+</Project>

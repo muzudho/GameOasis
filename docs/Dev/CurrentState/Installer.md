@@ -19,6 +19,13 @@
 
 上記 `Installer.exe` の正式名は `KifuwarabeGo2026.Installer.exe` とする。
 
+## GitHub リポジトリー名の変更への対応
+
+- インストーラーによる Game Oasis の導入・更新と、ロビーからのインストーラー自身の更新は、`GameOasis.InstallerEngine/ReleaseRepositoryId.txt` の GitHub リポジトリー ID を使って最新版を取得する。
+- リリーススクリプトも同じ ID から現在の `owner/repo` を取得して公開先を指定する。同一リポジトリーの改名時は ID を変更する必要がない。
+- リポジトリー改名と配布ファイルの改名は独立した作業とする。既存のインストーラーが利用する ZIP ファイル名、SHA-256 ファイル名、起動ファイル名、設定保存先は互換性を維持する。
+- 改名前に ID 対応版のインストーラーへ更新する。旧版は GitHub の旧リポジトリー名へのリダイレクトに依存するため、旧名を再利用すると更新できなくなる可能性がある。
+
 ### 起動専用モード
 
 - `--launch-lobby` を追加し、通常時はインストーラーのウィンドウとMonoGameの描画ループを作らずロビーを起動して終了する。
@@ -44,13 +51,13 @@
 ## 実装結果と検証
 
 - 変更前・変更後とも、`dotnet build KifuwarabeGo2026.slnx -c Release` 相当の全体ビルドが警告0・エラー0。
-- `dotnet run --project KifuwarabeGo2026.Tests.InstallerEngine -c Release --no-build` — PASS。旧設定、現在版・直前版、更新と起動の排他、更新後の再試行、JSON Linesの正常・異常系を確認。
-- `dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Windows -c Release --no-build` — PASS。`.lnk` のターゲット・起動引数、繰り返し作成、旧標準リンクの移行、独自管理リンクの保護を確認。
-- `dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Portability -c Release --no-build` — PASS。
+- `dotnet run --project GameOasis.Tests.InstallerEngine -c Release --no-build` — PASS。旧設定、現在版・直前版、更新と起動の排他、更新後の再試行、JSON Linesの正常・異常系を確認。
+- `dotnet run --project GameOasis.Tests.Gui.Windows -c Release --no-build` — PASS。`.lnk` のターゲット・起動引数、繰り返し作成、旧標準リンクの移行、独自管理リンクの保護を確認。
+- `dotnet run --project GameOasis.Tests.Gui.Portability -c Release --no-build` — PASS。
 - InstallerGuiとJsonLinesHostを `artifacts/installer-smoke` へpublishし、旧名互換ファイルを同梱。ZIPへ圧縮して `artifacts/installer-extracted` に展開した。
-- `dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Windows -c Release -- --installer-package artifacts/installer-extracted 4.0.7` — PASS。展開した配布物の必須ファイルとバージョン検証。
-- `dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Windows -c Release -- --installer-upgrade artifacts/installer-smoke.zip 4.0.7` — PASS。GitHub応答をローカルfixtureへ置き換え、新規導入、旧Launcher名アセットへのフォールバック、旧名だけのCurrentからの更新、チェックサム不一致時の既存版維持、固定ショートカットの継続、旧インストーラー削除後のリンクを検査。実際の公開GitHubへの通信は行わない。
-- `dotnet run --project KifuwarabeGo2026.Tests.InstallerEngine -c Release --no-build -- --installer-entry-smoke artifacts/installer-extracted` — PASS。新旧両apphost、空白・日本語を含む保存先、管理画面Mutex取得中のロビー起動、現在版不在から直前版へのフォールバック、新旧環境変数の引き渡しを実プロセスで確認。
+- `dotnet run --project GameOasis.Tests.Gui.Windows -c Release -- --installer-package artifacts/installer-extracted 4.0.7` — PASS。展開した配布物の必須ファイルとバージョン検証。
+- `dotnet run --project GameOasis.Tests.Gui.Windows -c Release -- --installer-upgrade artifacts/installer-smoke.zip 4.0.7` — PASS。GitHub応答をローカルfixtureへ置き換え、新規導入、旧Launcher名アセットへのフォールバック、旧名だけのCurrentからの更新、チェックサム不一致時の既存版維持、固定ショートカットの継続、旧インストーラー削除後のリンクを検査。実際の公開GitHubへの通信は行わない。
+- `dotnet run --project GameOasis.Tests.InstallerEngine -c Release --no-build -- --installer-entry-smoke artifacts/installer-extracted` — PASS。新旧両apphost、空白・日本語を含む保存先、管理画面Mutex取得中のロビー起動、現在版不在から直前版へのフォールバック、新旧環境変数の引き渡しを実プロセスで確認。
 - Windows実画面: Installer／Lobbyの起動とボタン表示を撮影。隔離パッケージで［START LOBBY］→実ロビー→［インストーラーを起動］を操作し、ロビーが閉じて既存の管理画面へ戻ることを確認。画像は `artifacts/installer-ui/installer.png` と `lobby.png`。実行時に用いた補助スクリプトも同じartifacts配下にあり、配布対象ではない。
 - 検査中に、未設定の特殊フォルダーで起動できない問題と、アイコン未設定の旧ショートカットを移行できない問題を見つけて修正し、再検査した。
 - リリーススクリプトのPowerShell構文検査、文書リンク検査、差分検査を実施。GitHubへの公開や実ユーザーの導入先の更新は行っていない。

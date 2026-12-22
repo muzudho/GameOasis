@@ -29,7 +29,7 @@ dotnet --version
 共通GUIがWindows APIなしでコンパイルできることは、次のコマンドで確認できます。
 
 ```powershell
-dotnet build KifuwarabeGo2026.GameOasis.Gui\KifuwarabeGo2026.GameOasis.Gui.csproj
+dotnet build GameOasis.Gui\GameOasis.Gui.csproj
 dotnet run --project KifuwarabeGo2026.GameOasis.Gui.PortabilitySmoke\KifuwarabeGo2026.GameOasis.Gui.PortabilitySmoke.csproj
 ```
 
@@ -67,7 +67,7 @@ CIは.NET SDK `10.0.302` を明示的に導入します。`global.json`にも同
 
 ### 共通GUI
 
-`KifuwarabeGo2026.GameOasis.Gui/KifuwarabeGo2026.GameOasis.Gui.csproj`
+`GameOasis.Gui/GameOasis.Gui.csproj`
 
 - MonoGameのゲーム本体
 - 画面表示と入力処理
@@ -77,7 +77,7 @@ CIは.NET SDK `10.0.302` を明示的に導入します。`global.json`にも同
 
 ### Windows起動プロジェクト
 
-`KifuwarabeGo2026.GameOasis.Gui.Windows/KifuwarabeGo2026.GameOasis.Gui.Windows.csproj`
+`GameOasis.Gui.Windows/GameOasis.Gui.Windows.csproj`
 
 - Windows用エントリーポイント
 - WinFormsのダイアログ
@@ -102,7 +102,7 @@ Windows版のプロジェクト名には `.Windows` が付きますが、利用�
 
 ゲーム本体はCoreにありますが、画像、フォント、効果音などのContentビルドは起動プロジェクトが担当します。
 
-Windowsプロジェクトは、既存の `KifuwarabeGo2026.GameOasis.Gui/Content` と `KifuwarabeGo2026.GameOasis.Gui/Content/Content.mgcb` を参照しています。新しいOS用プロジェクトでも同じ素材と定義を再利用し、実行時に `Content.RootDirectory = "Content"` から読める配置を維持してください。
+Windowsプロジェクトは、既存の `GameOasis.Gui/Content` と `GameOasis.Gui/Content/Content.mgcb` を参照しています。新しいOS用プロジェクトでも同じ素材と定義を再利用し、実行時に `Content.RootDirectory = "Content"` から読める配置を維持してください。
 
 フォント、音声、画像形式の対応状況は対象OSで確認が必要です。
 

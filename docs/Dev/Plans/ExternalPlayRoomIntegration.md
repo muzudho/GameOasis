@@ -60,4 +60,4 @@ Matchの開始・操作・終了・異常終了を通した後、Board Editor、
 
 - [独立交換を含む長期構想](IndependentComponents.md)
 - [プレイルームGUI実装ガイド](../SDK/プレイルームGUI実装ガイド.md)
-- [既存JSON Lines仕様](../../../KifuwarabeGo2026.PlayRoomGui.JsonLines/PROTOCOL.md)
+- [既存JSON Lines仕様](../../../GameOasis.PlayRoomGui.JsonLines/PROTOCOL.md)

@@ -5,7 +5,7 @@
 ## 前提
 
 - 現在の正式対応OSと配布物はWindowsである。
-- 共通GUIは `KifuwarabeGo2026.GameOasis.Gui`、Windows実装は `KifuwarabeGo2026.GameOasis.Gui.Windows` に分離済みである。
+- 共通GUIは `GameOasis.Gui`、Windows実装は `GameOasis.Gui.Windows` に分離済みである。
 - `KifuwarabeGo2026.GameOasis.Gui.PortabilitySmoke` は移植用の最小構成例として利用できる。
 
 ## 元の検討経緯

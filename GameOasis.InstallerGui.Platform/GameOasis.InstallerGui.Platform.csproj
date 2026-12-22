@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>KifuwarabeGo2026.InstallerGui.Platform</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.InstallerGui.Platform</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOasis.InstallerEngine.Platform\GameOasis.InstallerEngine.Platform.csproj" />
+    <ProjectReference Include="..\GameOasis.InstallerEngine\GameOasis.InstallerEngine.csproj" />
+  </ItemGroup>
+</Project>

@@ -21,7 +21,7 @@
 
 ## 詳細の正本
 
-- [Lobby GUI](../../../KifuwarabeGo2026.LobbyGui/README.md)
+- [Lobby GUI](../../../GameOasis.LobbyGui/README.md)
 - [囲碁Play Room GUI](../../../KifuwarabeGo2026.Reference.PlayRoomGui.Go/README.md)
 - [囲碁Play Room Engine](../../../KifuwarabeGo2026.Reference.PlayRoomEngine.Go/README.md)
 - [用語と公開境界](GameOasisTerminology.md)

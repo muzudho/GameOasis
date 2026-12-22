@@ -19,13 +19,13 @@ exeをダウンロードして使う方は、[利用者向けREADME](./README.md
 
 | プロジェクト | 役割 |
 | --- | --- |
-| `KifuwarabeGo2026.GameOasis.Gui` | OS非依存のGUI Core |
-| `KifuwarabeGo2026.GameOasis.Gui.Windows` | Windows起動部分とWindows固有サービス |
+| `GameOasis.Gui` | OS非依存のGUI Core |
+| `GameOasis.Gui.Windows` | Windows起動部分とWindows固有サービス |
 | `KifuwarabeGo2026.Engine` | GTP思考エンジン |
 | `KifuwarabeGo2026.Shared` | GUIとEngineの共有コード |
 | `KifuwarabeGo2026.Reference.Communication.Cgos.Host` | CGOS通信コンポーネント |
-| `KifuwarabeGo2026.Tests.GameOasis.Gui.Portability` | OS非依存部分の回帰検査 |
-| `KifuwarabeGo2026.Tests.GameOasis.Gui.Windows` | Windows固有部分の回帰検査 |
+| `GameOasis.Tests.Gui.Portability` | OS非依存部分の回帰検査 |
+| `GameOasis.Tests.Gui.Windows` | Windows固有部分の回帰検査 |
 
 ## リポジトリーの取得
 
@@ -45,7 +45,7 @@ dotnet build KifuwarabeGo2026.slnx
 ## GUIを開発実行する
 
 ```powershell
-dotnet run --project KifuwarabeGo2026.GameOasis.Gui.Windows\KifuwarabeGo2026.GameOasis.Gui.Windows.csproj
+dotnet run --project GameOasis.Gui.Windows\GameOasis.Gui.Windows.csproj
 ```
 
 ## GTPエンジンを確認する
@@ -58,14 +58,14 @@ dotnet run --project KifuwarabeGo2026.GameOasis.Gui.Windows\KifuwarabeGo2026.Gam
 ## スモークテスト
 
 ```powershell
-dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Portability\KifuwarabeGo2026.Tests.GameOasis.Gui.Portability.csproj
-dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Windows\KifuwarabeGo2026.Tests.GameOasis.Gui.Windows.csproj
+dotnet run --project GameOasis.Tests.Gui.Portability\GameOasis.Tests.Gui.Portability.csproj
+dotnet run --project GameOasis.Tests.Gui.Windows\GameOasis.Tests.Gui.Windows.csproj
 ```
 
 ## リリースビルド
 
 ```powershell
-dotnet publish KifuwarabeGo2026.GameOasis.Gui.Windows\KifuwarabeGo2026.GameOasis.Gui.Windows.csproj -c Release -r win-x64 --self-contained false
+dotnet publish GameOasis.Gui.Windows\GameOasis.Gui.Windows.csproj -c Release -r win-x64 --self-contained false
 dotnet publish OasisGo\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj -c Release -r win-x64 --self-contained false
 ```
 

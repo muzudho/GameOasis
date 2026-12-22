@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>KifuwarabeGo2026.GameOasis.Gui</AssemblyName>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>KifuwarabeGo2026.GameOasis.Gui</RootNamespace>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <TieredCompilation>false</TieredCompilation>
+    <UiFontDefinition>$(MSBuildProjectDirectory)/Content/Fonts/Ui.spritefont</UiFontDefinition>
+  </PropertyGroup>
+  <ItemGroup>
+    <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.Gui" />
+    <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.Gui.Windows" />
+    <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.LobbyGui" />
+    <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.LobbyGui.MonoGame" />
+    <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.StationeryUI" />
+    <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.Shared.Gui" />
+    <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.InstallerGui" />
+    <UiFontSourceDirectory Include="$(MSBuildProjectDirectory)/../GameOasis.InstallerGui.Presentation" />
+  </ItemGroup>
+  <Target Name="CheckUiFontCoverage" BeforeTargets="PrepareForBuild"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <UiFontDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</UiFontDotnet>
+      <UiFontDotnet Condition="'$(UiFontDotnet)' == ''">dotnet</UiFontDotnet>
+      <UiFontCoverageArgument Condition="'$(UpdateUiFontCoverage)' == 'true'">--update</UiFontCoverageArgument>
+    </PropertyGroup>
+    <Exec Command="&quot;$(UiFontDotnet)&quot; run --project &quot;$(MSBuildProjectDirectory)/../tools/UiFontCoverage/UiFontCoverage.csproj&quot; --no-launch-profile --configuration &quot;$(Configuration)&quot; -- &quot;$(UiFontDefinition)&quot; @(UiFontSourceDirectory->'&quot;%(FullPath)&quot;', ' ') $(UiFontCoverageArgument)"
+          WorkingDirectory="$(MSBuildProjectDirectory)/.." UseUtf8Encoding="Always" StdOutEncoding="utf-8" StdErrEncoding="utf-8" />
+  </Target>
+  <ItemGroup>
+    <Compile Include="../GameOasis.Shared/GameRecords/RecordFolderReportWriter.cs" Link="Integration/RecordFolderReportWriter.cs" />
+    <Compile Remove="Docs\**" />
+    <EmbeddedResource Remove="Docs\**" />
+    <None Remove="Docs\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOasis.StationeryUI\GameOasis.StationeryUI.csproj" />
+    <ProjectReference Include="..\GameOasis.InstallerEngine\GameOasis.InstallerEngine.csproj" />
+    <ProjectReference Include="..\GameOasis.Concierge\GameOasis.Concierge.csproj" />
+    <ProjectReference Include="..\GameOasis.Application\GameOasis.Application.csproj" />
+    <ProjectReference Include="..\GameOasis.LobbyEngine\GameOasis.LobbyEngine.csproj" />
+    <ProjectReference Include="..\GameOasis.LobbyEngine.JsonLines\GameOasis.LobbyEngine.JsonLines.csproj" />
+    <ProjectReference Include="..\GameOasis.LobbyGui.MonoGame\GameOasis.LobbyGui.MonoGame.csproj" />
+    <ProjectReference Include="..\GameOasis.LobbyGui\GameOasis.LobbyGui.csproj" />
+    <ProjectReference Include="..\GameOasis.Reference.PlayRoomGui.Common\GameOasis.Reference.PlayRoomGui.Common.csproj" />
+  </ItemGroup>
+  <ItemGroup><ProjectReference Include="../GameOasis.Shared.Gui/GameOasis.Shared.Gui.csproj" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="UniversalForms/*.json" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../GameOasis.Shared/GameOasis.Shared.csproj" /></ItemGroup>
+  <Import Project="$(OasisGoRoot)Compatibility/GameOasis.Gui/OasisGo.Gui.targets" Condition="Exists('$(OasisGoRoot)Compatibility/GameOasis.Gui/OasisGo.Gui.targets')" />
+</Project>

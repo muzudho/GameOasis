@@ -62,7 +62,7 @@ $engineDraw = {
 }
 
 $brandDirectory = Join-Path $RepositoryRoot 'docs\Design\GameOasis-Hotel'
-$guiDirectory = Join-Path $RepositoryRoot 'KifuwarabeGo2026.GameOasis.Gui'
+$guiDirectory = Join-Path $RepositoryRoot 'GameOasis.Gui'
 Copy-Item -LiteralPath (Join-Path $brandDirectory 'Game-Oasis.ico') -Destination (Join-Path $guiDirectory 'GuiIcon.ico') -Force
 
 # MonoGame DesktopGL reads Icon.bmp from the entry assembly for the window icon.

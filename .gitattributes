@@ -70,6 +70,6 @@
 # Preserve the original bytes of the Game Oasis brand assets.
 /docs/Design/GameOasis-Hotel/*.png binary
 /docs/Design/GameOasis-Hotel/*.ico binary
-/KifuwarabeGo2026.GameOasis.Gui/Content/Brand/*.png binary
-/KifuwarabeGo2026.GameOasis.Gui/GuiIcon.ico binary
-/KifuwarabeGo2026.GameOasis.Gui/Icon.bmp binary
+/GameOasis.Gui/Content/Brand/*.png binary
+/GameOasis.Gui/GuiIcon.ico binary
+/GameOasis.Gui/Icon.bmp binary

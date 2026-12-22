@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>KifuwarabeGo2026.Installer</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.InstallerGui</RootNamespace>
+    <RollForward>Major</RollForward>
+    <ApplicationIcon>..\GameOasis.Gui\GuiIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
+    <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.*" />
+  </ItemGroup>
+  <ItemGroup>
+    <MonoGameContentReference Include="..\GameOasis.Gui\Content\Content.mgcb">
+      <Link>Content\Content.mgcb</Link>
+    </MonoGameContentReference>
+    <Content Include="$(ApplicationIcon)" Link="Game-Oasis.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\GameOasis.Gui\Icon.bmp" LogicalName="Icon.bmp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOasis.InstallerEngine\GameOasis.InstallerEngine.csproj" />
+    <ProjectReference Include="..\GameOasis.InstallerEngine.JsonLines\GameOasis.InstallerEngine.JsonLines.csproj" />
+    <ProjectReference Include="..\GameOasis.InstallerEngine.Platform\GameOasis.InstallerEngine.Platform.csproj" />
+    <ProjectReference Include="..\GameOasis.InstallerGui.Platform\GameOasis.InstallerGui.Platform.csproj" />
+    <ProjectReference Include="..\GameOasis.InstallerGui.Presentation\GameOasis.InstallerGui.Presentation.csproj" />
+    <ProjectReference Include="..\GameOasis.StationeryUI\GameOasis.StationeryUI.csproj" />
+  </ItemGroup>
+</Project>

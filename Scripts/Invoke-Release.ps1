@@ -117,28 +117,28 @@ $versionProjects = @(
     'OasisGo/OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj',
     'OasisGo/OasisGo.Connectors.Cgos.Gui/OasisGo.Connectors.Cgos.Gui.csproj',
     'OasisGo/OasisGo.Connectors.Cgos.Gui.Module/OasisGo.Connectors.Cgos.Gui.Module.csproj',
-    'KifuwarabeGo2026.InstallerGui\KifuwarabeGo2026.InstallerGui.csproj',
-    'KifuwarabeGo2026.InstallerGui.Platform\KifuwarabeGo2026.InstallerGui.Platform.csproj',
-    'KifuwarabeGo2026.InstallerGui.Presentation\KifuwarabeGo2026.InstallerGui.Presentation.csproj',
-    'KifuwarabeGo2026.InstallerEngine\KifuwarabeGo2026.InstallerEngine.csproj',
-    'KifuwarabeGo2026.InstallerEngine.Platform\KifuwarabeGo2026.InstallerEngine.Platform.csproj',
-    'KifuwarabeGo2026.InstallerEngine.JsonLines\KifuwarabeGo2026.InstallerEngine.JsonLines.csproj',
-    'KifuwarabeGo2026.InstallerEngine.JsonLinesHost\KifuwarabeGo2026.InstallerEngine.JsonLinesHost.csproj',
-    'KifuwarabeGo2026.LobbyEngine.JsonLines\KifuwarabeGo2026.LobbyEngine.JsonLines.csproj',
-    'KifuwarabeGo2026.LobbyEngine.JsonLinesHost\KifuwarabeGo2026.LobbyEngine.JsonLinesHost.csproj',
-    'KifuwarabeGo2026.PlayRoomGui.JsonLines\KifuwarabeGo2026.PlayRoomGui.JsonLines.csproj',
+    'GameOasis.InstallerGui\GameOasis.InstallerGui.csproj',
+    'GameOasis.InstallerGui.Platform\GameOasis.InstallerGui.Platform.csproj',
+    'GameOasis.InstallerGui.Presentation\GameOasis.InstallerGui.Presentation.csproj',
+    'GameOasis.InstallerEngine\GameOasis.InstallerEngine.csproj',
+    'GameOasis.InstallerEngine.Platform\GameOasis.InstallerEngine.Platform.csproj',
+    'GameOasis.InstallerEngine.JsonLines\GameOasis.InstallerEngine.JsonLines.csproj',
+    'GameOasis.InstallerEngine.JsonLinesHost\GameOasis.InstallerEngine.JsonLinesHost.csproj',
+    'GameOasis.LobbyEngine.JsonLines\GameOasis.LobbyEngine.JsonLines.csproj',
+    'GameOasis.LobbyEngine.JsonLinesHost\GameOasis.LobbyEngine.JsonLinesHost.csproj',
+    'GameOasis.PlayRoomGui.JsonLines\GameOasis.PlayRoomGui.JsonLines.csproj',
     'OasisGo/KifuwarabeGo2026.Reference.MatchRunner.Go\KifuwarabeGo2026.Reference.MatchRunner.Go.csproj',
-    'KifuwarabeGo2026.Reference.PlayRoomGui.BoardEditor.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomGui.BoardEditor.JsonLinesHost.csproj',
-    'KifuwarabeGo2026.Reference.PlayRoomGui.Review.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomGui.Review.JsonLinesHost.csproj',
-    'KifuwarabeGo2026.Reference.PlayRoomGui.Match.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomGui.Match.JsonLinesHost.csproj',
+    'GameOasis.Reference.PlayRoomGui.BoardEditor.JsonLinesHost\GameOasis.Reference.PlayRoomGui.BoardEditor.JsonLinesHost.csproj',
+    'GameOasis.Reference.PlayRoomGui.Review.JsonLinesHost\GameOasis.Reference.PlayRoomGui.Review.JsonLinesHost.csproj',
+    'GameOasis.Reference.PlayRoomGui.Match.JsonLinesHost\GameOasis.Reference.PlayRoomGui.Match.JsonLinesHost.csproj',
     'OasisGo/KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows\KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj',
-    'KifuwarabeGo2026.PlayRoomEngine.JsonLines\KifuwarabeGo2026.PlayRoomEngine.JsonLines.csproj',
+    'GameOasis.PlayRoomEngine.JsonLines\GameOasis.PlayRoomEngine.JsonLines.csproj',
     'OasisGo/KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost.csproj',
     'OasisGo/KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost.csproj',
-    'KifuwarabeGo2026.PlayRoomEngine.Conformance\KifuwarabeGo2026.PlayRoomEngine.Conformance.csproj',
+    'GameOasis.PlayRoomEngine.Conformance\GameOasis.PlayRoomEngine.Conformance.csproj',
     'Samples\External.PlayRoomEngine.Counter\External.PlayRoomEngine.Counter.csproj',
-    'KifuwarabeGo2026.GameOasis.Gui.Windows\KifuwarabeGo2026.GameOasis.Gui.Windows.csproj',
-    'KifuwarabeGo2026.GameOasis.Gui\KifuwarabeGo2026.GameOasis.Gui.csproj',
+    'GameOasis.Gui.Windows\GameOasis.Gui.Windows.csproj',
+    'GameOasis.Gui\GameOasis.Gui.csproj',
     'OasisGo/OasisGo.Connectors.Cgos.Protocol\OasisGo.Connectors.Cgos.Protocol.csproj',
     'OasisGo/KifuwarabeGo2026.FormalAdapter.Gtp\KifuwarabeGo2026.FormalAdapter.Gtp.csproj',
     'OasisGo/KifuwarabeGo2026.FormalAdapter.Sgf\KifuwarabeGo2026.FormalAdapter.Sgf.csproj',
@@ -147,7 +147,7 @@ $versionProjects = @(
     'OasisGo/KifuwarabeGo2026.FormalAdapter.Gtp.PlayerEngine\KifuwarabeGo2026.FormalAdapter.Gtp.PlayerEngine.csproj',
     'OasisGo/KifuwarabeGo2026.Reference.PlayerEngine\KifuwarabeGo2026.Reference.PlayerEngine.csproj',
     'OasisGo/KifuwarabeGo2026.Reference.PlayDomain.Go\KifuwarabeGo2026.Reference.PlayDomain.Go.csproj',
-    'KifuwarabeGo2026.StationeryUI\KifuwarabeGo2026.StationeryUI.csproj',
+    'GameOasis.StationeryUI\GameOasis.StationeryUI.csproj',
     'OasisGo/OasisGo.Connectors.Cgos.Host\OasisGo.Connectors.Cgos.Host.csproj'
 )
 $versionProjects | ForEach-Object { Assert-ProjectVersion -ProjectPath $_ }
@@ -168,8 +168,8 @@ if ($releaseNotesText -notmatch "(?m)^# (?:Game Oasis|Kifuwarabe Go 2026) v$([re
     throw "Release notes do not contain the expected v$Version title: $ReleaseNotes"
 }
 
-$launcherPublish = 'KifuwarabeGo2026.InstallerGui\bin\Release\net8.0\win-x64\publish'
-$guiPublish = 'KifuwarabeGo2026.GameOasis.Gui.Windows\bin\Release\net8.0-windows\win-x64\publish'
+$launcherPublish = 'GameOasis.InstallerGui\bin\Release\net8.0\win-x64\publish'
+$guiPublish = 'GameOasis.Gui.Windows\bin\Release\net8.0-windows\win-x64\publish'
 $enginePublish = 'OasisGo/KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\bin\Release\net8.0\win-x64\publish'
 if ($BuildArtifactsPath) {
     $launcherPublish = "out/release-v$Version/Installer/publish"
@@ -182,29 +182,29 @@ if (-not $SkipBuild) {
     Invoke-CheckedCommand -Command dotnet -Arguments @('build', 'KifuwarabeGo2026.slnx', '-c', 'Release')
 
     if (-not $SkipSmokeTests) {
-        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'KifuwarabeGo2026.Tests.InstallerEngine\KifuwarabeGo2026.Tests.InstallerEngine.csproj', '-c', 'Release', '--no-build')
-        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'KifuwarabeGo2026.Tests.GameOasis.Gui.Portability\KifuwarabeGo2026.Tests.GameOasis.Gui.Portability.csproj', '-c', 'Release', '--no-build')
-        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'KifuwarabeGo2026.Tests.GameOasis.Gui.Windows\KifuwarabeGo2026.Tests.GameOasis.Gui.Windows.csproj', '-c', 'Release', '--no-build')
-        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'KifuwarabeGo2026.Tests.PlayRoomGui.JsonLines\KifuwarabeGo2026.Tests.PlayRoomGui.JsonLines.csproj', '-c', 'Release', '--no-build')
+        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.InstallerEngine\GameOasis.Tests.InstallerEngine.csproj', '-c', 'Release', '--no-build')
+        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.Gui.Portability\GameOasis.Tests.Gui.Portability.csproj', '-c', 'Release', '--no-build')
+        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.Gui.Windows\GameOasis.Tests.Gui.Windows.csproj', '-c', 'Release', '--no-build')
+        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.PlayRoomGui.JsonLines\GameOasis.Tests.PlayRoomGui.JsonLines.csproj', '-c', 'Release', '--no-build')
         Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'OasisGo/KifuwarabeGo2026.Tests.Reference.MatchRunner.Go\KifuwarabeGo2026.Tests.Reference.MatchRunner.Go.csproj', '-c', 'Release', '--no-build')
-        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'KifuwarabeGo2026.Tests.PlayRoomEngine.JsonLines\KifuwarabeGo2026.Tests.PlayRoomEngine.JsonLines.csproj', '-c', 'Release', '--no-build')
-        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'KifuwarabeGo2026.PlayRoomEngine.Conformance\KifuwarabeGo2026.PlayRoomEngine.Conformance.csproj', '-c', 'Release', '--no-build')
+        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.PlayRoomEngine.JsonLines\GameOasis.Tests.PlayRoomEngine.JsonLines.csproj', '-c', 'Release', '--no-build')
+        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.PlayRoomEngine.Conformance\GameOasis.PlayRoomEngine.Conformance.csproj', '-c', 'Release', '--no-build')
     }
 
     Clear-PublishDirectory -LiteralPath $launcherPublish
     Clear-PublishDirectory -LiteralPath $guiPublish
     Clear-PublishDirectory -LiteralPath $enginePublish
 
-    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'KifuwarabeGo2026.InstallerGui\KifuwarabeGo2026.InstallerGui.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', $launcherPublish)
-    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'KifuwarabeGo2026.InstallerEngine.JsonLinesHost\KifuwarabeGo2026.InstallerEngine.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', $launcherPublish)
-    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'KifuwarabeGo2026.GameOasis.Gui.Windows\KifuwarabeGo2026.GameOasis.Gui.Windows.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', $guiPublish)
-    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'KifuwarabeGo2026.LobbyEngine.JsonLinesHost\KifuwarabeGo2026.LobbyEngine.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\LobbyEngine")
-    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'KifuwarabeGo2026.Reference.PlayRoomGui.BoardEditor.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomGui.BoardEditor.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\PlayRoom\BoardEditor")
-    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'KifuwarabeGo2026.Reference.PlayRoomGui.Review.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomGui.Review.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\PlayRoom\Review")
-    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'KifuwarabeGo2026.Reference.PlayRoomGui.Match.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomGui.Match.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\PlayRoom\Match")
+    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'GameOasis.InstallerGui\GameOasis.InstallerGui.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', $launcherPublish)
+    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'GameOasis.InstallerEngine.JsonLinesHost\GameOasis.InstallerEngine.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', $launcherPublish)
+    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'GameOasis.Gui.Windows\GameOasis.Gui.Windows.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', $guiPublish)
+    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'GameOasis.LobbyEngine.JsonLinesHost\GameOasis.LobbyEngine.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\LobbyEngine")
+    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'GameOasis.Reference.PlayRoomGui.BoardEditor.JsonLinesHost\GameOasis.Reference.PlayRoomGui.BoardEditor.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\PlayRoom\BoardEditor")
+    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'GameOasis.Reference.PlayRoomGui.Review.JsonLinesHost\GameOasis.Reference.PlayRoomGui.Review.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\PlayRoom\Review")
+    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'GameOasis.Reference.PlayRoomGui.Match.JsonLinesHost\GameOasis.Reference.PlayRoomGui.Match.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\PlayRoom\Match")
     Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'OasisGo/KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomEngine.Go.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\PlaySpace")
     Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'OasisGo/KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost\KifuwarabeGo2026.Reference.PlayRoomEngine.Ponnuki.JsonLinesHost.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\PlaySpace")
-    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'KifuwarabeGo2026.PlayRoomEngine.Conformance\KifuwarabeGo2026.PlayRoomEngine.Conformance.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\Conformance\ProtocolS")
+    Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'GameOasis.PlayRoomEngine.Conformance\GameOasis.PlayRoomEngine.Conformance.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\Conformance\ProtocolS")
     Invoke-CheckedCommand -Command dotnet -Arguments @('publish', 'Samples\External.PlayRoomEngine.Counter\External.PlayRoomEngine.Counter.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false', '-o', "$guiPublish\Tools\Conformance\ProtocolS\Samples\Counter")
     Copy-Item -LiteralPath 'Conformance\ProtocolS\v1' -Destination "$guiPublish\Tools\Conformance\ProtocolS\Vectors" -Recurse
     Copy-Item -Path 'OasisGo\Conformance\ProtocolS\v1\*.json' -Destination "$guiPublish\Tools\Conformance\ProtocolS\Vectors"
@@ -373,6 +373,16 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
 }
 Invoke-CheckedCommand -Command gh -Arguments @('auth', 'status')
 
+# Resolve the current repository name by the same stable ID used by the installer.
+$releaseRepositoryId = (Get-Content -Raw -LiteralPath (Join-Path $repositoryRoot 'GameOasis.InstallerEngine/ReleaseRepositoryId.txt')).Trim()
+if ($releaseRepositoryId -notmatch '^\d+$') {
+    throw 'Game Oasis release repository ID is invalid.'
+}
+$releaseRepository = (& gh api --hostname github.com "repositories/$releaseRepositoryId" --jq '.full_name')
+if ($LASTEXITCODE -ne 0 -or $releaseRepository -notmatch '^[^/\s]+/[^/\s]+$') {
+    throw "Unable to resolve Game Oasis release repository ID $releaseRepositoryId."
+}
+
 $branch = (git branch --show-current).Trim()
 $upstream = (git rev-parse --abbrev-ref --symbolic-full-name '@{u}').Trim()
 Invoke-CheckedCommand -Command git -Arguments @('fetch', '--quiet', 'origin', $branch)
@@ -399,7 +409,7 @@ try {
     # A missing release is the expected result. Windows PowerShell 5.1 turns
     # native stderr into an ErrorRecord when ErrorActionPreference is Stop.
     $ErrorActionPreference = 'SilentlyContinue'
-    gh release view $tag --repo muzudho/KifuwarabeGo2026 2>$null | Out-Null
+    gh release view $tag --repo "github.com/$releaseRepository" 2>$null | Out-Null
     $releaseExists = $LASTEXITCODE -eq 0
 }
 finally {
@@ -413,7 +423,7 @@ if ($Force -or $PSCmdlet.ShouldProcess("GitHub release $tag at $localCommit", 'C
     $releaseArguments = @(
         'release', 'create', $tag
     ) + $assets + @(
-        '--repo', 'muzudho/KifuwarabeGo2026',
+        '--repo', "github.com/$releaseRepository",
         '--target', $localCommit,
         '--title', "Game Oasis $tag",
         '--notes-file', $ReleaseNotes

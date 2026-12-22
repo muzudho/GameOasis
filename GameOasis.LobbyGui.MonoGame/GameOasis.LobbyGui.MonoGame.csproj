@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>KifuwarabeGo2026.LobbyGui.MonoGame</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.LobbyGui.MonoGame</RootNamespace>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
+    <ProjectReference Include="..\GameOasis.LobbyGui\GameOasis.LobbyGui.csproj" />
+    <ProjectReference Include="..\GameOasis.StationeryUI\GameOasis.StationeryUI.csproj" />
+  </ItemGroup>
+</Project>

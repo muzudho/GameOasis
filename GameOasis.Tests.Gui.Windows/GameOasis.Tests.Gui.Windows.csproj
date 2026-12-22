@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>KifuwarabeGo2026.Tests.GameOasis.Gui.Windows</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.Tests.GameOasis.Gui.Windows</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows\KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.FormalAdapter.Gtp\KifuwarabeGo2026.FormalAdapter.Gtp.csproj" />
+    <ProjectReference Include="$(OasisGoRoot)KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host\KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host.csproj" />
+    <ProjectReference Include="..\GameOasis.Gui.Windows\GameOasis.Gui.Windows.csproj" />
+  </ItemGroup>
+</Project>

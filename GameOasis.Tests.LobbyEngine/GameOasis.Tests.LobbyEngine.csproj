@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>KifuwarabeGo2026.Tests.LobbyEngine</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.Tests.LobbyEngine</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOasis.LobbyEngine\GameOasis.LobbyEngine.csproj" />
+    <ProjectReference Include="..\GameOasis.LobbyEngine.JsonLines\GameOasis.LobbyEngine.JsonLines.csproj" />
+    <ProjectReference Include="..\GameOasis.LobbyEngine.JsonLinesHost\GameOasis.LobbyEngine.JsonLinesHost.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+<ItemGroup><ProjectReference Include="$(OasisGoRoot)OasisGo.Connectors.Cgos.Application/OasisGo.Connectors.Cgos.Application.csproj" /></ItemGroup>
+</Project>

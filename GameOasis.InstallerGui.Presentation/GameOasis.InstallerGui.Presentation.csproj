@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>KifuwarabeGo2026.InstallerGui.Presentation</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.InstallerGui.Presentation</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOasis.InstallerEngine\GameOasis.InstallerEngine.csproj" />
+    <ProjectReference Include="..\GameOasis.StationeryUI\GameOasis.StationeryUI.csproj" />
+  </ItemGroup>
+</Project>

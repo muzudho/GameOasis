@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>KifuwarabeGo2026.LobbyEngine</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.LobbyEngine</RootNamespace>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOasis.Application\GameOasis.Application.csproj" />
+    <ProjectReference Include="..\GameOasis.Storage\GameOasis.Storage.csproj" />
+  </ItemGroup>
+</Project>

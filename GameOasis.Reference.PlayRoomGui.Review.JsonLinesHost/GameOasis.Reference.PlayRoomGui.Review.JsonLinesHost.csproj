@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>KifuwarabeGo2026.Reference.PlayRoomGui.Review.JsonLinesHost</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.Reference.PlayRoomGui.Review.JsonLinesHost</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOasis.Contracts\GameOasis.Contracts.csproj" />
+    <ProjectReference Include="..\GameOasis.PlayRoomGui.JsonLines\GameOasis.PlayRoomGui.JsonLines.csproj" />
+  </ItemGroup>
+</Project>

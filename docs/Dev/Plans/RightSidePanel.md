@@ -13,5 +13,5 @@
 
 - `RightSidePanel` がページの高水準描画メソッドを呼ばない。
 - 各ページが利用する右側パネルと操作部品を所有する。
-- `rg -n "DrawRightSidePanel|RightSidePanelContent" KifuwarabeGo2026.GameOasis.Gui -g "*.cs"` で意図しない橋渡しがない。
+- `rg -n "DrawRightSidePanel|RightSidePanelContent" GameOasis.Gui -g "*.cs"` で意図しない橋渡しがない。
 - ソリューション全体が警告 0、エラー 0 でビルドできる。

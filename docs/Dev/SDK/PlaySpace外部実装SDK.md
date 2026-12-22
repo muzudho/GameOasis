@@ -47,4 +47,4 @@ process start
 * [`ponnuki.json`](https://github.com/muzudho/OasisGo/blob/master/Conformance/ProtocolS/v1/ponnuki.json)
 * [`external-counter.json`](../../../Conformance/ProtocolS/v1/external-counter.json)
 
-JSON Linesの詳細は[`PROTOCOL.md`](../../../KifuwarabeGo2026.PlayRoomEngine.JsonLines/PROTOCOL.md)を参照してください。
+JSON Linesの詳細は[`PROTOCOL.md`](../../../GameOasis.PlayRoomEngine.JsonLines/PROTOCOL.md)を参照してください。

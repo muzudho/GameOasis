@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>KifuwarabeGo2026.Tests.InstallerEngine</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.Tests.InstallerEngine</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOasis.InstallerEngine\GameOasis.InstallerEngine.csproj" />
+    <ProjectReference Include="..\GameOasis.InstallerEngine.JsonLines\GameOasis.InstallerEngine.JsonLines.csproj" />
+    <ProjectReference Include="..\GameOasis.InstallerEngine.JsonLinesHost\GameOasis.InstallerEngine.JsonLinesHost.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\GameOasis.InstallerEngine.Platform\GameOasis.InstallerEngine.Platform.csproj" />
+  </ItemGroup>
+</Project>

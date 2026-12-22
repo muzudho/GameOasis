@@ -7,7 +7,7 @@
 1. リポジトリをフォークする。
 2. `KifuwarabeGo2026.GameOasis.Gui.PortabilitySmoke` を参考に、対象OS用の起動プロジェクトを作る。
 3. 例としてLinuxなら `KifuwarabeGo2026.GameOasis.Gui.Linux`、macOSなら `KifuwarabeGo2026.GameOasis.Gui.Mac` とする。
-4. 対象OS用プロジェクトから `KifuwarabeGo2026.GameOasis.Gui` を参照する。
+4. 対象OS用プロジェクトから `GameOasis.Gui` を参照する。
 5. `PortablePlatformServices` の無操作処理を、対象OSで動く実装へ一つずつ置き換える。
 6. Windowsプロジェクトを参考に、MonoGame Contentをビルドして実行場所の `Content` フォルダーへ配置する。
 7. タイトル画面から少しずつ起動確認を行い、利用できない機能は安全にキャンセルまたは案内表示する。
@@ -17,7 +17,7 @@
 
 ## 対象OSで実装する機能
 
-共通側の契約は `KifuwarabeGo2026.GameOasis.Gui/Application` にあります。
+共通側の契約は `GameOasis.Gui/Application` にあります。
 
 | インターフェース | 用途 | 未実装時の安全な動作 |
 |---|---|---|

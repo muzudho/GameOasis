@@ -7,8 +7,8 @@
     <AssemblyName>External.PlayRoomEngine.Counter</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\KifuwarabeGo2026.GameOasis.Contracts\KifuwarabeGo2026.GameOasis.Contracts.csproj" />
-    <ProjectReference Include="..\..\KifuwarabeGo2026.PlayRoomEngine.JsonLines\KifuwarabeGo2026.PlayRoomEngine.JsonLines.csproj" />
+    <ProjectReference Include="..\..\GameOasis.Contracts\GameOasis.Contracts.csproj" />
+    <ProjectReference Include="..\..\GameOasis.PlayRoomEngine.JsonLines\GameOasis.PlayRoomEngine.JsonLines.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Update="counter.playspace.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

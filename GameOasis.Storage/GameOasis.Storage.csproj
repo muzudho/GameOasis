@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>KifuwarabeGo2026.GameOasis.Storage</AssemblyName>
+    <RootNamespace>KifuwarabeGo2026.GameOasis.Storage</RootNamespace>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameOasis.Application\GameOasis.Application.csproj" />
+    <EmbeddedResource Include="LegacyConnectorUpdateSources.json" LogicalName="LegacyConnectorUpdateSources.json" />
+  </ItemGroup>
+</Project>

@@ -81,7 +81,7 @@ ZIPの安全展開、SHA-256、staging、状態遷移は共通処理とし、パ
 
 ### プロジェクト分割の発展形
 
-v4.1.0では既存構成を増やしすぎず、Windows実装を`KifuwarabeGo2026.GameOasis.Gui.Windows`の構成点から注入できます。ただし、OS固有クラスは`LauncherMaintenance/Windows`など明確な名前空間とフォルダーへ隔離します。
+v4.1.0では既存構成を増やしすぎず、Windows実装を`GameOasis.Gui.Windows`の構成点から注入できます。ただし、OS固有クラスは`LauncherMaintenance/Windows`など明確な名前空間とフォルダーへ隔離します。
 
 二つ目のOS実装へ着手する時点で、次のいずれかへ物理分割します。
 

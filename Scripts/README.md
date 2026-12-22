@@ -5,7 +5,7 @@
 Game Oasis のビルドは、GUI 関連の C# 文字列と UniversalForms の JSON を `Ui.spritefont` の収録範囲と照合します。`GOFONT001` が出たら対象の文言を確認し、必要な文字をリポジトリー直下で登録します。
 
 ```powershell
-dotnet msbuild KifuwarabeGo2026.GameOasis.Gui/KifuwarabeGo2026.GameOasis.Gui.csproj -t:CheckUiFontCoverage -p:UpdateUiFontCoverage=true
+dotnet msbuild GameOasis.Gui/GameOasis.Gui.csproj -t:CheckUiFontCoverage -p:UpdateUiFontCoverage=true
 ```
 
 ファイル名など実行時に初めて分かる文字列は、動的テキスト描画を使用します。

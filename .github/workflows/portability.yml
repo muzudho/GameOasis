@@ -32,22 +32,22 @@ jobs:
           dotnet-version: 10.0.302
 
       - name: Restore portability smoke
-        run: dotnet restore KifuwarabeGo2026.Tests.GameOasis.Gui.Portability/KifuwarabeGo2026.Tests.GameOasis.Gui.Portability.csproj
+        run: dotnet restore GameOasis.Tests.Gui.Portability/GameOasis.Tests.Gui.Portability.csproj
 
       - name: Build Core and portability smoke
-        run: dotnet build KifuwarabeGo2026.Tests.GameOasis.Gui.Portability/KifuwarabeGo2026.Tests.GameOasis.Gui.Portability.csproj --configuration Release --no-restore
+        run: dotnet build GameOasis.Tests.Gui.Portability/GameOasis.Tests.Gui.Portability.csproj --configuration Release --no-restore
 
       - name: Run portability checks
-        run: dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Portability/KifuwarabeGo2026.Tests.GameOasis.Gui.Portability.csproj --configuration Release --no-build
+        run: dotnet run --project GameOasis.Tests.Gui.Portability/GameOasis.Tests.Gui.Portability.csproj --configuration Release --no-build
 
       - name: Restore cross-platform launcher checks
-        run: dotnet restore KifuwarabeGo2026.Tests.InstallerEngine/KifuwarabeGo2026.Tests.InstallerEngine.csproj
+        run: dotnet restore GameOasis.Tests.InstallerEngine/GameOasis.Tests.InstallerEngine.csproj
 
       - name: Build launcher engine, presentation, and platform adapters
-        run: dotnet build KifuwarabeGo2026.InstallerGui.Presentation/KifuwarabeGo2026.InstallerGui.Presentation.csproj --configuration Release
+        run: dotnet build GameOasis.InstallerGui.Presentation/GameOasis.InstallerGui.Presentation.csproj --configuration Release
 
       - name: Run launcher Core and OS adapter checks
-        run: dotnet run --project KifuwarabeGo2026.Tests.InstallerEngine/KifuwarabeGo2026.Tests.InstallerEngine.csproj --configuration Release
+        run: dotnet run --project GameOasis.Tests.InstallerEngine/GameOasis.Tests.InstallerEngine.csproj --configuration Release
 
   windows-distribution:
     name: Windows solution and GUI publish
@@ -68,53 +68,53 @@ jobs:
         run: dotnet restore KifuwarabeGo2026.slnx
 
       - name: Restore MonoGame content tools
-        working-directory: KifuwarabeGo2026.InstallerGui
+        working-directory: GameOasis.InstallerGui
         run: dotnet tool restore
 
       - name: Build all projects
         run: dotnet build KifuwarabeGo2026.slnx --configuration Release --no-restore
 
       - name: Run Windows platform checks
-        run: dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Windows/KifuwarabeGo2026.Tests.GameOasis.Gui.Windows.csproj --configuration Release --no-build
+        run: dotnet run --project GameOasis.Tests.Gui.Windows/GameOasis.Tests.Gui.Windows.csproj --configuration Release --no-build
 
       - name: Run launcher checks
-        run: dotnet run --project KifuwarabeGo2026.Tests.InstallerEngine/KifuwarabeGo2026.Tests.InstallerEngine.csproj --configuration Release --no-build
+        run: dotnet run --project GameOasis.Tests.InstallerEngine/GameOasis.Tests.InstallerEngine.csproj --configuration Release --no-build
 
       - name: Restore Windows GUI for win-x64
-        run: dotnet restore KifuwarabeGo2026.GameOasis.Gui.Windows/KifuwarabeGo2026.GameOasis.Gui.Windows.csproj --runtime win-x64
+        run: dotnet restore GameOasis.Gui.Windows/GameOasis.Gui.Windows.csproj --runtime win-x64
 
       - name: Publish Windows GUI
-        run: dotnet publish KifuwarabeGo2026.GameOasis.Gui.Windows/KifuwarabeGo2026.GameOasis.Gui.Windows.csproj --configuration Release --runtime win-x64 --self-contained false --no-restore
+        run: dotnet publish GameOasis.Gui.Windows/GameOasis.Gui.Windows.csproj --configuration Release --runtime win-x64 --self-contained false --no-restore
 
       - name: Publish Windows launcher
-        run: dotnet publish KifuwarabeGo2026.InstallerGui/KifuwarabeGo2026.InstallerGui.csproj --configuration Release --runtime win-x64 --self-contained false
+        run: dotnet publish GameOasis.InstallerGui/GameOasis.InstallerGui.csproj --configuration Release --runtime win-x64 --self-contained false
 
       - name: Publish launcher JSON Lines host
-        run: dotnet publish KifuwarabeGo2026.InstallerEngine.JsonLinesHost/KifuwarabeGo2026.InstallerEngine.JsonLinesHost.csproj --configuration Release --runtime win-x64 --self-contained false --output KifuwarabeGo2026.InstallerGui/bin/Release/net8.0/win-x64/publish
+        run: dotnet publish GameOasis.InstallerEngine.JsonLinesHost/GameOasis.InstallerEngine.JsonLinesHost.csproj --configuration Release --runtime win-x64 --self-contained false --output GameOasis.InstallerGui/bin/Release/net8.0/win-x64/publish
 
       - name: Verify GUI distribution
         shell: pwsh
         run: |
-          $publish = 'KifuwarabeGo2026.GameOasis.Gui.Windows/bin/Release/net8.0-windows/win-x64/publish'
+          $publish = 'GameOasis.Gui.Windows/bin/Release/net8.0-windows/win-x64/publish'
           $required = @(
-            'KifuwarabeGo2026.GameOasis.Gui.exe',
+            'KifuwarabeGo2026.GameOasis.Gui.Windows.exe',
             'KifuwarabeGo2026.GameOasis.Gui.dll',
             'KifuwarabeGo2026.StationeryUI.dll',
-            'KifuwarabeGo2026.Shared.dll',
+            'GameOasis.Shared.dll',
             'Content/Fonts/Ui.xnb',
             'Content/Fonts/BoardCoordinate.xnb',
             'KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.exe',
             'KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.dll',
             'KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.deps.json',
             'KifuwarabeGo2026.Reference.PlayRoomGui.Go.Windows.runtimeconfig.json',
-            'Tools/Cgos/KifuwarabeGo2026.GameOasis.Gui.Communication.Cgos.exe',
-            'Tools/Cgos/KifuwarabeGo2026.GameOasis.Gui.Communication.Cgos.dll',
-            'Tools/Cgos/KifuwarabeGo2026.GameOasis.Gui.Communication.Cgos.deps.json',
-            'Tools/Cgos/KifuwarabeGo2026.GameOasis.Gui.Communication.Cgos.runtimeconfig.json'
+            'Tools/Cgos/KifuwarabeGo2026.Reference.Communication.Cgos.Host.exe',
+            'Tools/Cgos/KifuwarabeGo2026.Reference.Communication.Cgos.Host.dll',
+            'Tools/Cgos/KifuwarabeGo2026.Reference.Communication.Cgos.Host.deps.json',
+            'Tools/Cgos/KifuwarabeGo2026.Reference.Communication.Cgos.Host.runtimeconfig.json'
           )
           $missing = $required |
             Where-Object { -not (Test-Path -LiteralPath (Join-Path $publish $_)) }
           if ($missing.Count -gt 0) {
             throw "Missing GUI distribution files: $($missing -join ', ')"
           }
-          & (Join-Path $publish 'Tools/Cgos/KifuwarabeGo2026.GameOasis.Gui.Communication.Cgos.exe') --help
+          & (Join-Path $publish 'Tools/Cgos/KifuwarabeGo2026.Reference.Communication.Cgos.Host.exe') --help

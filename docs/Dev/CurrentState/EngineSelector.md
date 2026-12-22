@@ -43,9 +43,9 @@ ADD / EDIT / DUPLICATE / DELETE / ORDER / MATCH SETTINGS はホストへ通知�
 ## 検査
 
 ```powershell
-dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Portability -- --engine-selector
-dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Portability -- --engine-registration
-dotnet run --project KifuwarabeGo2026.Tests.GameOasis.Gui.Portability -- --common-forms
+dotnet run --project GameOasis.Tests.Gui.Portability -- --engine-selector
+dotnet run --project GameOasis.Tests.Gui.Portability -- --engine-registration
+dotnet run --project GameOasis.Tests.Gui.Portability -- --common-forms
 ```
 
 EngineSelectorChecks は異なる囲碁・将棋フォーム、ページ切替、選択不可、管理モード、読み込み中の操作制限、ホストへの通知、フォーム検証と既存エントリー経路を検査します。GPU による描画と OS のダイアログはこの検査の対象外です。
