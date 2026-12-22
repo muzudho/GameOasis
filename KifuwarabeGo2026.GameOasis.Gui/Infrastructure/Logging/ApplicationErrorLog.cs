@@ -6,7 +6,7 @@ using System.IO;
 using System.Text;
 
 /// <summary>
-/// GTP通信ログとは別に、アプリケーション側で発生したエラーを起動単位で記録します。
+/// アプリケーション側で発生したエラーを起動単位で記録します。
 /// </summary>
 public static class ApplicationErrorLog
 {

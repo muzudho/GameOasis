@@ -8,20 +8,13 @@ using StationeryUI.MonoGame;
 
 public sealed class TitleScreenRenderer
 {
-    private readonly TitleScreenShellRenderer _shellRenderer;
+    private readonly TitleScreenShellRenderer _shellRenderer = new();
     private readonly LobbyPageRenderer _pageRenderer = new(new TitleScreenLayoutAdapter());
 
-    public TitleScreenRenderer(
-        Action<Vector2, float, float, Color, int, float> drawEllipseWire,
-        Action<Vector2, float, float, Color, int, float, float, float> drawCircumscribedCircleArc)
-    {
-        _shellRenderer = new TitleScreenShellRenderer(drawEllipseWire, drawCircumscribedCircleArc);
-    }
-
     public void Draw(KfwStationeryDrawingTools drawingContext, Point mousePoint,
-        LobbyScreenPresentation lobby, Action drawProviderSelection)
+        LobbyScreenPresentation lobby, Action drawProviderSelection, Action? drawDecoration = null)
     {
-        var panel = _shellRenderer.DrawFrame(drawingContext, lobby.CurrentPage == LobbyPage.Home);
+        var panel = _shellRenderer.DrawFrame(drawingContext, lobby.CurrentPage == LobbyPage.Home, drawDecoration);
         _pageRenderer.Draw(lobby, drawingContext, panel, mousePoint,
             _shellRenderer.SettingsHintConnectorTarget, drawProviderSelection);
         if (lobby.CurrentPage != LobbyPage.Home) _shellRenderer.DrawControls(drawingContext, mousePoint,

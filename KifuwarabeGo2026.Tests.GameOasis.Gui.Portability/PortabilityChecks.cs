@@ -131,6 +131,7 @@ internal static class PortabilityChecks
         VerifyGameAgnosticConciergeAssembly(conciergeAssembly);
         VerifyGameOasisCatalogLayering(gameOasisApplicationAssembly, gameOasisStorageAssembly);
         VerifyLobbyGuiBoundary();
+        VerifyLobbyPresentationBoundary();
         VerifyGoPlayRoomGuiBoundary();
         VerifyLocalMatchSetupScreen();
         VerifyGuiMatchIntegration();
@@ -489,6 +490,59 @@ internal static class PortabilityChecks
                 paths.EntryListPath.EndsWith(Path.Combine("Players", "player-list.json"), StringComparison.Ordinal) &&
                 paths.ClientIdentityListPath.EndsWith(Path.Combine("Targets", "target-list.json"), StringComparison.Ordinal),
             "GameOasis.Storage must provide the compatible engine, entry and client identity catalog locations.");
+    }
+
+    internal static void VerifyLobbyPresentationBoundary()
+    {
+        var presentationField = typeof(Game1).GetField("_presentationServices", BindingFlags.Instance | BindingFlags.NonPublic);
+        Require(presentationField?.FieldType.Name == "LobbyPresentationServices" &&
+                presentationField.FieldType.GetProperties().All(property => !property.PropertyType.Name.StartsWith("GoPresentation", StringComparison.Ordinal)),
+            "The lobby must own its drawing resources independently of the Go renderer.");
+        Require(typeof(TitleScreenShellRenderer).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+                .All(field => !field.FieldType.Name.Contains("GoEquipment", StringComparison.Ordinal)),
+            "The generic title shell must not own Go equipment.");
+        Require(typeof(KifuwarabeGo2026.GameOasis.Gui.Presentation.IPlaySpaceBoardPresentation)
+                .IsAssignableFrom(typeof(KifuwarabeGo2026.GameOasis.Gui.Presentation.GoPresentationRenderer)),
+            "The Go renderer must supply its own board drawing and hit testing.");
+
+        var row = new KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.PlayersComponent.PlayerRow();
+        var rowModel = new KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.PlayersComponent.PlayerRowModel(
+            new Rectangle(1144, 100, 668, 88), "Player", TimeSpan.FromMinutes(1), null,
+            TimeSpan.FromMinutes(5), true, true, false, null, false, 1334);
+        var drawnText = new List<string>();
+        var callbacks = new KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.PlayersComponent.PlayerRowDrawingCallbacks(
+            _ => { }, (_, _) => { }, (_, _, _) => { }, (_, _, _) => { }, (_, _, _) => { },
+            (text, _, _, _) => drawnText.Add(text), time => time.ToString(@"mm\:ss"), (_, _, _, _) => { });
+        row.Draw(rowModel, callbacks);
+        Require(drawnText.Contains("USED 01:00 / LIMIT 05:00"),
+            "The shared player row must display time without game-specific statistics.");
+        drawnText.Clear();
+        row.Draw(rowModel with { StatusSuffix = "AGEHAMA 3" }, callbacks);
+        Require(drawnText.Contains("USED 01:00 / LIMIT 05:00    AGEHAMA 3"),
+            "A game can supply its own full-row status suffix.");
+        Rectangle? additionalStatusBounds = null;
+        row.Draw(rowModel with { Minimal = true, ReservedStatusWidth = 154 }, callbacks,
+            bounds => additionalStatusBounds = bounds);
+        Require(additionalStatusBounds == rowModel.Bounds,
+            "A game can draw an additional statistic within the compact player row.");
+
+        var enabled = new KifuwarabeGo2026.GameOasis.Gui.Presentation.BoardActionAvailability(true, true, true, true);
+        var disabled = new KifuwarabeGo2026.GameOasis.Gui.Presentation.BoardActionAvailability(false, false, false, false);
+        var pass = GameOasisBoardPanel.HitTest(9, GameOasisBoardPanel.PassBounds.Center, enabled);
+        var resign = GameOasisBoardPanel.HitTest(9, GameOasisBoardPanel.ResignBounds.Center, enabled);
+        var close = GameOasisBoardPanel.HitTest(9, GameOasisBoardPanel.CloseBounds.Center, enabled);
+        var point = GameOasisBoardPanel.HitTest(9, new Point(544, 540), enabled);
+        Require(pass.Kind == KifuwarabeGo2026.GameOasis.Gui.Presentation.BoardInputKind.Pass &&
+                resign.Kind == KifuwarabeGo2026.GameOasis.Gui.Presentation.BoardInputKind.Resign &&
+                close.Kind == KifuwarabeGo2026.GameOasis.Gui.Presentation.BoardInputKind.Close &&
+                point.Kind == KifuwarabeGo2026.GameOasis.Gui.Presentation.BoardInputKind.PlayPoint &&
+                point.Point == new Point(4, 4),
+            "Go must translate physical board and action controls into the existing semantic inputs.");
+        Require(GameOasisBoardPanel.HitTest(9, GameOasisBoardPanel.PassBounds.Center, disabled).Kind ==
+                KifuwarabeGo2026.GameOasis.Gui.Presentation.BoardInputKind.None &&
+                GameOasisBoardPanel.HitTest(9, new Point(544, 540), disabled).Kind ==
+                KifuwarabeGo2026.GameOasis.Gui.Presentation.BoardInputKind.None,
+            "Disabled actions must remain unresponsive in the Go presentation.");
     }
 
     private static void VerifyLobbyGuiBoundary()

@@ -1,7 +1,6 @@
 namespace KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.Title;
 
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.ApplicationSettings;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.TitleBackground;
 using StationeryUI.MonoGame;
 using StationeryUI.MonoGame.Controls.StickyNote;
 using Microsoft.Xna.Framework;
@@ -11,24 +10,11 @@ using KifuwarabeGo2026.LobbyGui.MonoGame;
 /// <summary>Lobbyページ内容の外側にある互換タイトル画面の装飾と共通操作を描画します。</summary>
 public sealed class TitleScreenShellRenderer
 {
-    private readonly TitleGoEquipment _titleGoEquipment = new();
-    private readonly Action<Vector2, float, float, Color, int, float> _drawEllipseWire;
-    private readonly Action<Vector2, float, float, Color, int, float, float, float> _drawCircumscribedCircleArc;
-
-    public TitleScreenShellRenderer(
-        Action<Vector2, float, float, Color, int, float> drawEllipseWire,
-        Action<Vector2, float, float, Color, int, float, float, float> drawCircumscribedCircleArc)
-    {
-        _drawEllipseWire = drawEllipseWire;
-        _drawCircumscribedCircleArc = drawCircumscribedCircleArc;
-    }
-
-    public Rectangle DrawFrame(KfwStationeryDrawingTools drawingContext, bool portal = false)
+    public Rectangle DrawFrame(KfwStationeryDrawingTools drawingContext, bool portal = false, Action? drawDecoration = null)
     {
         if (portal)
             return LobbyPortalFrame.Draw(drawingContext, GetDisplayVersion());
-        _titleGoEquipment.Draw(new TitleGoEquipmentDrawingCallbacks(
-            _drawEllipseWire, _drawCircumscribedCircleArc));
+        drawDecoration?.Invoke();
 
         var titleScreen = TitleScreen.Default;
         var panel = titleScreen.PanelBounds;
@@ -61,9 +47,9 @@ public sealed class TitleScreenShellRenderer
         if (showHoverHints)
             DrawControlHint(drawingContext, mousePoint, drawSettingsHint);
         DrawInstallerButton(drawingContext, ApplicationSettingsScreen.Default.UpdateButton.Bounds,
-            "インストーラーを更新", mousePoint, drawBoardIcon: false);
+            "インストーラーを更新", mousePoint, openInstaller: false);
         DrawInstallerButton(drawingContext, ApplicationSettingsScreen.Default.OpenInstallerButton.Bounds,
-            "インストーラーを起動", mousePoint, drawBoardIcon: true);
+            "インストーラーを起動", mousePoint, openInstaller: true);
         ApplicationSettingsScreen.Default.DrawSettingsButton(drawingContext, mousePoint);
     }
 
@@ -90,35 +76,26 @@ public sealed class TitleScreenShellRenderer
     }
 
     private static void DrawInstallerButton(KfwStationeryDrawingTools drawingContext,
-        Rectangle bounds, string label, Point mousePoint, bool drawBoardIcon)
+        Rectangle bounds, string label, Point mousePoint, bool openInstaller)
     {
         var hovered = bounds.Contains(mousePoint);
         var color = hovered ? new Color(99, 223, 185) : new Color(180, 195, 195);
         drawingContext.FillRectangle(bounds, hovered ? new Color(36, 50, 58) : new Color(24, 31, 37));
         drawingContext.DrawRectangle(bounds, 2, hovered ? new Color(178, 219, 226) : new Color(82, 111, 114));
-        var board = new Rectangle(bounds.X + 12, bounds.Y + 11, 40, 40);
-        drawingContext.DrawRectangle(board, 2, color);
-        for (var index = 1; index < 5; index++)
+        var icon = new Rectangle(bounds.X + 12, bounds.Y + 11, 40, 40);
+        drawingContext.DrawRectangle(icon, 2, color);
+        drawingContext.DrawLine(new Vector2(icon.Left, icon.Top + 9), new Vector2(icon.Right, icon.Top + 9), 1, color);
+        if (openInstaller)
         {
-            var offset = index * 8;
-            drawingContext.DrawLine(new Vector2(board.X + offset, board.Y),
-                new Vector2(board.X + offset, board.Bottom), 1, color);
-            drawingContext.DrawLine(new Vector2(board.X, board.Y + offset),
-                new Vector2(board.Right, board.Y + offset), 1, color);
-        }
-        if (drawBoardIcon)
-        {
-            drawingContext.DrawStone(new Vector2(board.X + 16, board.Y + 24), 5, true);
-            drawingContext.DrawStone(new Vector2(board.X + 31, board.Y + 16), 5, false);
+            drawingContext.DrawLine(new Vector2(icon.X + 13, icon.Y + 17), new Vector2(icon.X + 27, icon.Y + 25), 2, color);
+            drawingContext.DrawLine(new Vector2(icon.X + 27, icon.Y + 25), new Vector2(icon.X + 13, icon.Y + 33), 2, color);
+            drawingContext.DrawLine(new Vector2(icon.X + 13, icon.Y + 33), new Vector2(icon.X + 13, icon.Y + 17), 2, color);
         }
         else
         {
-            drawingContext.DrawLine(new Vector2(board.X + 11, board.Center.Y),
-                new Vector2(board.Right - 10, board.Center.Y), 3, color);
-            drawingContext.DrawLine(new Vector2(board.Right - 17, board.Center.Y - 7),
-                new Vector2(board.Right - 10, board.Center.Y), 3, color);
-            drawingContext.DrawLine(new Vector2(board.Right - 17, board.Center.Y + 7),
-                new Vector2(board.Right - 10, board.Center.Y), 3, color);
+            drawingContext.DrawLine(new Vector2(icon.Center.X, icon.Y + 15), new Vector2(icon.Center.X, icon.Y + 31), 2, color);
+            drawingContext.DrawLine(new Vector2(icon.Center.X - 7, icon.Y + 24), new Vector2(icon.Center.X, icon.Y + 31), 2, color);
+            drawingContext.DrawLine(new Vector2(icon.Center.X + 7, icon.Y + 24), new Vector2(icon.Center.X, icon.Y + 31), 2, color);
         }
         drawingContext.DrawDynamicText(label,
             new Rectangle(bounds.X + 56, bounds.Y + 11, bounds.Width - 62, 42), color, 0.38f);

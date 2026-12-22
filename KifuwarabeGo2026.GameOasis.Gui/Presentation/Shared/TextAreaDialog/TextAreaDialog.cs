@@ -24,7 +24,8 @@ public sealed class TextAreaDialog
 
     public void Draw(KfwStationeryDrawingTools drawingContext, Point mousePosition, string title, string text,
         int caretIndex, int selectionStart, int selectionLength, string message, bool hasChanges, TextCompositionState composition = default,
-        TextCompositionDiagnostics compositionDiagnostics = default, bool showCompositionDiagnostics = false)
+        TextCompositionDiagnostics compositionDiagnostics = default, bool showCompositionDiagnostics = false,
+        string saveInstruction = "ENTER: NEW LINE   CTRL+ENTER: SAVE")
     {
         SetHasChanges(hasChanges);
         var mousePoint = drawingContext.ToVirtualPoint(mousePosition);
@@ -47,7 +48,7 @@ public sealed class TextAreaDialog
         drawingContext.FillRectangle(new Rectangle((int)caret.X, (int)caret.Y, 2, 29),
             composition.IsActive ? new Color(255, 225, 128) : new Color(147, 244, 200));
         drawingContext.DrawDynamicText(message, new Rectangle(Bounds.X + 70, 752, 820, 34), new Color(180, 195, 195), 0.34f);
-        drawingContext.DrawFittedText("ENTER: NEW LINE   CTRL+ENTER: SAVE SGF", new Rectangle(Bounds.X + 70, 786, 800, 28), new Color(147, 201, 190), 0.29f);
+        drawingContext.DrawFittedText(saveInstruction, new Rectangle(Bounds.X + 70, 786, 800, 28), new Color(147, 201, 190), 0.29f);
         DiscardButton.Draw(mousePoint, drawingContext);
         ApplyButton.Draw(mousePoint, drawingContext);
         drawingContext.End();

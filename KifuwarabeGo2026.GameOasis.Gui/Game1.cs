@@ -27,8 +27,6 @@ using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.LocalMatch.Intermission;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.PopupTrendChart.MoveCommentPanel;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.MoveTrendChart;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.PopupTrendChart;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.Board;
-using KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.GameOasis;
 using KifuwarabeGo2026.GameOasis.Gui.Presentation.Shared.TextAreaDialog;
 using StationeryUI.MonoGame.Controls;
 using StationeryUI.MonoGame.Controls.StickyNote;
@@ -146,6 +144,8 @@ public partial class Game1 : Game
     }
 
     private const string ProductTitle = "Game Oasis";
+    private LobbyPresentationServices? _presentationServices;
+    private readonly Dictionary<PlaySpaceTypeId, IPlaySpaceBoardPresentation> _playSpaceBoardPresentations = new();
     private readonly GraphicsDeviceManager _graphics;
     private readonly IClipboardService _clipboardService;
     private readonly ITextCompositionService _textCompositionService;
@@ -296,7 +296,7 @@ public partial class Game1 : Game
                 "EXIT");
             _exitAfterMessageDialog = true;
             _modalWindows.Activate(LobbyModalWindowIds.MessageDialog);
-            GuiOperationLog.App("Repaired duplicate GTP engine profile IDs", "GUI restart required");
+            GuiOperationLog.App("Repaired duplicate engine profile IDs", "GUI restart required");
         }
     }
 
@@ -311,7 +311,8 @@ public partial class Game1 : Game
     protected override void LoadContent()
     {
         _windowIconService.TryApply(Window.Handle);
-        InitializeBundledPresentation();
+        _presentationServices = new LobbyPresentationServices(GraphicsDevice, Content, _textRasterizer);
+        InitializeBundledPresentation(_presentationServices);
         TryInitializeOptionalAudio(() =>
         {
             _placeStoneSound = CreatePlaceStoneSound();
@@ -480,17 +481,11 @@ public partial class Game1 : Game
         }
         else if(_gameServerSelector is { } serverSelector && _presentationServices is not null)
             serverSelector.Draw(_presentationServices.Stationery,backgroundMousePosition,_presentationServices.Stationery.DrawBackground);
-        else if (_presentationServices is not null && gameOasisBridge?.Board is { } gameOasisBoard)
+        else if (gameOasisBridge?.Board is { } gameOasisBoard &&
+                 _playSpaceBoardPresentations.TryGetValue(gameOasisBoard.PlaySpaceTypeId, out var boardPresentation))
         {
-            var canSubmit = gameOasisBridge.State == GameOasisPlayingState.Ready && !gameOasisBridge.IsBusy;
-            _presentationServices.Presentation.DrawGameOasis(
-                gameOasisBoard,
-                backgroundMousePosition,
-                canSubmit && SupportsGameOasisCapability(gameOasisBoard, GameOasisCapabilityIds.ActionPlayPoint),
-                canSubmit && SupportsGameOasisCapability(gameOasisBoard, GameOasisCapabilityIds.ActionPass),
-                canSubmit && SupportsGameOasisCapability(gameOasisBoard, GameOasisCapabilityIds.ActionResign),
-                gameOasisBridge.State is GameOasisPlayingState.Ready or GameOasisPlayingState.Terminal && !gameOasisBridge.IsBusy,
-                gameOasisBridge.LastError);
+            boardPresentation.DrawBoard(gameOasisBoard, backgroundMousePosition,
+                GetBoardActionAvailability(gameOasisBridge, gameOasisBoard), gameOasisBridge.LastError);
         }
         else if (!IsBundledPlayRoomOpen)
         {
@@ -517,7 +512,7 @@ public partial class Game1 : Game
                             _lobbyGuiController.Connectors?.GetLogFolders(ApplicationSettings.Current.LogRootDirectory));
                 }
                 else
-                    DrawBundledLobbyTitle(backgroundMousePosition);
+                    DrawLobbyTitle(backgroundMousePosition);
             }
         }
         else
@@ -527,7 +522,7 @@ public partial class Game1 : Game
 
         if (_presentationServices is not null)
         {
-            DrawGoBoardLensBanner();
+            DrawBundledBoardAnnotations();
 
             var screenshotEffectAge = _inputClockSeconds - _screenshotEffectStartedAt;
             if (screenshotEffectAge >= 0d && screenshotEffectAge < ScreenshotEffectDurationSeconds)
@@ -559,6 +554,61 @@ public partial class Game1 : Game
         base.Draw(gameTime);
         MarkBundledPlayRoomFrameDrawn();
         MarkScreenFrameDrawn();
+    }
+
+    partial void ResolveBundledStickyNoteScreen(ref StickyNoteScreenId? screen);
+    partial void ResolveBundledPriorityBreadcrumb(ref string? breadcrumb);
+    partial void ResolveBundledPlayRoomBreadcrumb(ref string? breadcrumb);
+
+    private StickyNoteScreenId GetStickyNoteScreen()
+    {
+        if (_isApplicationSettingsOpen && _applicationSettingsPage == ApplicationSettingsPage.RecordFolders)
+            return StickyNoteScreenId.RecordFolders;
+
+        StickyNoteScreenId? screen = null;
+        ResolveBundledStickyNoteScreen(ref screen);
+        return screen ?? (!_isApplicationSettingsOpen && _lobbyInput.CurrentPage == LobbyPage.Home
+            ? StickyNoteScreenId.TitleHome : StickyNoteScreenId.Unknown);
+    }
+
+    private string GetScreenBreadcrumb()
+    {
+        string? breadcrumb = null;
+        ResolveBundledPriorityBreadcrumb(ref breadcrumb);
+        if (breadcrumb is not null) return breadcrumb;
+        if (_gameServerSelector is { } selector)
+            return "LOBBY  >  GAME SERVERS  >  " + selector.Session.Catalog.Definition.Title +
+                (selector.Session.IsEditing ? "  >  PROPERTIES" : "");
+        if (_isConnectionsOpen) return "LOBBY  >  CONNECTIONS";
+        if (IsConnectorModuleOpen) return ActiveConnectorModule!.Breadcrumb;
+        if (_isApplicationSettingsOpen) return "LOBBY  >  SETTINGS";
+        if (_gameOasisComposition?.PlayingBridge.Board is not null) return "PLAY ROOM  >  GAME OASIS";
+
+        ResolveBundledPlayRoomBreadcrumb(ref breadcrumb);
+        return breadcrumb ?? (_lobbyInput.CurrentPage == LobbyPage.GameOasis
+            ? "LOBBY  >  GAME OASIS  >  PLAY ROOM SELECT" : "LOBBY");
+    }
+
+    partial void InitializeBundledPresentation(LobbyPresentationServices lobby);
+    partial void DrawBundledLobbyProviderSelection(Point mousePoint);
+    partial void DrawBundledLobbyEditorOverlays(Point mousePoint);
+    partial void DrawBundledLobbyDecoration(ScreenCanvas canvas);
+    partial void DrawBundledBoardAnnotations();
+
+    private void DrawLobbyTitle(Point mousePosition)
+    {
+        if (_presentationServices is not { } presentation) return;
+        var draw = presentation.Stationery;
+        var mousePoint = draw.ToVirtualPoint(mousePosition);
+        draw.Begin();
+        draw.DrawBackground();
+        presentation.Title.Draw(draw, mousePoint,
+            LobbyScreenPresenter.Create(_lobbyInput.CurrentPage,
+                _gameOasisComposition?.Client.State.PlaySpaces ?? [], _lobbyInput.Home),
+            () => DrawBundledLobbyProviderSelection(mousePoint),
+            () => DrawBundledLobbyDecoration(presentation.Canvas));
+        DrawBundledLobbyEditorOverlays(mousePoint);
+        draw.End();
     }
 
     private void UpdateMouseInput()
@@ -790,7 +840,8 @@ public partial class Game1 : Game
             return true;
         }
 
-        if (!composition.TryGetQuickStartConfiguration(playSpaceTypeId, out var configuration))
+        if (!_playSpaceBoardPresentations.ContainsKey(playSpaceTypeId) ||
+            !composition.TryGetQuickStartConfiguration(playSpaceTypeId, out var configuration))
         {
             ShowMessage(
                 $"This play-space is registered, but its configuration screen is not implemented yet: {playSpaceTypeId.Value}",
@@ -815,25 +866,33 @@ public partial class Game1 : Game
         var board = bridge?.Board;
         if (bridge is null || board is null) return false;
 
-        if (!bridge.IsBusy)
+        if (!bridge.IsBusy && _playSpaceBoardPresentations.TryGetValue(board.PlaySpaceTypeId, out var presentation))
         {
-            if (bridge.State is GameOasisPlayingState.Ready or GameOasisPlayingState.Terminal &&
-                GameOasisBoardPanel.IsCloseHit(point))
-                bridge.BeginClose();
-            else if (bridge.State == GameOasisPlayingState.Ready)
+            var actions = GetBoardActionAvailability(bridge, board);
+            var input = presentation.HitTest(board, point, actions);
+            switch (input.Kind)
             {
-                if (SupportsGameOasisCapability(board, GameOasisCapabilityIds.ActionPass) &&
-                    GameOasisBoardPanel.IsPassHit(point)) bridge.BeginPass();
-                else if (SupportsGameOasisCapability(board, GameOasisCapabilityIds.ActionResign) &&
-                         GameOasisBoardPanel.IsResignHit(point)) bridge.BeginResign();
-                else if (SupportsGameOasisCapability(board, GameOasisCapabilityIds.ActionPlayPoint) &&
-                         BoardRenderer.TryGetBoardIntersection(point, board.BoardSize, out var intersection))
-                    bridge.BeginPlay(intersection.X, intersection.Y);
+                case BoardInputKind.Close when actions.CanClose: bridge.BeginClose(); break;
+                case BoardInputKind.Pass when actions.CanPass: bridge.BeginPass(); break;
+                case BoardInputKind.Resign when actions.CanResign: bridge.BeginResign(); break;
+                case BoardInputKind.PlayPoint when actions.CanPlayPoint:
+                    bridge.BeginPlay(input.Point.X, input.Point.Y);
+                    break;
             }
         }
 
         // An active Game Oasis board owns the screen, including clicks outside the board.
         return true;
+    }
+
+    private BoardActionAvailability GetBoardActionAvailability(GameOasisPlayingBridge bridge, GuiBoardView board)
+    {
+        var canSubmit = bridge.State == GameOasisPlayingState.Ready && !bridge.IsBusy;
+        return new(
+            canSubmit && SupportsGameOasisCapability(board, GameOasisCapabilityIds.ActionPlayPoint),
+            canSubmit && SupportsGameOasisCapability(board, GameOasisCapabilityIds.ActionPass),
+            canSubmit && SupportsGameOasisCapability(board, GameOasisCapabilityIds.ActionResign),
+            bridge.State is GameOasisPlayingState.Ready or GameOasisPlayingState.Terminal && !bridge.IsBusy);
     }
 
     private bool SupportsGameOasisCapability(GuiBoardView board, string capabilityId) =>
@@ -1299,6 +1358,7 @@ public partial class Game1 : Game
             _applicationResumeLease?.Dispose();
             _gameOasisComposition?.Dispose();
             DisposeBundledPlayRoom();
+            _playSpaceBoardPresentations.Clear();
             _upcomingMatchChimeInstance?.Dispose();
             _upcomingMatchChime?.Dispose();
             _screenshotShutterSoundInstance?.Dispose();
