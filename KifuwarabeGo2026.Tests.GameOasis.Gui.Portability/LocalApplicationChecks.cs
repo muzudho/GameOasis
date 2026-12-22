@@ -48,8 +48,8 @@ internal static class LocalApplicationChecks
             var card = (LobbyHomeItem)makeCard.Invoke(null, [catalog.Load().Single()])!;
             Require(card.Badge == "USI" && card.IconId is null && card.ModuleId == definition.Id,
                 "The lobby uses the app's own badge with the common icon and stable launch ID");
-            Require(LobbyHomePresenter.Catalog.Select(item => item.Badge).SequenceEqual(["GTP", "CGOS", "CAPTURE GAME", "SAMPLE"]) &&
-                LobbyHomePresenter.Catalog.All(item => item.IconId?.StartsWith("oasis-go.", StringComparison.Ordinal) == true),
+            Require(GoLobbyCatalog.HomeItems.Select(item => item.Badge).SequenceEqual(["GTP", "CGOS", "CAPTURE GAME", "SAMPLE"]) &&
+                GoLobbyCatalog.HomeItems.All(item => item.IconId?.StartsWith("oasis-go.", StringComparison.Ordinal) == true),
                 "The bundled Go menu supplies each card label and icon identity");
             var withHost = definition with { PlayRoomHosts = [new("fixture.game", "match")] };
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(withHost, LocalApplicationRequest.Json));
@@ -78,7 +78,7 @@ internal static class LocalApplicationChecks
             for(var i=0;i<2;i++)
             {
                 var point=LobbyPortalLayout.Card(i).Center;var target=TitleScreen.Default.GetHomeTargetHit(point,input.Home);
-                Require(target==LobbyHomeTarget.LocalApplication&&input.Activate(target.Value)==LobbyHomeAction.OpenLocalApplication,"dynamic local app card routes through lobby action");
+                Require(target==LobbyHomeTarget.LocalApplication&&input.Activate(target!)==LobbyHomeAction.OpenLocalApplication,"dynamic local app card routes through lobby action");
                 Require(input.Home.VisibleItems[LobbyPortalLayout.HitCard(point,2)!.Value].ModuleId==items[i].ModuleId,"multiple applications keep distinct IDs");
             }
             var escaped=definition with{Executable="../escape.exe"};File.WriteAllText(manifestPath,JsonSerializer.Serialize(escaped,LocalApplicationRequest.Json));

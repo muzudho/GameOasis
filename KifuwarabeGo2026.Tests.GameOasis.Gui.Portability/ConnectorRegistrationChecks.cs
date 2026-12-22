@@ -46,11 +46,11 @@ internal static class ConnectorRegistrationChecks
                 Check(CgosConnectorRegistration.Find(catalog) is not null && catalog.Registrations.Count == 1, "Re-add persists without duplicates");
             }
             var input = new LobbyHomeInputCoordinator(new LobbyNavigationController());
-            input.SetCatalog(LobbyHomePresenter.Catalog.Where(item => item.Target != LobbyHomeTarget.OnlineMatch).ToArray());
-            Check(input.Home.Catalog.Count == 3 && input.Activate(LobbyHomeTarget.OnlineMatch) == LobbyHomeAction.None,
+            input.SetCatalog(GoLobbyCatalog.HomeItems.Where(item => item.Target != GoLobbyTargets.OnlineMatch).ToArray());
+            Check(input.Home.Catalog.Count == 3 && input.Activate(GoLobbyTargets.OnlineMatch) == LobbyHomeAction.None,
                 "Unregistered connector is hidden and cannot activate");
-            input.SetCatalog(LobbyHomePresenter.Catalog);
-            Check(input.Activate(LobbyHomeTarget.OnlineMatch) == LobbyHomeAction.OpenOnlineMatch, "Re-added connector opens existing CGOS flow");
+            input.SetCatalog(GoLobbyCatalog.HomeItems);
+            Check(input.Activate(GoLobbyTargets.OnlineMatch) == GoLobbyActions.OpenOnlineMatch, "Re-added connector opens existing CGOS flow");
             var failing = new ConnectorRegistrationCatalog(new FailingStore(), [CgosConnectorRegistration.BundledCgos]);
             try { failing.Remove(CgosConnectorRegistration.CgosId); throw new Exception("Expected failed save"); }
             catch (IOException) { }
@@ -102,10 +102,10 @@ internal static class ConnectorRegistrationChecks
             try { _ = ConnectorManifestFile.LoadForExecutable(executable); throw new Exception("Expected log folder traversal rejection"); }
             catch (InvalidDataException) { }
             var moduleCard = new LobbyHomeItem(LobbyHomeTarget.Connector, "FIXTURE", "FIXTURE", LobbyHomeAccent.Formal);
-            input.SetCatalog(LobbyHomePresenter.Catalog.Append(moduleCard).ToArray());
+            input.SetCatalog(GoLobbyCatalog.HomeItems.Append(moduleCard).ToArray());
             Check(input.Activate(LobbyHomeTarget.Connector) == LobbyHomeAction.OpenConnector,
                 "Registered External card opens external screen");
-            input.SetCatalog(LobbyHomePresenter.Catalog);
+            input.SetCatalog(GoLobbyCatalog.HomeItems);
             Check(input.Activate(LobbyHomeTarget.Connector) == LobbyHomeAction.None,
                 "Removed External card cannot activate");
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(moduleMetadata).Replace("game-oasis.fixture-stdio.v1", "game-oasis.cgos-stdio.v1"));

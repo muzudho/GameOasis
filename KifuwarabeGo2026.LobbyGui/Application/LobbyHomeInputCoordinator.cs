@@ -1,18 +1,19 @@
 namespace KifuwarabeGo2026.LobbyGui.Application;
 
 /// <summary>Homeの意味上のヒット対象を、Lobby遷移または外側で実行する操作Intentへ変換します。</summary>
-public sealed partial class LobbyHomeInputCoordinator
+public sealed class LobbyHomeInputCoordinator
 {
-    partial void ActivateBundledTarget(LobbyHomeTarget target, ref LobbyHomeAction action);
     private readonly LobbyNavigationController _navigation;
     private IReadOnlyList<LobbyHomeItem> _catalog;
+    private readonly IReadOnlyList<LobbyHomeHint> _hints;
     public int PageIndex { get; private set; }
-    public LobbyHomePresentation Home => LobbyHomePresenter.Create(PageIndex, _catalog);
+    public LobbyHomePresentation Home => LobbyHomePresenter.Create(PageIndex, _catalog, _hints);
 
-    public LobbyHomeInputCoordinator(LobbyNavigationController navigation, IReadOnlyList<LobbyHomeItem>? catalog = null)
+    public LobbyHomeInputCoordinator(LobbyNavigationController navigation, IReadOnlyList<LobbyHomeItem>? catalog = null, IReadOnlyList<LobbyHomeHint>? hints = null)
     {
         _navigation = navigation ?? throw new ArgumentNullException(nameof(navigation));
-        _catalog = (catalog ?? LobbyHomePresenter.Catalog).ToArray();
+        _catalog = (catalog ?? []).ToArray();
+        _hints = (hints ?? []).ToArray();
     }
 
     public void SetCatalog(IReadOnlyList<LobbyHomeItem> catalog)
@@ -21,7 +22,7 @@ public sealed partial class LobbyHomeInputCoordinator
         PageIndex = Math.Clamp(PageIndex, 0, Home.PageCount - 1);
     }
 
-    public LobbyPage CurrentPage => _navigation.CurrentPage;
+    public string CurrentPage => _navigation.CurrentPage;
 
     public void OpenHome() => _navigation.OpenHome();
 
@@ -35,8 +36,10 @@ public sealed partial class LobbyHomeInputCoordinator
     }
 
     public bool TryOpenCasualApp(int appIndex) => _navigation.TryOpenCasualApp(appIndex);
+    public bool TryOpenCasualApp(string pageId) => _navigation.TryOpenCasualApp(pageId);
+    public LobbyCasualAppPresentation? CurrentCasualPage => _navigation.CurrentCasualPage;
 
-    public LobbyHomeAction Activate(LobbyHomeTarget target)
+    public string Activate(string target)
     {
         if (_navigation.CurrentPage != LobbyPage.Home)
             return LobbyHomeAction.None;
@@ -57,26 +60,23 @@ public sealed partial class LobbyHomeInputCoordinator
                 _navigation.OpenGameOasis();
                 return LobbyHomeAction.OpenGameOasis;
             default:
-                var action = LobbyHomeAction.None;
-                ActivateBundledTarget(target, ref action);
+                var item = _catalog.FirstOrDefault(item => item.Target == target);
+                if (item?.ActionId is not { Length: > 0 } action) return LobbyHomeAction.None;
+                if (item.PageId is { } pageId && !_navigation.TryOpenCasualApp(pageId)) return LobbyHomeAction.None;
                 return action;
         }
     }
 }
 
-public enum LobbyHomeAction
+public static class LobbyHomeAction
 {
-    None,
-    OpenLocalMatch,
-    OpenOnlineMatch,
-    ManageEngineProfiles,
-    ManageEntryProfiles,
-    OpenGameOasis,
-    OpenCaptureGame,
-    OpenReferenceGo,
-    OpenConnector,
-    OpenConnections,
-    OpenAnotherLobby,
-    OpenLocalApplication,
-    RegisterLocalApplication,
+    public const string None = "";
+    public const string ManageEngineProfiles = "ManageEngineProfiles";
+    public const string ManageEntryProfiles = "ManageEntryProfiles";
+    public const string OpenGameOasis = "OpenGameOasis";
+    public const string OpenConnector = "OpenConnector";
+    public const string OpenConnections = "OpenConnections";
+    public const string OpenAnotherLobby = "OpenAnotherLobby";
+    public const string OpenLocalApplication = "OpenLocalApplication";
+    public const string RegisterLocalApplication = "RegisterLocalApplication";
 }

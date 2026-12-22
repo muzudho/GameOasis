@@ -545,7 +545,7 @@ internal static class PortabilityChecks
             "Disabled actions must remain unresponsive in the Go presentation.");
     }
 
-    private static void VerifyLobbyGuiBoundary()
+    internal static void VerifyLobbyGuiBoundary()
     {
         var renderingAssembly = typeof(KifuwarabeGo2026.LobbyGui.MonoGame.LobbyPageRenderer).Assembly;
         Require(renderingAssembly.GetName().Name == "KifuwarabeGo2026.LobbyGui.MonoGame" &&
@@ -553,11 +553,11 @@ internal static class PortabilityChecks
                     reference.Name != "KifuwarabeGo2026.GameOasis.Gui" &&
                     !(reference.Name?.Contains("PlayRoom", StringComparison.Ordinal) ?? false)),
             "Lobby page drawing must live in its own assembly without legacy GUI or Play Room dependencies.");
-        var layout = new TitleScreenLayoutAdapter();
+        var layout = new TitleScreenLayoutAdapter(LobbyHomePresenter.Create(catalog: GoLobbyCatalog.HomeItems, hints: GoLobbyCatalog.Hints));
         foreach (var target in new[] { LobbyHomeTarget.EngineProfiles, LobbyHomeTarget.EntryProfiles,
-                     LobbyHomeTarget.LocalMatch, LobbyHomeTarget.OnlineMatch,
-                     LobbyHomeTarget.CaptureGame, LobbyHomeTarget.ReferenceGo })
-            Require(TitleScreen.Default.GetHomeTargetHit(layout.GetItemBounds(target).Center) == target,
+                     GoLobbyTargets.LocalMatch, GoLobbyTargets.OnlineMatch,
+                     GoLobbyTargets.CaptureGame, GoLobbyTargets.ReferenceGo })
+            Require(TitleScreen.Default.GetHomeTargetHit(layout.GetItemBounds(target).Center, layout.Home) == target,
                 "Extracted Lobby drawing and host input must share home item geometry.");
         for (var index = 0; index < 4; index++)
             Require(TitleScreen.GetGameOasisPlaySpaceHit(layout.GetGameOasisItemBounds(index).Center, 4) == index,
@@ -600,19 +600,19 @@ internal static class PortabilityChecks
                 .All(field => !field.FieldType.Name.Contains("GoAppSession", StringComparison.Ordinal)),
             "Lobby GUI controller must not own the combined play-room session.");
 
-        var navigation = new LobbyNavigationController();
+        var navigation = new LobbyNavigationController(GoLobbyCatalog.Pages);
         Require(navigation.CurrentPage == LobbyPage.Home,
             "Lobby navigation must start on the Home page.");
         navigation.OpenGameOasis();
         Require(navigation.CurrentPage == LobbyPage.GameOasis,
             "Lobby navigation must own the Game Oasis page transition.");
-        Require(navigation.TryOpenCasualApp(0) && navigation.CurrentPage == LobbyPage.CaptureGame,
+        Require(navigation.TryOpenCasualApp(0) && navigation.CurrentPage == GoLobbyPages.CaptureGame,
             "Lobby navigation must map the first casual app to Capture Game.");
-        Require(navigation.TryOpenCasualApp(1) && navigation.CurrentPage == LobbyPage.Tsumego,
+        Require(navigation.TryOpenCasualApp(1) && navigation.CurrentPage == GoLobbyPages.Tsumego,
             "Lobby navigation must map the second casual app to Tsumego.");
-        Require(navigation.TryOpenCasualApp(2) && navigation.CurrentPage == LobbyPage.NextMove,
+        Require(navigation.TryOpenCasualApp(2) && navigation.CurrentPage == GoLobbyPages.NextMove,
             "Lobby navigation must map the third casual app to Next Move.");
-        Require(!navigation.TryOpenCasualApp(3) && navigation.CurrentPage == LobbyPage.NextMove,
+        Require(!navigation.TryOpenCasualApp(3) && navigation.CurrentPage == GoLobbyPages.NextMove,
             "Lobby navigation must reject an unknown casual app without changing pages.");
         navigation.OpenHome();
         Require(navigation.CurrentPage == LobbyPage.Home,
@@ -620,10 +620,10 @@ internal static class PortabilityChecks
         Require(typeof(LobbyNavigationController).Assembly == typeof(LobbyGuiController).Assembly,
             "Lobby page state and transitions must be owned by the LobbyGui assembly.");
 
-        var home = LobbyHomePresenter.Create();
+        var home = LobbyHomePresenter.Create(catalog: GoLobbyCatalog.HomeItems, hints: GoLobbyCatalog.Hints);
         Require(home.Items.Count == 6 &&
-                home.GetItem(LobbyHomeTarget.LocalMatch).Caption == "GTP対応エンジンや人間で対局" &&
-                home.GetItem(LobbyHomeTarget.ReferenceGo).Accent == LobbyHomeAccent.Platform,
+                home.GetItem(GoLobbyTargets.LocalMatch).Caption == "GTP対応エンジンや人間で対局" &&
+                home.GetItem(GoLobbyTargets.ReferenceGo).Accent == LobbyHomeAccent.Platform,
             "Lobby Home presenter must own stable menu labels, captions, and semantic accents.");
         Require(home.GetHint(LobbyHomeTarget.FormalApps).BodyLines.Count == 5 &&
                 home.GetHint(LobbyHomeTarget.EntryProfiles).Heading == "ENTRY PROFILES とは？",
@@ -634,9 +634,9 @@ internal static class PortabilityChecks
                              !type.Contains("Microsoft.Xna", StringComparison.Ordinal)),
             "Lobby Home presentation must not expose MonoGame drawing types.");
 
-        var inputNavigation = new LobbyNavigationController();
-        var input = new LobbyHomeInputCoordinator(inputNavigation);
-        Require(input.Activate(LobbyHomeTarget.LocalMatch) == LobbyHomeAction.OpenLocalMatch &&
+        var inputNavigation = new LobbyNavigationController(GoLobbyCatalog.Pages);
+        var input = new LobbyHomeInputCoordinator(inputNavigation, GoLobbyCatalog.HomeItems, GoLobbyCatalog.Hints);
+        Require(input.Activate(GoLobbyTargets.LocalMatch) == GoLobbyActions.OpenLocalMatch &&
                 input.CurrentPage == LobbyPage.Home,
             "Lobby Home input must return the Local Match intent without entering Play Room state.");
         Require(input.Activate(LobbyHomeTarget.EngineProfiles) == LobbyHomeAction.ManageEngineProfiles,
@@ -644,11 +644,11 @@ internal static class PortabilityChecks
         Require(input.Activate(LobbyHomeTarget.GamePlatform) == LobbyHomeAction.OpenGameOasis &&
                 input.CurrentPage == LobbyPage.GameOasis,
             "Lobby Home input must own the Game Oasis page transition.");
-        Require(input.Activate(LobbyHomeTarget.CaptureGame) == LobbyHomeAction.None,
+        Require(input.Activate(GoLobbyTargets.CaptureGame) == LobbyHomeAction.None,
             "Lobby Home input must reject Home targets after leaving Home.");
         input.OpenHome();
-        Require(input.Activate(LobbyHomeTarget.CaptureGame) == LobbyHomeAction.OpenCaptureGame &&
-                input.CurrentPage == LobbyPage.CaptureGame,
+        Require(input.Activate(GoLobbyTargets.CaptureGame) == GoLobbyActions.OpenCaptureGame &&
+                input.CurrentPage == GoLobbyPages.CaptureGame,
             "Lobby Home input must own the Capture Game page transition.");
         Require(typeof(LobbyHomeInputCoordinator).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
                 .All(field => !field.FieldType.FullName!.Contains("MonoGame", StringComparison.Ordinal) &&
@@ -656,13 +656,13 @@ internal static class PortabilityChecks
             "Lobby Home input coordinator must not depend on MonoGame hit-test types.");
 
         var title = TitleScreen.Default;
-        Require(title.GetHomeTargetHit(title.LocalMatchButton.Bounds.Center) == LobbyHomeTarget.LocalMatch &&
-                title.GetHomeTargetHit(title.CgosClientButton.Bounds.Center) == LobbyHomeTarget.OnlineMatch &&
-                title.GetHomeTargetHit(title.EngineProfilesButton.Bounds.Center) == LobbyHomeTarget.EngineProfiles &&
-                title.GetHomeTargetHit(title.EntryProfilesButton.Bounds.Center) == LobbyHomeTarget.EntryProfiles &&
-                title.GetHomeTargetHit(title.GameOasisButton.Bounds.Center) == LobbyHomeTarget.ReferenceGo &&
-                title.GetHomeTargetHit(title.CaptureGameButton.Bounds.Center) == LobbyHomeTarget.CaptureGame &&
-                title.GetHomeTargetHit(Point.Zero) is null,
+        Require(title.GetHomeTargetHit(title.LocalMatchButton.Bounds.Center, home) == GoLobbyTargets.LocalMatch &&
+                title.GetHomeTargetHit(title.CgosClientButton.Bounds.Center, home) == GoLobbyTargets.OnlineMatch &&
+                title.GetHomeTargetHit(title.EngineProfilesButton.Bounds.Center, home) == LobbyHomeTarget.EngineProfiles &&
+                title.GetHomeTargetHit(title.EntryProfilesButton.Bounds.Center, home) == LobbyHomeTarget.EntryProfiles &&
+                title.GetHomeTargetHit(title.GameOasisButton.Bounds.Center, home) == GoLobbyTargets.ReferenceGo &&
+                title.GetHomeTargetHit(title.CaptureGameButton.Bounds.Center, home) == GoLobbyTargets.CaptureGame &&
+                title.GetHomeTargetHit(Point.Zero, home) is null,
             "The MonoGame Lobby adapter must translate Home geometry into semantic targets.");
 
         var playSpaces = Enumerable.Range(0, 6)
@@ -701,12 +701,12 @@ internal static class PortabilityChecks
                 .All(type => !type.Contains("MonoGame", StringComparison.Ordinal) &&
                              !type.Contains("Microsoft.Xna", StringComparison.Ordinal)),
             "The Lobby screen presentation must not expose MonoGame drawing types.");
-        var captureGame = LobbyScreenPresenter.Create(LobbyPage.CaptureGame, []).CasualApp;
-        var tsumego = LobbyScreenPresenter.Create(LobbyPage.Tsumego, []).CasualApp;
-        var nextMove = LobbyScreenPresenter.Create(LobbyPage.NextMove, []).CasualApp;
+        var captureGame = LobbyScreenPresenter.Create(GoLobbyPages.CaptureGame, [], casualPage: GoLobbyCatalog.Pages.Single(page => page.Page == GoLobbyPages.CaptureGame)).CasualApp;
+        var tsumego = LobbyScreenPresenter.Create(GoLobbyPages.Tsumego, [], casualPage: GoLobbyCatalog.Pages.Single(page => page.Page == GoLobbyPages.Tsumego)).CasualApp;
+        var nextMove = LobbyScreenPresenter.Create(GoLobbyPages.NextMove, [], casualPage: GoLobbyCatalog.Pages.Single(page => page.Page == GoLobbyPages.NextMove)).CasualApp;
         Require(captureGame is
                 {
-                    Page: LobbyPage.CaptureGame,
+                    Page: GoLobbyPages.CaptureGame,
                     Title: "ポン抜きゲーム",
                     Caption: "CAPTURE GAME",
                     Content: LobbyCasualAppContent.ProviderSelection,

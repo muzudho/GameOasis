@@ -85,7 +85,7 @@ internal static partial class PlayRoomHostRegistry
         return applications;
     }
 
-    private static IReadOnlyList<LeagueServiceRegistration> ReadBundledLeagueServices()
+    internal static IReadOnlyList<LeagueServiceRegistration> ReadBundledLeagueServices()
     {
         var registrations = new List<LeagueServiceRegistration>();
         AddBundledLeagueServices(registrations);

@@ -66,7 +66,7 @@ public partial class Game1 : Game
     private void RefreshConnectorRegistration()
     {
         LoadConnectorGuiModules();
-        var builtInItems = LobbyHomePresenter.Catalog.ToList();
+        var builtInItems = _bundledLobbyItems.ToList();
         var represented = new HashSet<string>(StringComparer.Ordinal);
         ConfigureBuiltInConnectorHomeItems(builtInItems, represented);
         _lobbyInput.SetCatalog(new[] {
@@ -195,7 +195,10 @@ public partial class Game1 : Game
     private bool _receivedClientIdentityTextInput;
     private bool _isApplicationSettingsOpen;
     private ApplicationSettingsPage _applicationSettingsPage = ApplicationSettingsPage.Log;
-    private readonly LobbyHomeInputCoordinator _lobbyInput = new(new LobbyNavigationController());
+    private readonly List<LobbyHomeItem> _bundledLobbyItems = [];
+    private readonly LobbyHomeInputCoordinator _lobbyInput;
+    static partial void AddBundledLobbyContent(List<LobbyHomeItem> items, List<LobbyHomeHint> hints,
+        List<LobbyCasualAppPresentation> pages);
     private readonly List<string> _guiLogFiles = new();
     private int _selectedGuiLogIndex = -1;
     private string _applicationSettingsMessage = "";
@@ -243,6 +246,10 @@ public partial class Game1 : Game
         global::GameOasis.Shared.LocalApplications.IApplicationLifecycleParticipant? leagueLifecycle = null,
         global::GameOasis.Shared.EngineSelector.EngineLaunchInbox? engineLaunchInbox = null)
     {
+        var lobbyHints = new List<LobbyHomeHint>();
+        var lobbyPages = new List<LobbyCasualAppPresentation>();
+        AddBundledLobbyContent(_bundledLobbyItems, lobbyHints, lobbyPages);
+        _lobbyInput = new LobbyHomeInputCoordinator(new LobbyNavigationController(lobbyPages), _bundledLobbyItems, lobbyHints);
         _session = CreateBundledPlayRoomSession(_modalWindows);
         _leagueLifecycle = leagueLifecycle;
         _engineLaunchInbox = engineLaunchInbox;
@@ -311,7 +318,7 @@ public partial class Game1 : Game
     protected override void LoadContent()
     {
         _windowIconService.TryApply(Window.Handle);
-        _presentationServices = new LobbyPresentationServices(GraphicsDevice, Content, _textRasterizer);
+        _presentationServices = new LobbyPresentationServices(GraphicsDevice, Content, _textRasterizer, DrawRegisteredLobbyIcon);
         InitializeBundledPresentation(_presentationServices);
         TryInitializeOptionalAudio(() =>
         {
@@ -593,6 +600,14 @@ public partial class Game1 : Game
     partial void DrawBundledLobbyProviderSelection(Point mousePoint);
     partial void DrawBundledLobbyEditorOverlays(Point mousePoint);
     partial void DrawBundledLobbyDecoration(ScreenCanvas canvas);
+    static partial void DrawBundledLobbyIcon(KfwStationeryDrawingTools draw, string? id, Rectangle bounds, Color color, ref bool drawn);
+
+    private static bool DrawRegisteredLobbyIcon(KfwStationeryDrawingTools draw, string? id, Rectangle bounds, Color color)
+    {
+        var drawn = false;
+        DrawBundledLobbyIcon(draw, id, bounds, color, ref drawn);
+        return drawn;
+    }
     partial void DrawBundledBoardAnnotations();
 
     private void DrawLobbyTitle(Point mousePosition)
@@ -604,7 +619,7 @@ public partial class Game1 : Game
         draw.DrawBackground();
         presentation.Title.Draw(draw, mousePoint,
             LobbyScreenPresenter.Create(_lobbyInput.CurrentPage,
-                _gameOasisComposition?.Client.State.PlaySpaces ?? [], _lobbyInput.Home),
+                _gameOasisComposition?.Client.State.PlaySpaces ?? [], _lobbyInput.Home, _lobbyInput.CurrentCasualPage),
             () => DrawBundledLobbyProviderSelection(mousePoint),
             () => DrawBundledLobbyDecoration(presentation.Canvas));
         DrawBundledLobbyEditorOverlays(mousePoint);

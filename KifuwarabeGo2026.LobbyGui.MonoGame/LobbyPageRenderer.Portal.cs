@@ -5,8 +5,6 @@ using Microsoft.Xna.Framework;
 
 public sealed partial class LobbyPageRenderer
 {
-    partial void DrawBuiltInRoomIcon(string? iconId, Rectangle bounds, Color color, ref bool drawn);
-
     private void DrawPortal(LobbyHomePresentation home, Point mouse)
     {
         DrawMenu(LobbyPortalLayout.Engine, "エンジン登録", mouse, 0);
@@ -97,9 +95,7 @@ public sealed partial class LobbyPageRenderer
 
     private void DrawRoomIcon(Rectangle bounds, LobbyHomeItem item, Color color)
     {
-        var drawn = false;
-        DrawBuiltInRoomIcon(item.IconId, bounds, color, ref drawn);
-        if (drawn) return;
+        if (_drawRoomIcon?.Invoke(_drawingContext, item.IconId, bounds, color) == true) return;
 
         if (item.Target == LobbyHomeTarget.Connector || item.Target == LobbyHomeTarget.Connections)
         {

@@ -44,7 +44,7 @@ public sealed partial class TitleScreen
     public Button EngineProfilesButton { get; }
     public Button EntryProfilesButton { get; }
 
-    public LobbyHomeTarget? GetHomeTargetHit(Point point, LobbyHomePresentation? home = null)
+    public string? GetHomeTargetHit(Point point, LobbyHomePresentation? home = null)
     {
         if (EngineProfilesButton.IsHit(point)) return LobbyHomeTarget.EngineProfiles;
         if (EntryProfilesButton.IsHit(point)) return LobbyHomeTarget.EntryProfiles;

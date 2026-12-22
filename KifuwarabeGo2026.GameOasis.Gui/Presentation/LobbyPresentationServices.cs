@@ -2,6 +2,7 @@ namespace KifuwarabeGo2026.GameOasis.Gui.Presentation;
 
 using System;
 using Microsoft.Xna.Framework.Content;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StationeryUI.MonoGame;
 using StationeryUI.Platform;
@@ -14,10 +15,12 @@ internal sealed class LobbyPresentationServices : IDisposable
     public ScreenCanvas Canvas { get; }
     public RoundPlayerTokenRenderer Tokens { get; }
     public KfwStationeryDrawingTools Stationery { get; }
-    public TitleScreenRenderer Title { get; } = new();
+    public TitleScreenRenderer Title { get; }
 
-    public LobbyPresentationServices(GraphicsDevice graphicsDevice, ContentManager content, ITextRasterizer textRasterizer)
+    public LobbyPresentationServices(GraphicsDevice graphicsDevice, ContentManager content, ITextRasterizer textRasterizer,
+        Func<KfwStationeryDrawingTools, string?, Rectangle, Color, bool>? drawRoomIcon = null)
     {
+        Title = new TitleScreenRenderer(drawRoomIcon);
         Canvas = new ScreenCanvas(graphicsDevice, content);
         Tokens = new RoundPlayerTokenRenderer(graphicsDevice, Canvas.SoftCircle);
         Stationery = new KfwStationeryDrawingTools(Canvas, textRasterizer,

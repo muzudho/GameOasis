@@ -7,25 +7,24 @@ using Microsoft.Xna.Framework;
 using StationeryUI.MonoGame;
 
 /// <summary>描画と入力が同じTitleScreenの座標・コントロールを使用するためのアダプター。</summary>
-public sealed partial class TitleScreenLayoutAdapter : ILobbyPageLayout
+public sealed class TitleScreenLayoutAdapter(LobbyHomePresentation? home = null) : ILobbyPageLayout
 {
     private readonly TitleScreen _screen = TitleScreen.Default;
-    partial void ResolveBuiltInHomeAlias(LobbyHomeTarget target, ref Rectangle? bounds);
+    public LobbyHomePresentation Home { get; set; } = home ?? LobbyHomePresenter.Create();
 
-    public Rectangle GetItemBounds(LobbyHomeTarget target)
+    public Rectangle GetItemBounds(string target)
     {
         if (target == LobbyHomeTarget.EngineProfiles) return _screen.EngineProfilesButton.Bounds;
         if (target == LobbyHomeTarget.EntryProfiles) return _screen.EntryProfilesButton.Bounds;
-        var items = LobbyHomePresenter.Catalog;
+        var items = Home.Catalog;
         for (var index = 0; index < items.Count; index++)
             if (items[index].Target == target) return LobbyPortalLayout.Card(index % LobbyHomePresenter.PageSize);
 
-        Rectangle? bounds = null;
-        ResolveBuiltInHomeAlias(target, ref bounds);
-        return bounds ?? throw new ArgumentOutOfRangeException(nameof(target), target, "Not a home item.");
+        if (target == LobbyHomeTarget.GamePlatform) return _screen.GamePlatformLabelBounds;
+        throw new ArgumentOutOfRangeException(nameof(target), target, "Not a home item.");
     }
 
-    public Rectangle GetSectionBounds(LobbyHomeTarget target) => target switch
+    public Rectangle GetSectionBounds(string target) => target switch
     {
         LobbyHomeTarget.EntrySettings => _screen.EntrySettingsLabelBounds,
         LobbyHomeTarget.FormalApps => _screen.FormalAppsLabelBounds,

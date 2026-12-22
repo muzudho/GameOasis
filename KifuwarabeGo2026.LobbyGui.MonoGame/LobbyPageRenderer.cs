@@ -2,13 +2,16 @@ namespace KifuwarabeGo2026.LobbyGui.MonoGame;
 
 using KifuwarabeGo2026.LobbyGui.Application;
 using Microsoft.Xna.Framework;
+using System;
 using StationeryUI.MonoGame;
 using StationeryUI.MonoGame.Controls.StickyNote;
 
 /// <summary>ロビーのページ内容を描画します。旧GUIのコントロールやセッションは参照しません。</summary>
-public sealed partial class LobbyPageRenderer(ILobbyPageLayout layout)
+public sealed partial class LobbyPageRenderer(ILobbyPageLayout layout,
+    Func<KfwStationeryDrawingTools, string?, Rectangle, Color, bool>? drawRoomIcon = null)
 {
     private readonly ILobbyPageLayout _layout = layout;
+    private readonly Func<KfwStationeryDrawingTools, string?, Rectangle, Color, bool>? _drawRoomIcon = drawRoomIcon;
     private KfwStationeryDrawingTools _drawingContext = null!;
     private Vector2 _settingsHintConnectorTarget;
 
@@ -43,7 +46,8 @@ public sealed partial class LobbyPageRenderer(ILobbyPageLayout layout)
                 DrawTitleBackButton(mousePoint);
                 break;
             default:
-                DrawCasualAppPage(lobby.CasualApp!, panel, mousePoint, drawProviderSelection);
+                if (lobby.CasualApp is { } casualApp) DrawCasualAppPage(casualApp, panel, mousePoint, drawProviderSelection);
+                else DrawTitleBackButton(mousePoint);
                 break;
         }
     }
@@ -122,10 +126,8 @@ public sealed partial class LobbyPageRenderer(ILobbyPageLayout layout)
                 (StickyNoteKind.TitleCasualAppsHint, GetTitleSectionLabelConnectorTarget("CASUAL APPS", new Vector2(1140, 338), connectsToRight: true)),
             LobbyHomeTarget.GamePlatform =>
                 (StickyNoteKind.TitleFormalAppsHint, new Vector2(_layout.GetItemBounds(LobbyHomeTarget.GamePlatform).Left, _layout.GetItemBounds(LobbyHomeTarget.GamePlatform).Center.Y)),
-            LobbyHomeTarget.LocalMatch =>
-                (StickyNoteKind.TitleLocalMatchHint, new Vector2(_layout.GetItemBounds(LobbyHomeTarget.LocalMatch).Left, _layout.GetItemBounds(LobbyHomeTarget.LocalMatch).Center.Y)),
-            LobbyHomeTarget.OnlineMatch =>
-                (StickyNoteKind.TitleOnlineMatchHint, new Vector2(_layout.GetItemBounds(LobbyHomeTarget.OnlineMatch).Left, _layout.GetItemBounds(LobbyHomeTarget.OnlineMatch).Center.Y)),
+            _ when hint.AnchorToItem =>
+                (StickyNoteKind.TitleFormalAppsHint, new Vector2(_layout.GetItemBounds(hint.Target).Left, _layout.GetItemBounds(hint.Target).Center.Y)),
             _ =>
                 (StickyNoteKind.TitleSettingsHint, connectorTarget ?? _settingsHintConnectorTarget),
         };

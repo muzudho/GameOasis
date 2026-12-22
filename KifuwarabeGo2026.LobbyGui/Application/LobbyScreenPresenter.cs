@@ -6,22 +6,22 @@ using KifuwarabeGo2026.GameOasis.Contracts.ProtocolG;
 public static class LobbyScreenPresenter
 {
     public static LobbyScreenPresentation Create(
-        LobbyPage currentPage,
+        string currentPage,
         IReadOnlyList<GuiPlaySpaceEntry> gameOasisEntries,
-        LobbyHomePresentation? home = null)
+        LobbyHomePresentation? home = null, LobbyCasualAppPresentation? casualPage = null)
     {
         ArgumentNullException.ThrowIfNull(gameOasisEntries);
         return new(
             currentPage,
             home ?? LobbyHomePresenter.Create(),
             LobbyGameOasisPresenter.Create(gameOasisEntries),
-            LobbyCasualAppPresenter.Create(currentPage));
+            casualPage?.Page == currentPage ? casualPage : null);
     }
 }
 
 /// <summary>描画フレームワークに依存しない、開始前Lobby画面全体の表示モデルです。</summary>
 public sealed record LobbyScreenPresentation(
-    LobbyPage CurrentPage,
+    string CurrentPage,
     LobbyHomePresentation Home,
     LobbyGameOasisPresentation GameOasis,
     LobbyCasualAppPresentation? CasualApp);
