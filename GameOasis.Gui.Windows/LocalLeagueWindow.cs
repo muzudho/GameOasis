@@ -73,6 +73,9 @@ internal sealed class LocalLeagueWindow : Game
     private readonly Button create = new(new(176, 220, 280, 54), "リーグを作成する", .42f);
     private readonly Button load = new(new(474, 220, 236, 54), "設定を開く", .42f);
     private readonly Button save = new(new(1185, 220, 244, 54), "設定を保存", .42f);
+    private readonly Button statusEditor = new(new(830, 923, 262, 56), "エディターで開く", .37f);
+    private readonly Button protocolErrorEditor = new(new(1380, 370, 250, 48), "エディターで開く", .36f);
+    private readonly IDesktopLauncher desktop = new WindowsDesktopLauncher();
     private readonly Button ruleButton = new(new(1444, 220, 300, 54), "", .42f);
     private readonly Button[] ruleModeButtons =
     [
@@ -138,6 +141,7 @@ internal sealed class LocalLeagueWindow : Game
     private MouseState previousMouse;
     private KeyboardState previousKeyboard;
     private string status;
+    private string? statusError;
     private string? setupPath;
     private string? archive;
 
@@ -146,6 +150,7 @@ internal sealed class LocalLeagueWindow : Game
         request = LocalApplicationRequest.Read(requestPath);
         providers = ReadProviders(out var error);
         status = error ?? "";
+        statusError = error;
         gameButtons = providers.Select((item, index) =>
             new Button(new Rectangle(176 + index % GamePageSize * 196, 305, 172, 52), item.Game.DisplayName, .46f)).ToArray();
         graphics = new GraphicsDeviceManager(this)
@@ -340,6 +345,12 @@ internal sealed class LocalLeagueWindow : Game
             SelectGame(providers[0]);
             return;
         }
+        if (HasStatusError && statusEditor.IsHit(point))
+        {
+            if (ErrorDetailsText.Open(desktop, "ローカルリーグ", status) is { } failure)
+                status = statusError = status + Environment.NewLine + failure;
+            return;
+        }
         if (load.IsHit(point)) { OpenSetups(); return; }
         if (provider is null) return;
         if (save.IsHit(point)) { SaveSetup(announce: true); return; }
@@ -377,6 +388,9 @@ internal sealed class LocalLeagueWindow : Game
             return;
         }
     }
+
+    private bool HasStatusError => !string.IsNullOrEmpty(statusError) && statusError == status;
+    private bool HasProtocolError => picker == Picker.Entry && pickerSelection >= 0 && !IsChecking && !string.IsNullOrEmpty(protocolMessage);
 
     private static int NextChoice(int[] values, int selected) => values[(Array.IndexOf(values, selected) + 1) % values.Length];
 
@@ -538,7 +552,7 @@ internal sealed class LocalLeagueWindow : Game
             pickerPage = 0;
             picker = Picker.Setup;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { status = error.Message; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { status = statusError = error.Message; }
     }
 
     private int PickerCount => picker == Picker.Entry ? selectionChoices.Length : savedSetups.Length;
@@ -548,6 +562,12 @@ internal sealed class LocalLeagueWindow : Game
         if (entryScreen.CancelButton.IsHit(point)) { ClosePicker(); return; }
         if (picker == Picker.Entry)
         {
+            if (HasProtocolError && protocolErrorEditor.IsHit(point))
+            {
+                if (ErrorDetailsText.Open(desktop, "ローカルリーグのプロトコル確認", protocolMessage!) is { } failure)
+                    protocolMessage += Environment.NewLine + failure;
+                return;
+            }
             if (batchCheck.IsHit(point))
             {
                 if (protocolBatch is null) BeginProtocolBatch();
@@ -627,7 +647,7 @@ internal sealed class LocalLeagueWindow : Game
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            status = error.Message;
+            status = statusError = error.Message;
             return false;
         }
     }
@@ -666,7 +686,7 @@ internal sealed class LocalLeagueWindow : Game
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            status = error.Message;
+            status = statusError = error.Message;
         }
     }
 
@@ -698,11 +718,12 @@ internal sealed class LocalLeagueWindow : Game
                 LeagueEventPhase.Waiting => $"待機中 · 次回 {state.NextAt?.ToLocalTime():MM/dd HH:mm:ss} · 完了 {state.Completed} 局",
                 _ => $"予約済み · 完了 {state.Completed} 局",
             };
+            if (state.Phase == LeagueEventPhase.Error) statusError = status;
             if (state.Phase == LeagueEventPhase.Finished) reservationId = null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            status = error.Message;
+            status = statusError = error.Message;
         }
     }
 
@@ -716,14 +737,14 @@ internal sealed class LocalLeagueWindow : Game
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            status = error.Message;
+            status = statusError = error.Message;
         }
     }
 
     private void OpenArchive()
     {
         try { using var process = Process.Start(new ProcessStartInfo(archive!) { UseShellExecute = true }); }
-        catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception) { status = error.Message; }
+        catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception) { status = statusError = error.Message; }
     }
 
     protected override void Draw(GameTime gameTime)
@@ -774,7 +795,9 @@ internal sealed class LocalLeagueWindow : Game
             start.Draw(mouse, draw);
             stop.Draw(mouse, draw);
         }
-        draw.DrawDynamicText(status, new(176, 918, 916, 65), new Color(178, 223, 212), .44f);
+        draw.DrawDynamicText(status, new(176, 918, HasStatusError ? 640 : 916, 65),
+            HasStatusError ? Color.Orange : new Color(178, 223, 212), .44f);
+        if (HasStatusError) statusEditor.Draw(mouse, draw);
         if (intervalOpen)
         {
             draw.FillRectangle(new(1283, 356, 212, intervalChoices.Length * 46 + 2), new Color(19, 24, 31));
@@ -937,7 +960,9 @@ internal sealed class LocalLeagueWindow : Game
         if (selectedEntry is not null)
         {
             draw.DrawDynamicText(selectedEntry.Candidate.Engine.Name, new(1000, 290, 620, 48), Color.White, .46f);
-            draw.DrawDynamicText(protocolMessage ?? selectedEntry.Status, new(1000, 354, 620, 80), Muted, .4f);
+            draw.DrawDynamicText(protocolMessage ?? selectedEntry.Status, new(1000, 354, HasProtocolError ? 365 : 620, 80),
+                HasProtocolError ? Color.Orange : Muted, .4f);
+            if (HasProtocolError) protocolErrorEditor.Draw(mouse, draw);
         }
         if (picker == Picker.Entry)
         {

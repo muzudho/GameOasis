@@ -10,6 +10,7 @@ using global::StationeryUI.MonoGame;
 using global::StationeryUI.MonoGame.Controls.Button;
 using global::StationeryUI.Windows;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Windows;
+using KifuwarabeGo2026.GameOasis.Gui.Application;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -28,6 +29,8 @@ internal sealed class EventScheduleWindow : Game
 
     private readonly GraphicsDeviceManager graphics;
     private readonly Button close = new(new(1500, 128, 205, 58), "CLOSE", .4f);
+    private readonly Button readErrorEditor = new(new(1430, 949, 270, 42), "エディターで開く", .36f);
+    private readonly IDesktopLauncher desktop = new WindowsDesktopLauncher();
     private readonly Button previous = new(new(1220, 886, 205, 56), "PREV", .38f);
     private readonly Button next = new(new(1490, 886, 205, 56), "NEXT", .38f);
     private readonly Button keepTiming = new(new(565, 398, 380, 55), "元の予約間隔を使う", .43f);
@@ -125,6 +128,7 @@ internal sealed class EventScheduleWindow : Game
                 var point = drawing.ToVirtualPoint(mouse.Position);
                 if (repetitionTarget.HasValue) ClickRepetitionPanel(point);
                 else if (resumeTarget.HasValue) ClickResumePanel(point);
+                else if (readError is { } error && readErrorEditor.IsHit(point)) OpenError("イベントスケジュール", error);
                 else if (close.IsHit(point)) Exit();
                 else if (page > 0 && previous.IsHit(point)) page--;
                 else if (page + 1 < PageCount && next.IsHit(point)) page++;
@@ -179,7 +183,11 @@ internal sealed class EventScheduleWindow : Game
             next.Draw(mouse, draw);
             draw.DrawFittedText($"{page + 1} / {PageCount}", new(180, 886, 400, 56), Muted, .4f);
         }
-        if (readError is not null) draw.DrawDynamicText(readError, new(180, 951, 1520, 40), Color.Orange, .39f);
+        if (readError is not null)
+        {
+            draw.DrawDynamicText(readError, new(180, 951, 1235, 40), Color.Orange, .39f);
+            readErrorEditor.Draw(mouse, draw);
+        }
         if (repetitionTarget.HasValue) DrawRepetitionPanel(draw, mouse);
         else if (resumeTarget.HasValue) DrawResumePanel(draw, mouse);
         else if (TransportAt(mouse) is { } hovered)
@@ -200,6 +208,20 @@ internal sealed class EventScheduleWindow : Game
     private static int RowY(int slot) => 288 + slot * (RowHeight + 16);
 
     private static Rectangle TimingBounds(int y) => new(460, y + 9, 560, 36);
+    private static Button RowErrorEditor(int y) => new(new(720, y + 86, 250, 38), "エディターで開く", .32f);
+
+    private static string? RowError(LeagueEventRow row)
+    {
+        string[] messages = new[] { row.Status?.Error, row.Status?.LastFileIssue }
+            .OfType<string>().Where(message => !string.IsNullOrWhiteSpace(message)).ToArray();
+        return messages.Length == 0 ? null : string.Join(Environment.NewLine + Environment.NewLine, messages);
+    }
+
+    private void OpenError(string caption, string message)
+    {
+        if (ErrorDetailsText.Open(desktop, caption, message) is { } failure)
+            readError = message + Environment.NewLine + failure;
+    }
 
     private static void DrawTooltip(KfwStationeryDrawingTools draw, string label, Rectangle bounds)
     {
@@ -231,6 +253,11 @@ internal sealed class EventScheduleWindow : Game
         for (var slot = 0; slot < PageSize && page * PageSize + slot < rows.Length; slot++)
         {
             var candidate = rows[page * PageSize + slot];
+            if (RowError(candidate) is { } error && RowErrorEditor(RowY(slot)).IsHit(point))
+            {
+                OpenError(candidate.Reservation.Game, error);
+                return;
+            }
             if (!candidate.Reservation.RotatingHour || !RepetitionBounds(RowY(slot)).Contains(point)) continue;
             repetitionTarget = candidate.Reservation.Id;
             repetitionDelay = candidate.Repetition?.DelayMinutes ?? 0;
@@ -512,7 +539,9 @@ internal sealed class EventScheduleWindow : Game
         var detail = state?.Error ?? (fixture is null ? "" : $"{fixture.First.Name} — {fixture.Second.Name}");
         if (state?.LastFileIssue is { } issue)
             draw.DrawDynamicText(issue, new(200, y + 46, 775, 36), Color.Orange, .39f);
-        draw.DrawDynamicText(detail, new(200, y + 88, 775, 34), Color.White, .38f);
+        bool hasError = RowError(row) is not null;
+        draw.DrawDynamicText(detail, new(200, y + 88, hasError ? 510 : 775, 34), hasError ? Color.Orange : Color.White, .38f);
+        if (hasError) RowErrorEditor(y).Draw(mouse, draw);
         var progress = $"完了 {state?.Completed ?? 0} 局";
         if (state is { Discarded: > 0 }) progress += $" · 破棄 {state.Discarded} 局";
         draw.DrawFittedText(progress, new(1155, y + 88, 279, 34), Muted, .38f);

@@ -63,6 +63,11 @@ internal static class Program
                 return LocalApplicationEngineProtocolService.RunAsync(protocolRequest, "fixture-protocol",
                     (launch, _, _) => System.Threading.Tasks.Task.FromResult(new global::GameOasis.Shared.EngineSelector.EngineProtocolCheckResult(
                         launch.Arguments == "fixture argument", "fixture result"))).GetAwaiter().GetResult();
+            if (args is ["--error-details"])
+            {
+                VerifyErrorDetailsText();
+                return 0;
+            }
             if (args is ["--local-league-schedule"])
             {
                 LocalLeagueScheduleChecks.Run().GetAwaiter().GetResult();
@@ -79,6 +84,7 @@ internal static class Program
                 Console.WriteLine("PASS: installer package files and version validated.");
                 return 0;
             }
+            VerifyErrorDetailsText();
             VerifyServiceComposition();
             GoStdioChecks.Run();
             LocalLeagueScheduleChecks.Run().GetAwaiter().GetResult();
@@ -327,6 +333,29 @@ internal static class Program
         session.OpenGtpEngineRandomMoveSelectionDialog(boardSize);
         Require(KifuwarabeGo2026.GameOasis.Gui.Presentation.Pages.GtpEngine.GtpEngineRenderer.GetGtpEngineRandomMoveSelectionDialogItemHit(new Point(700, 520), session) == 2,
             "The third Provider combo choice was displayed but had no click hit target.");
+    }
+
+    private static void VerifyErrorDetailsText()
+    {
+        var directory = Directory.CreateTempSubdirectory("game-oasis-message-test-");
+        string? first = null;
+        string? second = null;
+        try
+        {
+            string message = new string('碁', 3000) + "\nThe file is in use.\r\n再試行してください。";
+            string expected = "連珠 / ローカルリーグ\r\n\r\n" + message.Replace("\r\n", "\n").Replace("\n", "\r\n");
+            first = ErrorDetailsText.WriteFile(directory.FullName, "連珠 / ローカルリーグ", message);
+            second = ErrorDetailsText.WriteFile(directory.FullName, "別メッセージ", "second");
+            if (first == second || File.ReadAllText(first) != expected || File.ReadAllText(second) != "別メッセージ\r\n\r\nsecond")
+                throw new InvalidOperationException("Error details export truncated, overwrote, or altered the message.");
+            Console.WriteLine("PASS: full UTF-8 error details, CRLF and unique text files.");
+        }
+        finally
+        {
+            if (first is not null) File.Delete(first);
+            if (second is not null) File.Delete(second);
+            directory.Delete();
+        }
     }
 
     private static void VerifyInstallerShortcutStore()

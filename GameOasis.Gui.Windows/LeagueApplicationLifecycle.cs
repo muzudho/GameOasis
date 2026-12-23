@@ -67,7 +67,9 @@ internal sealed class LeagueApplicationLifecycle : IApplicationLifecycleParticip
         var id = Guid.ParseExact(target.Id, "N");
         if (!LeagueEventStore.Listed().Any(row => row.Reservation.Id == id && !row.IsPaused && !row.IsTerminal))
             throw new InvalidOperationException("有効なリーグ予約がありません。");
-        LeagueEventStore.SystemResume(id);
+        // If a preceding attempt already resumed this league, keep the scheduler's running acknowledgment.
+        if (LeagueEventStore.IsSystemSuspended(id) || LeagueEventStore.IsSystemDiscardRequested(id))
+            LeagueEventStore.SystemResume(id);
         StartWorker();
     }
 

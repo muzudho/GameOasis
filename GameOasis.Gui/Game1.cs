@@ -533,10 +533,17 @@ public partial class Game1 : Game
         DrawBundledPlayRoomOverlays(backgroundMousePosition);
 
         if (_presentationServices is not null && _messageDialog is not null)
+        {
             _messageDialog.Draw(_presentationServices.Stationery, Mouse.GetState().Position);
+            DrawMessageEditorButton(_messageEditorButton, _messageDialog.Message, Mouse.GetState().Position);
+        }
 
         if (_presentationServices is not null && _guiUpdateProgressDialog is not null)
+        {
             _guiUpdateProgressDialog.Draw(_presentationServices.Stationery, Mouse.GetState().Position);
+            if (_guiUpdateProgressDialog.HasFailed)
+                DrawMessageEditorButton(_updateErrorEditorButton, _guiUpdateProgressDialog.FailureMessage, Mouse.GetState().Position);
+        }
 
         if (_presentationServices is not null && IsCatalogSaveInProgress)
             SavingOverlay.Default.Draw(_presentationServices.Stationery, _catalogSaveMessage);
@@ -624,18 +631,24 @@ public partial class Game1 : Game
         var point = VirtualScreen.ToVirtualPoint(GraphicsDevice.Viewport, mouse.Position);
         if (_guiUpdateProgressDialog is not null)
         {
-            if (_previousMouse.LeftButton == ButtonState.Released && mouse.LeftButton == ButtonState.Pressed &&
-                _guiUpdateProgressDialog.IsCloseHit(point))
+            if (_previousMouse.LeftButton == ButtonState.Released && mouse.LeftButton == ButtonState.Pressed)
             {
-                _guiUpdateProgressDialog = null;
-                _modalWindows.Deactivate(LobbyModalWindowIds.MessageDialog);
+                if (_guiUpdateProgressDialog.HasFailed && _updateErrorEditorButton.Bounds.Contains(point))
+                    OpenMessageInEditor("共通インストーラーの起動エラー", _guiUpdateProgressDialog.FailureMessage);
+                else if (_guiUpdateProgressDialog.IsCloseHit(point))
+                {
+                    _guiUpdateProgressDialog = null;
+                    _modalWindows.Deactivate(LobbyModalWindowIds.MessageDialog);
+                }
             }
             _previousMouse = mouse;
             return;
         }
         if (_messageDialog is not null)
         {
-            if (_previousMouse.LeftButton == ButtonState.Released && mouse.LeftButton == ButtonState.Pressed && _messageDialog.IsCloseHit(point))
+            if (_previousMouse.LeftButton == ButtonState.Released && mouse.LeftButton == ButtonState.Pressed && _messageEditorButton.Bounds.Contains(point))
+                OpenMessageInEditor(_messageDialog.Title, _messageDialog.Message);
+            else if (_previousMouse.LeftButton == ButtonState.Released && mouse.LeftButton == ButtonState.Pressed && _messageDialog.IsCloseHit(point))
             {
                 if (_exitAfterMessageDialog)
                 {

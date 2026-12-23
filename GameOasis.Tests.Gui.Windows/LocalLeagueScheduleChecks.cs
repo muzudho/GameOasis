@@ -240,6 +240,10 @@ internal static class LocalLeagueScheduleChecks
             LeagueEventStore.SystemResume(reservation.Id);
             var resumed = LeagueScheduleWorker.RunAsync(deadline.Token);
             await WaitFor(() => LeagueEventStore.IsLifecycleAcknowledged(reservation.Id, "running"));
+            var activity = lifecycle.ActiveActivities().Single(item => item.Target.Id == reservation.Id.ToString("N"));
+            lifecycle.BeginResume(activity.Target);
+            Check(LeagueEventStore.IsLifecycleAcknowledged(reservation.Id, "running"),
+                "retrying a resumed league preserves its running acknowledgment");
             LeagueEventStore.SystemSuspend(reservation.Id, discard: false);
             await resumed.WaitAsync(deadline.Token);
             Check(LeagueEventStore.Status(reservation.Id)!.Completed >= 1, "Restart keeps previous results");

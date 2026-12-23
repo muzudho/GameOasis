@@ -27,6 +27,8 @@ public partial class Game1
         public ApplicationLifecycleProgress Progress { get; set; } = new(ApplicationLifecyclePhase.Pending, "");
         public bool Started { get; set; }
         public bool CancelRequested { get; set; }
+        public DateTimeOffset? ResumeRetryDeadline { get; set; }
+        public DateTimeOffset ResumeRetryAt { get; set; }
         public ApplicationResumeItem ResumeItem => new(Participant, Activity.Target);
     }
 
@@ -215,6 +217,8 @@ public partial class Game1
         {
             var participant = LifecycleParticipant(row.Participant);
             var id = row.Activity.Target.Id;
+            if (_lifecycleView == LifecycleView.Resuming && !row.CancelRequested &&
+                DateTimeOffset.UtcNow < row.ResumeRetryAt) continue;
             try
             {
                 if (_lifecycleView == LifecycleView.ShuttingDown)
@@ -234,8 +238,26 @@ public partial class Game1
                 }
                 else if (row.Progress.Phase != ApplicationLifecyclePhase.Failed || row.CancelRequested)
                     row.Progress = participant.ResumeProgress(id);
+
+                row.ResumeRetryDeadline = null;
+                row.ResumeRetryAt = default;
             }
-            catch (Exception error) when (error is not OutOfMemoryException) { LifecycleFailure(row, error); }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                if (_lifecycleView == LifecycleView.Resuming && row.Participant == LeagueParticipantId &&
+                    !row.CancelRequested && error is IOException or UnauthorizedAccessException)
+                {
+                    var now = DateTimeOffset.UtcNow;
+                    row.ResumeRetryDeadline ??= now.AddSeconds(10);
+                    if (now < row.ResumeRetryDeadline)
+                    {
+                        row.ResumeRetryAt = now.AddMilliseconds(500);
+                        row.Progress = new(ApplicationLifecyclePhase.Pending, "予約ファイルの再確認待ち");
+                        continue;
+                    }
+                }
+                LifecycleFailure(row, error);
+            }
 
             if (row.Progress.Phase is ApplicationLifecyclePhase.Complete or ApplicationLifecyclePhase.Cancelled)
             {
@@ -293,6 +315,8 @@ public partial class Game1
     private Button LifecycleWaitButton(int slot) => new(new Rectangle(1170, LifecycleRowBounds(slot).Y + 24, 260, 55), "終局を待つ", .37f);
     private Button LifecycleDiscardButton(int slot, LifecycleRow row) => new(new Rectangle(1440, LifecycleRowBounds(slot).Y + 24, 260, 55), row.Activity.DiscardLabel ?? "棄権", .37f);
     private Button LifecycleCancelButton(int slot) => new(new Rectangle(1470, LifecycleRowBounds(slot).Y + 24, 225, 55), "中断", .43f);
+    private Button LifecycleErrorEditorButton(int slot) => new(new Rectangle(1190, LifecycleRowBounds(slot).Y + 24, 260, 55), "エディターで開く", .38f);
+    private readonly Button _lifecycleMessageEditorButton = new(new Rectangle(1440, 844, 260, 42), "エディターで開く", .36f);
 
     private bool UpdateLifecycleView(MouseState mouse, bool acceptsInput)
     {
@@ -305,6 +329,8 @@ public partial class Game1
             var point = _presentationServices.Stationery.ToVirtualPoint(mouse.Position);
             if (_lifecyclePage > 0 && _lifecyclePrevious.Bounds.Contains(point)) _lifecyclePage--;
             else if (_lifecyclePage + 1 < LifecyclePages && _lifecycleNext.Bounds.Contains(point)) _lifecyclePage++;
+            else if (!string.IsNullOrEmpty(_lifecycleMessage) && _lifecycleMessageEditorButton.Bounds.Contains(point))
+                OpenMessageInEditor("再開・終了処理", _lifecycleMessage);
             else if (_lifecycleView == LifecycleView.ConfirmShutdown && _lifecycleBack.Bounds.Contains(point)) _lifecycleView = LifecycleView.None;
             else if (_lifecycleView == LifecycleView.ConfirmShutdown && _lifecycleConfirm.Bounds.Contains(point)) ConfirmApplicationShutdown();
             else if (_lifecycleView == LifecycleView.ShuttingDown && (_lifecycleRows.Any(row => row.Progress.Phase == ApplicationLifecyclePhase.Failed) || !string.IsNullOrEmpty(_lifecycleMessage)) && _lifecycleBack.Bounds.Contains(point))
@@ -315,6 +341,11 @@ public partial class Game1
                 for (var slot = 0; slot < page.Length; slot++)
                 {
                     var row = page[slot];
+                    if (row.Progress.Phase == ApplicationLifecyclePhase.Failed && LifecycleErrorEditorButton(slot).Bounds.Contains(point))
+                    {
+                        OpenMessageInEditor(row.Activity.Target.Title, row.Progress.Message);
+                        break;
+                    }
                     if (_lifecycleView == LifecycleView.ConfirmShutdown && row.Activity.IsPlaying)
                     {
                         if (row.Activity.CanWait && LifecycleWaitButton(slot).Bounds.Contains(point)) row.Choice = ApplicationShutdownChoice.Wait;
@@ -354,6 +385,8 @@ public partial class Game1
             var remaining = _lifecycleView == LifecycleView.ConfirmShutdown ? row.Activity.RemainingTime : row.Progress.RemainingTime;
             draw.DrawDynamicText(detail + (string.IsNullOrEmpty(remaining) ? "" : "   " + remaining), new Rectangle(box.X + 16, box.Y + 52, 970, 42),
                 row.Progress.Phase == ApplicationLifecyclePhase.Failed ? new Color(255, 145, 130) : new Color(185, 207, 208), .34f);
+            if (row.Progress.Phase == ApplicationLifecyclePhase.Failed)
+                LifecycleErrorEditorButton(slot).Draw(mouse, draw);
             if (_lifecycleView == LifecycleView.ConfirmShutdown && row.Activity.IsPlaying)
             {
                 var wait = LifecycleWaitButton(slot); wait.IsEnabled = row.Activity.CanWait; wait.IsSelected = row.Choice == ApplicationShutdownChoice.Wait; wait.Draw(mouse, draw);
@@ -365,7 +398,10 @@ public partial class Game1
         _lifecyclePrevious.IsEnabled = _lifecyclePage > 0; _lifecycleNext.IsEnabled = _lifecyclePage + 1 < LifecyclePages;
         _lifecyclePrevious.Draw(mouse, draw); _lifecycleNext.Draw(mouse, draw);
         draw.DrawDynamicText($"{_lifecyclePage + 1} / {LifecyclePages}", new Rectangle(905, 910, 100, 40), Color.White, .35f);
-        draw.DrawDynamicText(_lifecycleMessage, new Rectangle(180, 858, 1500, 32), new Color(255, 175, 125), .34f);
+        var editorFailedHere = _editorOpenError is not null &&
+            (_editorErrorMessage == _lifecycleMessage || page.Any(row => row.Progress.Message == _editorErrorMessage));
+        draw.DrawDynamicText(editorFailedHere ? _editorOpenError! : _lifecycleMessage, new Rectangle(180, 858, 1235, 32), new Color(255, 175, 125), .34f);
+        if (!string.IsNullOrEmpty(_lifecycleMessage)) _lifecycleMessageEditorButton.Draw(mouse, draw);
         if (_lifecycleView == LifecycleView.ConfirmShutdown) { _lifecycleBack.Draw(mouse, draw); _lifecycleConfirm.Draw(mouse, draw); }
         else if (_lifecycleView == LifecycleView.ShuttingDown && (_lifecycleRows.Any(row => row.Progress.Phase == ApplicationLifecyclePhase.Failed) || !string.IsNullOrEmpty(_lifecycleMessage))) _lifecycleBack.Draw(mouse, draw);
         draw.End(); return true;
