@@ -12,6 +12,10 @@ public sealed record LocalLeagueGameDefinition(string GameKey, string DisplayNam
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? HourlyWindowMinutes { get; init; }
 
+    // The playroom owns the rule settings and applies them before starting engines.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SupportsRuleSelection { get; init; }
+
     public static bool IsValidGameKey(string? key) => key is { Length: > 0 and <= 80 } && key.All(char.IsAsciiLetterOrDigit);
 
     internal bool IsValid => IsValidGameKey(GameKey) && IsLabel(DisplayName) &&

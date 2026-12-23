@@ -46,7 +46,7 @@ internal sealed class LocalLeagueWindow : Game
 
     private const int DefaultInterval = 15;
     private const int HourlyRotation = 0;
-    private static readonly int[] Intervals = [1, 5, 10, 15, 20, 30, 45, 60, HourlyRotation];
+    private static readonly int[] Intervals = [1, 5, 10, 15, 20, 30, 45, 60, 75, HourlyRotation];
     private static readonly int[] Jitters = [0, 10, 30, 60, 120, 300];
     private const int PlayerPageSize = 5;
     private const int FixturePageSize = 7;
@@ -73,6 +73,22 @@ internal sealed class LocalLeagueWindow : Game
     private readonly Button create = new(new(176, 220, 280, 54), "リーグを作成する", .42f);
     private readonly Button load = new(new(474, 220, 236, 54), "設定を開く", .42f);
     private readonly Button save = new(new(1185, 220, 244, 54), "設定を保存", .42f);
+    private readonly Button ruleButton = new(new(1444, 220, 300, 54), "", .42f);
+    private readonly Button[] ruleModeButtons =
+    [
+        new(new(470, 364, 300, 56), "固定", .45f),
+        new(new(810, 364, 300, 56), "ランダム", .45f),
+        new(new(1150, 364, 300, 56), "混合", .45f),
+    ];
+    private readonly Button[] stockModeButtons =
+    [
+        new(new(470, 520, 300, 56), "整数", .45f),
+        new(new(810, 520, 300, 56), "盤面積に対する割合", .37f),
+        new(new(1150, 520, 300, 56), "ランダム", .45f),
+    ];
+    private readonly Button rulesOk = new(new(1170, 725, 280, 56), "OK", .45f);
+    private static readonly string[] RuleModes = ["fixed", "random", "mixed"];
+    private static readonly string[] StockModes = ["integer", "percentage", "random"];
     private readonly Button pairing = new(new(970, 305, 298, 52), "", .37f);
     private readonly Button interval = new(new(1284, 305, 210, 52), "", .41f);
     private readonly Button jitter = new(new(1510, 305, 234, 52), "", .38f);
@@ -115,6 +131,8 @@ internal sealed class LocalLeagueWindow : Game
     private int intervalMinutes = DefaultInterval;
     private int jitterSeconds;
     private bool intervalOpen;
+    private bool rulesOpen;
+    private LeagueRuleSelection ruleSelection = new();
     private Guid? reservationId;
     private DateTime refreshAt;
     private MouseState previousMouse;
@@ -200,6 +218,7 @@ internal sealed class LocalLeagueWindow : Game
             if (keyboard.IsKeyDown(Keys.Escape) && previousKeyboard.IsKeyUp(Keys.Escape))
             {
                 if (picker != Picker.None) ClosePicker();
+                else if (rulesOpen) rulesOpen = false;
                 else if (intervalOpen) intervalOpen = false;
                 else Exit();
             }
@@ -222,6 +241,8 @@ internal sealed class LocalLeagueWindow : Game
     private void SelectGame(Provider next)
     {
         provider = next;
+        ruleSelection = new();
+        rulesOpen = false;
         gamePage = Array.IndexOf(providers, next) / GamePageSize;
         if (intervalMinutes == HourlyRotation && next.Game.HourlyStartMinute is null)
             intervalMinutes = 60;
@@ -258,6 +279,13 @@ internal sealed class LocalLeagueWindow : Game
             ? $"毎時の{selectedProvider.Game.HourlyWindowMinutes ?? LocalLeagueGameDefinition.DefaultHourlyWindowMinutes}分枠"
             : "毎時の開始枠";
         pairing.IsEnabled = interval.IsEnabled = idle;
+        ruleButton.IsEnabled = idle && provider?.Game.SupportsRuleSelection == true;
+        ruleButton.Label = ruleSelection.Mode switch
+        {
+            "random" => "対局ルール：ランダム",
+            "mixed" => "対局ルール：混合",
+            _ => "対局ルール：固定",
+        };
         jitter.IsEnabled = idle && intervalMinutes != HourlyRotation;
         interval.Label = intervalMinutes == HourlyRotation && provider is { } game
             ? $"毎時 {game.Game.HourlyStartMinute:00}分 ▼" : $"{intervalMinutes} 分間隔 ▼";
@@ -279,6 +307,18 @@ internal sealed class LocalLeagueWindow : Game
     private void Click(Point point)
     {
         if (picker != Picker.None) { ClickPicker(point); return; }
+        if (rulesOpen)
+        {
+            if (rulesOk.IsHit(point)) { rulesOpen = false; return; }
+            for (var index = 0; index < RuleModes.Length; index++)
+                if (ruleModeButtons[index].IsHit(point))
+                    ruleSelection = ruleSelection with { Mode = RuleModes[index] };
+            if (ruleSelection.Mode != "fixed")
+                for (var index = 0; index < StockModes.Length; index++)
+                    if (stockModeButtons[index].IsHit(point))
+                        ruleSelection = ruleSelection with { StockMode = StockModes[index] };
+            return;
+        }
         if (close.IsHit(point)) { Exit(); return; }
         if (intervalOpen)
         {
@@ -303,6 +343,7 @@ internal sealed class LocalLeagueWindow : Game
         if (load.IsHit(point)) { OpenSetups(); return; }
         if (provider is null) return;
         if (save.IsHit(point)) { SaveSetup(announce: true); return; }
+        if (ruleButton.IsHit(point)) { rulesOpen = true; return; }
         if (gamePrev.IsHit(point)) { gamePage--; return; }
         if (gameNext.IsHit(point)) { gamePage++; return; }
         for (var index = gamePage * GamePageSize; index < Math.Min(gameButtons.Length, (gamePage + 1) * GamePageSize); index++)
@@ -559,6 +600,8 @@ internal sealed class LocalLeagueWindow : Game
             jitterSeconds = Jitters.Contains(saved.JitterSeconds) && saved.JitterSeconds * 2 < intervalMinutes * 60
                 ? saved.JitterSeconds : 0;
             SelectGame(match);
+            if (match.Game.SupportsRuleSelection && saved.RuleSelection is { } savedRules)
+                ruleSelection = savedRules;
             foreach (var id in saved.EntryIds)
                 if (candidates.FirstOrDefault(candidate => candidate.Player.EntryId == id) is { } player)
                     players.Add(player);
@@ -577,7 +620,8 @@ internal sealed class LocalLeagueWindow : Game
         try
         {
             setupPath = setups.Save(setupPath, provider!.Game.GameKey, reverse, players.Select(player => player.Player.EntryId),
-                intervalMinutes == HourlyRotation ? 60 : intervalMinutes, jitterSeconds, intervalMinutes == HourlyRotation);
+                intervalMinutes == HourlyRotation ? 60 : intervalMinutes, jitterSeconds, intervalMinutes == HourlyRotation,
+                provider.Game.SupportsRuleSelection ? ruleSelection : null);
             if (announce) status = $"設定を保存しました · {players.Count} 人";
             return true;
         }
@@ -600,7 +644,8 @@ internal sealed class LocalLeagueWindow : Game
         var game = provider!;
         var rotatingHour = intervalMinutes == HourlyRotation;
         var reservation = new LeagueReservation(rotatingHour ? LeagueReservation.RotatingVersion : LeagueReservation.Version, Guid.NewGuid(), game.Executable,
-            game.Game.GameKey, game.Game.DisplayName, players.Select(player => player.Player).ToArray(), reverse,
+            game.Game.GameKey, game.Game.DisplayName, players.Select(player => game.Game.SupportsRuleSelection
+                ? ruleSelection.Apply(player.Player, reverse) : player.Player).ToArray(), reverse,
             rotatingHour ? LeagueHourRotation.Interval : TimeSpan.FromMinutes(intervalMinutes),
             TimeSpan.FromSeconds(jitterSeconds), DateTimeOffset.UtcNow, rotatingHour)
         {
@@ -698,6 +743,7 @@ internal sealed class LocalLeagueWindow : Game
         if (provider is not null)
         {
             save.Draw(mouse, draw);
+            if (provider.Game.SupportsRuleSelection) ruleButton.Draw(mouse, draw);
             if (providers.Length > GamePageSize)
             {
                 gamePrev.Draw(mouse, draw);
@@ -738,9 +784,34 @@ internal sealed class LocalLeagueWindow : Game
                 intervalChoices[index].Draw(mouse, draw);
             }
         }
+        if (rulesOpen) DrawRules(draw, mouse);
         if (picker != Picker.None) DrawPicker(draw, mouse);
         draw.End();
         base.Draw(gameTime);
+    }
+
+    private void DrawRules(KfwStationeryDrawingTools draw, Point mouse)
+    {
+        draw.FillRectangle(new(0, 0, draw.ScreenWidth, draw.ScreenHeight), new Color(0, 0, 0, 145));
+        var box = new Rectangle(430, 240, 1060, 580);
+        draw.FillRectangle(box, new Color(19, 24, 31));
+        draw.DrawRectangle(box, 2, new Color(116, 145, 146));
+        draw.DrawFittedText("対局ルール", new(470, 270, 980, 64), Color.White, .62f);
+        for (var index = 0; index < RuleModes.Length; index++)
+        {
+            ruleModeButtons[index].IsSelected = ruleSelection.Mode == RuleModes[index];
+            ruleModeButtons[index].Draw(mouse, draw);
+        }
+        draw.DrawFittedText("混合は固定とランダムを交互に実行。先後交換の２局には同じルールを使用。", new(470, 432, 980, 48), Muted, .39f);
+        draw.DrawFittedText("ランダム時の持ち石", new(470, 480, 980, 38), Color.White, .43f);
+        for (var index = 0; index < StockModes.Length; index++)
+        {
+            stockModeButtons[index].IsEnabled = ruleSelection.Mode != "fixed";
+            stockModeButtons[index].IsSelected = ruleSelection.StockMode == StockModes[index];
+            stockModeButtons[index].Draw(mouse, draw);
+        }
+        draw.DrawFittedText("横・縦とも5～13、整数10～30、割合25～75%。持ち石の合計は盤面積以下。", new(470, 602, 980, 48), Muted, .39f);
+        rulesOk.Draw(mouse, draw);
     }
 
     private void DrawPlayers(KfwStationeryDrawingTools draw, Point mouse)

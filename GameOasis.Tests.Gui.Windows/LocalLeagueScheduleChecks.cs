@@ -44,6 +44,19 @@ internal static class LocalLeagueScheduleChecks
                 executable = Assembly.GetEntryAssembly()!.Location;
             LeaguePlayer Player(string id) => new(id, id, executable, "", null, new Dictionary<string, string>());
             var players = new[] { Player("first"), Player("second") };
+            var ruleSelection = new LeagueRuleSelection("mixed", "random");
+            var ruleSetups = new LocalLeagueSetupStore(Path.Combine(directory, "rule-setups"));
+            var setupPath = ruleSetups.Save(null, "Reversi", true, players.Select(player => player.EntryId),
+                75, 0, ruleSelection: ruleSelection);
+            Check(ruleSetups.Load().Single() is { IntervalMinutes: 75 } saved && saved.RuleSelection == ruleSelection,
+                "rule selection and 75-minute interval survive setup persistence");
+            ruleSetups.Save(setupPath, "Reversi", false, players.Select(player => player.EntryId), 75, 0);
+            Check(ruleSetups.Load().Single().RuleSelection is null, "legacy fixed setup remains supported");
+            var configured = ruleSelection.Apply(players[0], true);
+            Check(configured.Options[LeagueRuleSelection.ModeOption] == "mixed" &&
+                  configured.Options[LeagueRuleSelection.StockModeOption] == "random" &&
+                  configured.Options[LeagueRuleSelection.ReverseOption] == "true" && players[0].Options.Count == 0,
+                "rule options apply to a copy of the league player");
             using var deadline = new CancellationTokenSource(3 * FixtureStartupBudget);
             var now = DateTimeOffset.UtcNow;
             var go = new LeagueReservation(LeagueReservation.Version, Guid.NewGuid(), executable, "Go", "Go",

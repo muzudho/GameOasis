@@ -79,6 +79,12 @@ JSON は LocalApplications/Sessions/<ロビーID>/<要求ID>.local.json に置�
 
 既存の `localLeagueGame` だけを持つ旧パッケージと旧予約には互換定義を使用する。互換定義は `GameOasis.Gui.Windows/Compatibility/legacy-local-league-games.json` と同梱プレイルームの登録から読み込む。新しいパッケージは `localLeague` を宣言する。従来の Game Oasis にも対応する場合は `localLeagueGame` に同じ `gameKey` を併記できる。同梱の OasisGo は同じ定義型を使用して登録する。開始枠の長さを持たない旧予約は15分間の枠を使用する。
 
+### 対局ルールの選択
+
+`localLeague.supportsRuleSelection` を `true` と宣言した競技では、ローカルリーグ設定から固定、ランダム、混合を選べる。保存した設定の任意項目 `ruleSelection` に `mode` と `stockMode` を記録する。従来の設定では固定のまま対局する。
+
+対応プレイルームには双方の `LeaguePlayer.Options` に共通の `LeagueRuleMode`（`fixed`、`random`、`mixed`）、`LeagueStockMode`（`integer`、`percentage`、`random`）、`LeagueReverse`（`true`、`false`）を渡す。プレイルームが抽選と検証を行い、エンジンを起動する前にこの３項目を除去して、決定した対局ルールを両者に適用する。先後交換時は同じ組で同じ対局ルールを使い、抽選条件と結果を棋譜に記録する。現在の対応競技はリバーシ。
+
 ### エンジンプロトコル確認サービス
 
 `localLeague.providesEngineProtocolCheck` を `true` にすると、ローカルリーグのプロトコル再確認はマニフェストの `executable` に `--game-oasis-check-engine-protocol <要求JSONの絶対パス>` を渡す。要求は `EngineProtocolServiceRequest` のスキーマ1で、`protocol`、`launch`（実行ファイル、作業フォルダー、引数）、任意の `maximumWait` を含む。
