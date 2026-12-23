@@ -434,10 +434,18 @@ internal static class PortabilityChecks
             "Retired Reference.Communication.Gtp project files or sources must not return.");
 
         var solution = File.ReadAllText(Path.Combine(repositoryRoot, "KifuwarabeGo2026.slnx"));
-        Require(solution.Contains("KifuwarabeGo2026.FormalAdapter.Gtp.PlayerEngine", StringComparison.Ordinal) &&
-                solution.Contains("KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host", StringComparison.Ordinal) &&
+        var oasisGoRoot = Path.Combine(repositoryRoot, "OasisGo");
+        var goSolution = File.ReadAllText(Path.Combine(oasisGoRoot, "OasisGo.slnx"));
+        Require(!HasRetiredProjectSources(Path.Combine(oasisGoRoot, "KifuwarabeGo2026.Reference.Communication.Gtp")) &&
+                !HasRetiredProjectSources(Path.Combine(oasisGoRoot, "KifuwarabeGo2026.Reference.Communication.Gtp.Host")),
+            "Retired Reference.Communication.Gtp project files or sources must not return in OasisGo.");
+        Require(goSolution.Contains("KifuwarabeGo2026.FormalAdapter.Gtp.PlayerEngine", StringComparison.Ordinal) &&
+                goSolution.Contains("KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host", StringComparison.Ordinal) &&
+                !goSolution.Contains("KifuwarabeGo2026.Reference.Communication.Gtp", StringComparison.Ordinal) &&
+                !solution.Contains("KifuwarabeGo2026.FormalAdapter.Gtp.PlayerEngine", StringComparison.Ordinal) &&
+                !solution.Contains("KifuwarabeGo2026.Reference.PlayerEngine.Go.Gtp.Host", StringComparison.Ordinal) &&
                 !solution.Contains("KifuwarabeGo2026.Reference.Communication.Gtp", StringComparison.Ordinal),
-            "The solution must contain only the post-migration GTP adapter, server, and host project names.");
+            "OasisGo must own the post-migration GTP projects without duplicating them in the Game Oasis solution.");
     }
 
     private static bool HasRetiredProjectSources(string projectDirectory)
