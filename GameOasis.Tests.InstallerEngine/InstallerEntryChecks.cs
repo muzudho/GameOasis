@@ -40,13 +40,38 @@ internal static class InstallerEntryChecks
                     throw new Exception("Launch-only entry opened a management loop instead of exiting. " + log + errors.GetAwaiter().GetResult());
                 }
                 if (process.ExitCode != 0) throw new Exception($"Installer exited {process.ExitCode}: {errors.GetAwaiter().GetResult()}");
-                if (!SpinWait.SpinUntil(() => File.Exists(marker), 5000)) throw new Exception("Lobby was not launched.");
-                var inherited = File.ReadAllLines(marker);
+                string[] inherited = [];
+                if (!SpinWait.SpinUntil(() =>
+                {
+                    try
+                    {
+                        inherited = File.ReadAllLines(marker);
+                        return inherited.Length == 2;
+                    }
+                    catch (IOException) { return false; }
+                    catch (UnauthorizedAccessException) { return false; }
+                }, 15000)) throw new Exception("Lobby did not finish writing its startup marker.");
                 if (inherited.Length != 2 || inherited.Any(value => value != executable))
                     throw new Exception("The lobby did not inherit both new and legacy installer paths.");
             }
             Console.WriteLine("PASS: published Installer and Launcher entries launch the previous lobby while management is open.");
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            // The lobby fixture writes its marker just before exiting. Windows may still hold
+            // the copied apphost open briefly while the process finishes.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+                    break;
+                }
+                catch (Exception error) when (attempt < 100 && error is IOException or UnauthorizedAccessException)
+                {
+                    Thread.Sleep(100);
+                }
+            }
+        }
     }
 }
