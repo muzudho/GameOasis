@@ -13,8 +13,8 @@ public partial class Game1
 {
     private bool HandleEntryOptionPresetClick(EntryProfile draft, EditEntryProfile editor, Point point)
     {
-        if (editor.LeaguePresetButton.IsHit(point)) PickEntryOptionPreset(draft, remote: false);
-        else if (editor.RemotePresetButton.IsHit(point)) PickEntryOptionPreset(draft, remote: true);
+        if (editor.LeaguePresetButton.IsHit(point)) EditEntryOptionPreset(draft, remote: false);
+        else if (editor.RemotePresetButton.IsHit(point)) EditEntryOptionPreset(draft, remote: true);
         else if (draft.LocalLeagueOptionPreset is not null && editor.ClearLeaguePresetButton.IsHit(point))
             draft.LocalLeagueOptionPreset = null;
         else if (draft.RemoteMatchOptionPreset is not null && editor.ClearRemotePresetButton.IsHit(point))

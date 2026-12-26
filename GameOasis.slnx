@@ -40,4 +40,5 @@
   <Project Path="GameOasis.Tests.Integration.ProtocolG/GameOasis.Tests.Integration.ProtocolG.csproj" />
   <Project Path="GameOasis.Tests.Integration.ProtocolP/GameOasis.Tests.Integration.ProtocolP.csproj" />
   <Project Path="GameOasis.LobbyGui.MonoGame/GameOasis.LobbyGui.MonoGame.csproj" />
+  <Project Path="GameOasis.Tests.EngineProfiles/GameOasis.Tests.EngineProfiles.csproj" />
 </Solution>

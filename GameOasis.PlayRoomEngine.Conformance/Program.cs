@@ -61,7 +61,7 @@ static string? ReadOption(string[] args, string name) { var i = Array.IndexOf(ar
 static string FindRepositoryRoot()
 {
     for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        if (File.Exists(Path.Combine(directory.FullName, "KifuwarabeGo2026.slnx"))) return directory.FullName;
+        if (File.Exists(Path.Combine(directory.FullName, "GameOasis.slnx"))) return directory.FullName;
     throw new DirectoryNotFoundException("Repository root was not found.");
 }
 static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

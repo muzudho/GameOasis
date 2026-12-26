@@ -368,6 +368,8 @@ public partial class Game1 : Game
             Exit();
         }
 
+        if (UpdateEntryOptions(keyboard, mouse, gameTime, acceptsInput)) { base.Update(gameTime); return; }
+
         if (_bundledPlayRoom.TryUpdateTournamentSelector?.Invoke(keyboard, gameTime, acceptsInput) == true)
         {
             base.Update(gameTime);
@@ -470,6 +472,7 @@ public partial class Game1 : Game
     {
         GraphicsDevice.Clear(new Color(11, 13, 18));
         if (DrawLifecycleView(Mouse.GetState().Position)) { DrawEngineLaunchToasts(); base.Draw(gameTime); return; }
+        if (DrawEntryOptions(Mouse.GetState().Position)) { DrawEngineLaunchToasts(); base.Draw(gameTime); return; }
         HeadUpDisplayComponent.Default.StickyNoteScreen = GetStickyNoteScreen();
         var backgroundMousePosition = _bundledPlayRoom.BackgroundMousePosition?.Invoke(Mouse.GetState().Position) ?? Mouse.GetState().Position;
         var gameOasisBridge = _gameOasisComposition?.PlayingBridge;
@@ -1024,6 +1027,7 @@ public partial class Game1 : Game
 
     private void OnTextInput(object? sender, TextInputEventArgs e)
     {
+        if (_entryOptionLoad is { } options) { options.Editor?.InputCharacter(e.Character); return; }
         if (_bundledPlayRoom.TryInputTournamentCharacter?.Invoke(e.Character) == true) return;
         if(_gameServerSelector is { } selector){selector.InputCharacter(e.Character);return;}
         if (TryInputConnectorModuleCharacter(e.Character)) return;
@@ -1357,6 +1361,7 @@ public partial class Game1 : Game
     {
         if (disposing)
         {
+            CloseEntryOptions();
             Window.TextInput -= OnTextInput;
             _textCompositionService.CompositionChanged -= OnTextCompositionChanged;
             _textCompositionService.DiagnosticsChanged -= OnTextCompositionDiagnosticsChanged;

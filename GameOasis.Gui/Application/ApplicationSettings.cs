@@ -126,7 +126,7 @@ public sealed class ApplicationSettings
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "KifuwarabeGo2026.slnx")))
+            if (File.Exists(Path.Combine(directory.FullName, "GameOasis.slnx")))
                 return Path.Combine(directory.FullName, "Logs");
             directory = directory.Parent;
         }

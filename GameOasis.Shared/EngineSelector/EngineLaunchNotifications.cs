@@ -32,7 +32,12 @@ public static class EngineLaunchNotifications
         return started;
     }
 
-    public static LaunchAttempt Begin(string executable) => new(executable);
+    public static LaunchAttempt Begin(string executable)
+    {
+        var attempt = new LaunchAttempt(executable);
+        try { _ = global::GameOasis.Shared.EngineProfiles.EngineProfile.ReadForExecutable(executable); return attempt; }
+        catch { attempt.Dispose(); throw; }
+    }
 
     public sealed class LaunchAttempt : IDisposable
     {

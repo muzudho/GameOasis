@@ -1,4 +1,4 @@
-[CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
+﻿[CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
 param(
     [Parameter(Mandatory)]
     [ValidatePattern('^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$')]
@@ -179,12 +179,13 @@ if ($BuildArtifactsPath) {
 
 
 if (-not $SkipBuild) {
-    Invoke-CheckedCommand -Command dotnet -Arguments @('build', 'KifuwarabeGo2026.slnx', '-c', 'Release')
+    Invoke-CheckedCommand -Command dotnet -Arguments @('build', 'GameOasis.slnx', '-c', 'Release')
 
     if (-not $SkipSmokeTests) {
         # OasisGo's test project now belongs to its own solution and is not built by Game Oasis.slnx.
         Invoke-CheckedCommand -Command dotnet -Arguments @('build', 'OasisGo/KifuwarabeGo2026.Tests.Reference.MatchRunner.Go\KifuwarabeGo2026.Tests.Reference.MatchRunner.Go.csproj', '-c', 'Release')
         Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.InstallerEngine\GameOasis.Tests.InstallerEngine.csproj', '-c', 'Release', '--no-build')
+        Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.EngineProfiles\GameOasis.Tests.EngineProfiles.csproj', '-c', 'Release', '--no-build')
         Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.Gui.Portability\GameOasis.Tests.Gui.Portability.csproj', '-c', 'Release', '--no-build')
         Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.Gui.Windows\GameOasis.Tests.Gui.Windows.csproj', '-c', 'Release', '--no-build')
         Invoke-CheckedCommand -Command dotnet -Arguments @('run', '--project', 'GameOasis.Tests.PlayRoomGui.JsonLines\GameOasis.Tests.PlayRoomGui.JsonLines.csproj', '-c', 'Release', '--no-build')

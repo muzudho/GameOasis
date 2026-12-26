@@ -40,6 +40,9 @@ jobs:
       - name: Run portability checks
         run: dotnet run --project GameOasis.Tests.Gui.Portability/GameOasis.Tests.Gui.Portability.csproj --configuration Release --no-build
 
+      - name: Run engine profile and option editor checks
+        run: dotnet run --project GameOasis.Tests.EngineProfiles/GameOasis.Tests.EngineProfiles.csproj --configuration Release
+
       - name: Restore cross-platform launcher checks
         run: dotnet restore GameOasis.Tests.InstallerEngine/GameOasis.Tests.InstallerEngine.csproj
 
@@ -65,14 +68,14 @@ jobs:
           dotnet-version: 10.0.302
 
       - name: Restore solution
-        run: dotnet restore KifuwarabeGo2026.slnx
+        run: dotnet restore GameOasis.slnx
 
       - name: Restore MonoGame content tools
         working-directory: GameOasis.InstallerGui
         run: dotnet tool restore
 
       - name: Build all projects
-        run: dotnet build KifuwarabeGo2026.slnx --configuration Release --no-restore
+        run: dotnet build GameOasis.slnx --configuration Release --no-restore
 
       - name: Run Windows platform checks
         run: dotnet run --project GameOasis.Tests.Gui.Windows/GameOasis.Tests.Gui.Windows.csproj --configuration Release --no-build

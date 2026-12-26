@@ -226,7 +226,7 @@ internal static class FormalAdapterBaselineChecks
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "KifuwarabeGo2026.slnx"))) return directory.FullName;
+            if (File.Exists(Path.Combine(directory.FullName, "GameOasis.slnx"))) return directory.FullName;
             directory = directory.Parent;
         }
         throw new DirectoryNotFoundException("Could not locate the repository root.");

@@ -433,7 +433,7 @@ internal static class PortabilityChecks
                 !HasRetiredProjectSources(Path.Combine(repositoryRoot, "KifuwarabeGo2026.Reference.Communication.Gtp.Host")),
             "Retired Reference.Communication.Gtp project files or sources must not return.");
 
-        var solution = File.ReadAllText(Path.Combine(repositoryRoot, "KifuwarabeGo2026.slnx"));
+        var solution = File.ReadAllText(Path.Combine(repositoryRoot, "GameOasis.slnx"));
         var oasisGoRoot = Path.Combine(repositoryRoot, "OasisGo");
         var goSolution = File.ReadAllText(Path.Combine(oasisGoRoot, "OasisGo.slnx"));
         Require(!HasRetiredProjectSources(Path.Combine(oasisGoRoot, "KifuwarabeGo2026.Reference.Communication.Gtp")) &&
@@ -463,7 +463,7 @@ internal static class PortabilityChecks
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "KifuwarabeGo2026.slnx"))) return directory.FullName;
+            if (File.Exists(Path.Combine(directory.FullName, "GameOasis.slnx"))) return directory.FullName;
             directory = directory.Parent;
         }
 

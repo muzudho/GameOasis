@@ -14,6 +14,7 @@
         - **[最新版のダウンロード](https://github.com/muzudho/GameOasis/releases/latest)** — GitHubのリリースページ。
 - **開発したい**
     - **[開発日誌](./docs/Dev/Log/2026/12.md)** — 2026年12月の開発日誌。
+    - **[思考エンジンのプロフィール仕様](./docs/Dev/CurrentState/EngineProfile.md)** — `engine.oasis.json` の配置・形式・オプション定義の取得方法。
     - **[開発者向けドキュメント](./docs/Dev/README.md)** — 開発環境、設計、実装計画などはこちら。
 
 ## ライセンス
