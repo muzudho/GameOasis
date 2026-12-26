@@ -14,12 +14,14 @@ public sealed class EntryProfile
     public string EngineProfileId { get; set; } = "";
     public Dictionary<string, string> EngineOptionOverrides { get; set; } = new(StringComparer.Ordinal);
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public EngineOptionPreset? LocalLeagueOptionPreset { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public EngineOptionPreset? RemoteMatchOptionPreset { get; set; }
+    public EngineOptionPreset? OptionPreset { get; set; }
 
-    public IReadOnlyDictionary<string, string> GetEngineOptions(bool remote) =>
-        (remote ? RemoteMatchOptionPreset : LocalLeagueOptionPreset)?.Options ?? EngineOptionOverrides;
+    [JsonIgnore]
+    public IReadOnlyDictionary<string, string> EngineOptions => OptionPreset?.Options ?? EngineOptionOverrides;
+
+    // Only version 1 league setups need the original entry ID after a split.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LegacyLeagueEntryId { get; set; }
 
     // 既存player-list.jsonとの互換性を維持する永続キーです。
     [JsonPropertyName("targetProfileIds")]
@@ -33,8 +35,8 @@ public sealed class EntryProfile
         Kind = Kind,
         EngineProfileId = EngineProfileId,
         EngineOptionOverrides = new Dictionary<string, string>(EngineOptionOverrides ?? [], StringComparer.Ordinal),
-        LocalLeagueOptionPreset = LocalLeagueOptionPreset?.Copy(),
-        RemoteMatchOptionPreset = RemoteMatchOptionPreset?.Copy(),
+        OptionPreset = OptionPreset?.Copy(),
+        LegacyLeagueEntryId = LegacyLeagueEntryId,
         ClientIdentityProfileIds = new List<string>(ClientIdentityProfileIds ?? []),
     };
 }

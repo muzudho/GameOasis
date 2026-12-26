@@ -53,6 +53,16 @@ internal static class LocalLeagueScheduleChecks
                 "rule selection and 75-minute interval survive setup persistence");
             ruleSetups.Save(setupPath, "Reversi", false, players.Select(player => player.EntryId), 75, 0);
             Check(ruleSetups.Load().Single().RuleSelection is null, "legacy fixed setup remains supported");
+            var entries = new LocalApplicationEntry[]
+            {
+                new("first", "Original", "engine", new Dictionary<string, string>()),
+                new("first-league", "Trial", "engine", new Dictionary<string, string>()) { LegacyLeagueEntryId = "first" },
+            };
+            Check(ruleSetups.Load(entries).Single().EntryIds.SequenceEqual(["first", "second"]),
+                "new setups may explicitly select the original entry");
+            LocalLeague.Write(setupPath, ruleSetups.Load().Single() with { SchemaVersion = 1 });
+            Check(ruleSetups.Load(entries).Single().EntryIds.SequenceEqual(["first-league", "second"]),
+                "a pre-split league setup resolves its local entry without changing the opponent");
             var configured = ruleSelection.Apply(players[0], true);
             Check(configured.Options[LeagueRuleSelection.ModeOption] == "mixed" &&
                   configured.Options[LeagueRuleSelection.StockModeOption] == "random" &&

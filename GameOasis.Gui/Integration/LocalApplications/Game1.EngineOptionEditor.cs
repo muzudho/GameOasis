@@ -17,10 +17,9 @@ using Microsoft.Xna.Framework.Input;
 
 public partial class Game1
 {
-    private sealed class EntryOptionLoad(EntryProfile entry, bool remote, string name)
+    private sealed class EntryOptionLoad(EntryProfile entry, string name)
     {
         public EntryProfile Entry { get; } = entry;
-        public bool Remote { get; } = remote;
         public string Name { get; } = name;
         public CancellationTokenSource Cancel { get; } = new();
         public Task<FormDefinition>? Loading;
@@ -31,7 +30,7 @@ public partial class Game1
     private EntryOptionLoad? _entryOptionLoad;
     private const string EntryOptionWindow = "EntryEngineOptions";
 
-    private void EditEntryOptionPreset(EntryProfile entry, bool remote)
+    private void EditEntryOptionPreset(EntryProfile entry)
     {
         var engine = _lobbyGuiController.GetEngineRegistrations().FirstOrDefault(e => e.Id == entry.EngineProfileId);
         var launch = engine?.GetLaunchConfiguration(); var executable = launch?.ResolveExecutable();
@@ -39,8 +38,8 @@ public partial class Game1
         try
         {
             // Metadata can be read without starting an engine. Legacy engines keep the import path.
-            if (EngineProfile.ReadForExecutable(executable) is null) { PickEntryOptionPreset(entry, remote); return; }
-            var state = new EntryOptionLoad(entry, remote, engine!.DisplayName);
+            if (EngineProfile.ReadForExecutable(executable) is null) { PickEntryOptionPreset(entry); return; }
+            var state = new EntryOptionLoad(entry, engine!.DisplayName);
             _entryOptionLoad = state;
             _modalWindows.Activate(EntryOptionWindow);
             state.Loading = Task.Run(() => EngineOptionDefinitions.ReadAsync(launch!, state.Cancel.Token), state.Cancel.Token);
@@ -58,16 +57,16 @@ public partial class Game1
             state.EngineForm = task.GetAwaiter().GetResult();
             var fields = state.EngineForm.Fields.Where(f => f.Type != "action").ToArray();
             if (fields.Length > 254) throw new InvalidDataException("The preset editor supports at most 254 option fields.");
-            var preset = state.Remote ? state.Entry.RemoteMatchOptionPreset : state.Entry.LocalLeagueOptionPreset;
+            var preset = state.Entry.OptionPreset;
             var definition = new FormDefinition(1, "entry-option-preset", new[]
             {
                 new FormField("number", "PRESET NUMBER", "integer", "001", 1, 999999, Required: true),
                 new FormField("name", "PRESET NAME", "string", state.Name, Required: true, MaximumLength: 200),
             }.Concat(fields.Select(f => f with { Id = "option:" + f.Id })).ToArray());
-            var current = preset?.Options ?? state.Entry.EngineOptionOverrides;
+            var current = state.Entry.EngineOptions;
             var values = fields.ToDictionary(f => "option:" + f.Id, f => f.ReadOnly ? f.DefaultValue : current.GetValueOrDefault(f.Id, f.DefaultValue));
             values["number"] = preset?.Number ?? "001"; values["name"] = preset?.Name ?? state.Name;
-            var editor = new OptionPresetEditor(state.Remote ? "REMOTE ENGINE OPTIONS" : "LOCAL LEAGUE ENGINE OPTIONS", definition, values);
+            var editor = new OptionPresetEditor("ENGINE OPTIONS", definition, values);
             state.Editor = editor;
             editor.CancelRequested += CloseEntryOptions;
             editor.ApplyRequested += () =>
@@ -75,7 +74,7 @@ public partial class Game1
                 try
                 {
                     var result = EditedEntryPreset(state);
-                    if (state.Remote) state.Entry.RemoteMatchOptionPreset = result; else state.Entry.LocalLeagueOptionPreset = result;
+                    state.Entry.OptionPreset = result;
                     CloseEntryOptions();
                 }
                 catch (Exception error) { editor.Message = error.Message; }

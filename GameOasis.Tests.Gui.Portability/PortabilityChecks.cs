@@ -932,6 +932,11 @@ internal static class PortabilityChecks
             session.TrySelectCgosEntryProfile(GoStone.Black, "first"), "Legacy entries remain selectable.");
         Require(session.GetSelectedPlayerEngineProfile(GoStone.Black)!.GuiOptions[tag] == "legacy-entry" &&
             session.GetCgosEngineProfileForStart(GoStone.Black)!.GuiOptions[tag] == "legacy-entry", "Legacy overrides must still reach Go adapters.");
+        session.EntryProfiles[0].OptionPreset = new("005", "Shared", new Dictionary<string, string> { [tag] = "preset" });
+        Require(session.GetSelectedPlayerEngineProfile(GoStone.Black)!.GuiOptions[tag] == "preset" &&
+            session.GetCgosEngineProfileForStart(GoStone.Black)!.GuiOptions[tag] == "preset",
+            "The same entry preset must reach both local and remote launches.");
+        session.EntryProfiles[0].OptionPreset = null;
         OpenLobbySettingsForTest(session);
         session.GtpEngineEditDraft.GuiOptions[tag] = "this-match";
         session.SaveLobbyEngineSettings(session.GtpEngineEditDraft); session.CloseGtpEngineEditPanel();

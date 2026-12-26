@@ -198,7 +198,7 @@ public partial class Game1
             Engines=()=>_lobbyGuiController.GetEngineRegistrations().Select(e=>new ConnectorEngine(e.Id,e.DisplayName,e.ExecutablePath,e.WorkingDirectoryStr,e.Arguments)
                 { VerifiedEngineProtocols = EngineProtocolConfirmations.GetVerifiedProtocols(e) }).ToArray(),
             ConfirmEngineProtocol=RememberEngineProtocol,
-            Entries=()=>_lobbyGuiController.GetEntries().Select(e=>new ConnectorEntry(e.Id,e.DisplayName,e.Kind==EntryProfileKind.Computer,e.EngineProfileId,e.GetEngineOptions(remote: true),e.ClientIdentityProfileIds.ToArray())).ToArray(),
+            Entries=()=>_lobbyGuiController.GetEntries().Select(e=>new ConnectorEntry(e.Id,e.DisplayName,e.Kind==EntryProfileKind.Computer,e.EngineProfileId,e.EngineOptions,e.ClientIdentityProfileIds.ToArray())).ToArray(),
             Identities=()=>_lobbyGuiController.GetClientIdentities().Select(e=>new ConnectorIdentity(e.Id,e.DisplayName,e.ConnectionProfileId,e.LoginName,e.LoginPass)).ToArray(),
             FindConnector=protocol=>
             {

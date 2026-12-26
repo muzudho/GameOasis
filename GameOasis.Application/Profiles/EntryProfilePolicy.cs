@@ -23,8 +23,7 @@ public static class EntryProfilePolicy
         {
             normalized.EngineProfileId = "";
             normalized.EngineOptionOverrides.Clear();
-            normalized.LocalLeagueOptionPreset = null;
-            normalized.RemoteMatchOptionPreset = null;
+            normalized.OptionPreset = null;
         }
         return normalized;
     }
@@ -38,8 +37,8 @@ public static class EntryProfilePolicy
         left.Identifier == right.Identifier &&
         left.Kind == right.Kind &&
         left.EngineProfileId == right.EngineProfileId &&
-        EngineOptionPreset.AreEqual(left.LocalLeagueOptionPreset, right.LocalLeagueOptionPreset) &&
-        EngineOptionPreset.AreEqual(left.RemoteMatchOptionPreset, right.RemoteMatchOptionPreset) &&
+        EngineOptionPreset.AreEqual(left.OptionPreset, right.OptionPreset) &&
+        left.LegacyLeagueEntryId == right.LegacyLeagueEntryId &&
         left.ClientIdentityProfileIds.SequenceEqual(right.ClientIdentityProfileIds, StringComparer.Ordinal) &&
         left.EngineOptionOverrides.Count == right.EngineOptionOverrides.Count &&
         left.EngineOptionOverrides.All(pair =>

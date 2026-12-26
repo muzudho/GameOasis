@@ -13,17 +13,14 @@ public partial class Game1
 {
     private bool HandleEntryOptionPresetClick(EntryProfile draft, EditEntryProfile editor, Point point)
     {
-        if (editor.LeaguePresetButton.IsHit(point)) EditEntryOptionPreset(draft, remote: false);
-        else if (editor.RemotePresetButton.IsHit(point)) EditEntryOptionPreset(draft, remote: true);
-        else if (draft.LocalLeagueOptionPreset is not null && editor.ClearLeaguePresetButton.IsHit(point))
-            draft.LocalLeagueOptionPreset = null;
-        else if (draft.RemoteMatchOptionPreset is not null && editor.ClearRemotePresetButton.IsHit(point))
-            draft.RemoteMatchOptionPreset = null;
+        if (editor.EngineOptionsButton.IsHit(point)) EditEntryOptionPreset(draft);
+        else if (draft.OptionPreset is not null && editor.ClearOptionsButton.IsHit(point))
+            draft.OptionPreset = null;
         else return false;
         return true;
     }
 
-    private void PickEntryOptionPreset(EntryProfile draft, bool remote)
+    private void PickEntryOptionPreset(EntryProfile draft)
     {
         var engine = _lobbyGuiController.GetEngineRegistrations().FirstOrDefault(e => e.Id == draft.EngineProfileId);
         var executable = engine?.GetLaunchConfiguration().ResolveExecutable();
@@ -34,12 +31,11 @@ public partial class Game1
         }
 
         var engineDirectory = new DirectoryInfo(Path.GetDirectoryName(executable)!);
-        var purpose = remote ? "remote-match" : "local-league";
         var directory = engineDirectory.FullName;
         for (var parent = engineDirectory; parent is not null; parent = parent.Parent)
         {
-            var direct = Path.Combine(parent.FullName, "engine-options", purpose);
-            var sibling = Path.Combine(parent.Parent?.FullName ?? parent.FullName, parent.Name + "Bots", "engine-options", purpose);
+            var direct = Path.Combine(parent.FullName, "engine-options");
+            var sibling = Path.Combine(parent.Parent?.FullName ?? parent.FullName, parent.Name + "Bots", "engine-options");
             if (Directory.Exists(direct)) { directory = direct; break; }
             if (Directory.Exists(sibling)) { directory = sibling; break; }
         }
@@ -50,14 +46,13 @@ public partial class Game1
             DefaultExtension = "json",
             Filters = [new FileDialogFilter("Engine options", ["*.json"])],
             InitialDirectory = directory,
-            Title = remote ? "Remote match engine options" : "Local league engine options",
+            Title = "Engine options",
         });
         if (file is null) return;
         try
         {
             var preset = EngineOptionPreset.Read(file);
-            if (remote) draft.RemoteMatchOptionPreset = preset;
-            else draft.LocalLeagueOptionPreset = preset;
+            draft.OptionPreset = preset;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
         {

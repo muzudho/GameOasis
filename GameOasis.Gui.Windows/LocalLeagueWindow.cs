@@ -547,7 +547,7 @@ internal sealed class LocalLeagueWindow : Game
     {
         try
         {
-            savedSetups = setups.Load();
+            savedSetups = setups.Load(request.Entries);
             pickerSelection = -1;
             pickerPage = 0;
             picker = Picker.Setup;

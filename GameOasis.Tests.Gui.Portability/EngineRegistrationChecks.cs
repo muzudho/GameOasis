@@ -63,6 +63,7 @@ internal static class EngineRegistrationChecks
             legacy.InitialPositionProfileId = "gnugo";
             var old = JsonSerializer.Serialize(new { gtpEngines = new[] { legacy } });
             var store = new MemoryStore();
+            CheckEntryOptions(store);
             var neutralPath = Path.Combine(Path.GetTempPath(), "neutral-engines.json");
             var neutral = EngineCatalog<EngineRegistration>.Load(store, neutralPath, EngineRegistrationCatalogFormat.Instance);
             neutral.Save([engine.ToRegistration()]);
@@ -123,6 +124,54 @@ internal static class EngineRegistrationChecks
             Console.WriteLine("PASS: neutral executable registration, no process launch, USI entry selection, legacy settings migration");
         }
         finally { if (File.Exists(marker)) File.Delete(marker); }
+    }
+
+    private static void CheckEntryOptions(MemoryStore store)
+    {
+        const string path = "player-list.json";
+        store.WriteAllText(path, """
+        {"players":[
+          {"id":"both","kind":"computer","displayName":"Main","engineProfileId":"bot","targetProfileIds":["account"],
+           "localLeagueOptionPreset":{"number":"001","name":"Trial","options":{"Depth":"1"}},
+           "remoteMatchOptionPreset":{"number":"002","name":"Match","options":{"Depth":"8"}}},
+          {"id":"same","kind":"computer","engineProfileId":"bot",
+           "localLeagueOptionPreset":{"number":"001","name":"A","options":{"A":"1","B":"2"}},
+           "remoteMatchOptionPreset":{"number":"002","name":"B","options":{"B":"2","A":"1"}}},
+          {"id":"fallback","kind":"computer","engineProfileId":"bot","engineOptionOverrides":{"Depth":"3"},
+           "localLeagueOptionPreset":{"number":"003","name":"Local","options":{"Depth":"2"}}},
+          {"id":"both-league","kind":"computer","engineProfileId":"bot","engineOptionOverrides":{"Depth":"4"}}
+        ]}
+        """);
+        var catalog = EntryCatalog.Load(store, path);
+        var entries = catalog.Profiles;
+        var local = entries.Single(e => e.LegacyLeagueEntryId == "both");
+        var remote = entries.Single(e => e.Id == "both");
+        Check(entries.Count == 6 && entries.Select(e => e.Id).Distinct().Count() == 6 &&
+            entries.Single(e => e.Id == "same").EngineOptions["B"] == "2", "Only different effective values split entries");
+        Check(remote.EngineOptions["Depth"] == "8" && remote.ClientIdentityProfileIds.SequenceEqual(["account"]) &&
+            local.EngineOptions["Depth"] == "1" && local.ClientIdentityProfileIds.Count == 0,
+            "Existing remote ID and login references stay with the remote settings");
+        Check(entries.Single(e => e.Id == "fallback").EngineOptions["Depth"] == "3" &&
+            entries.Single(e => e.LegacyLeagueEntryId == "fallback").EngineOptions["Depth"] == "2" &&
+            entries.Single(e => e.Id == "both-league").EngineOptions["Depth"] == "4",
+            "Missing presets use legacy overrides and generated IDs cannot hide existing entries");
+        catalog.Save(entries);
+        var json = store.ReadAllText(path);
+        Check(!json.Contains("localLeagueOptionPreset") && !json.Contains("remoteMatchOptionPreset") &&
+            EntryProfilePolicy.ListsAreEqual(entries, EntryCatalog.Load(store, path).Profiles),
+            "Unified settings survive reload without splitting entries again");
+
+        var session = new GoAppSession();
+        session.SetClientIdentityProfiles([new ClientIdentityProfile { Id = "account" }]);
+        session.SetEntryProfiles([local]);
+        session.OpenEntryProfileManagementDialog();
+        Check(session.DuplicateSelectedEntryProfile(), "Duplicate a migrated entry through the registration screen");
+        var copy = session.EntryProfiles.Last();
+        Check(copy.Id != local.Id && copy.LegacyLeagueEntryId is null && copy.EngineOptions["Depth"] == "1" &&
+            !ReferenceEquals(copy.OptionPreset!.Options, session.EntryProfiles[0].OptionPreset!.Options),
+            "A duplicate independently copies values without inheriting old league references");
+        copy.OptionPreset = null;
+        Check(session.EntryProfiles[0].EngineOptions["Depth"] == "1", "Clearing a copy preserves the original");
     }
 
     private sealed class MemoryStore : ICatalogDocumentStore

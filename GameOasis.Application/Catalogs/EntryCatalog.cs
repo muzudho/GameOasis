@@ -61,15 +61,71 @@ public sealed class EntryCatalog
         }
 
         var result = new EntryCatalog(store, catalog.ListPath, profiles);
-        if (!EntryProfilePolicy.ListsAreEqual(catalog.Profiles, profiles)) result.Save(profiles);
+        if (catalog.needsMigration || !EntryProfilePolicy.ListsAreEqual(catalog.Profiles, profiles)) result.Save(profiles);
         return result;
     }
+
+    private bool needsMigration;
 
     public static EntryCatalog Load(ICatalogDocumentStore store, string listPath)
     {
         if (!store.Exists(listPath)) return new(store, listPath, []);
-        var profiles = JsonSerializer.Deserialize<EntryProfileList>(store.ReadAllText(listPath), JsonOptions)?.Players ?? [];
-        return new(store, listPath, profiles.Select(EntryProfilePolicy.Normalize).ToList());
+        var json = store.ReadAllText(listPath);
+        var profiles = JsonSerializer.Deserialize<EntryProfileList>(json, JsonOptions)?.Players ?? [];
+        var entries = profiles.Select(EntryProfilePolicy.Normalize).ToList();
+        var migrated = MigratePresets(json, entries);
+        return new(store, listPath, entries) { needsMigration = migrated };
+    }
+
+    // Read the old fields only at the catalog boundary. Never put them on the live entry.
+    private sealed record LegacyPresets(EngineOptionPreset? LocalLeagueOptionPreset, EngineOptionPreset? RemoteMatchOptionPreset);
+    private sealed record LegacyList(List<LegacyPresets> Players);
+
+    private static bool MigratePresets(string json, List<EntryProfile> entries)
+    {
+        if (entries.Count == 0 || (!json.Contains("localLeagueOptionPreset", StringComparison.OrdinalIgnoreCase) &&
+            !json.Contains("remoteMatchOptionPreset", StringComparison.OrdinalIgnoreCase))) return false;
+
+        var old = JsonSerializer.Deserialize<LegacyList>(json, JsonOptions)!.Players;
+        var ids = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+        var names = entries.Select(entry => entry.DisplayName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        for (var index = 0; index < old.Count; index++)
+        {
+            var entry = entries[index];
+            if (entry.Kind != EntryProfileKind.Computer || entry.OptionPreset is not null) continue;
+            var (league, remote) = old[index];
+            if (league is null && remote is null) continue;
+
+            var localValues = league?.Options ?? entry.EngineOptionOverrides;
+            var remoteValues = remote?.Options ?? entry.EngineOptionOverrides;
+            if (localValues.Count == remoteValues.Count &&
+                localValues.All(pair => remoteValues.TryGetValue(pair.Key, out var value) && value == pair.Value))
+            {
+                entry.OptionPreset = league ?? remote;
+                continue;
+            }
+
+            // Connector modules restore by ID and identity. Old league setups resolve the split ID separately.
+            var local = entry.Clone();
+            var suffix = 1;
+            local.Id = entry.Id + "-league";
+            while (!ids.Add(local.Id)) local.Id = entry.Id + "-league-" + ++suffix;
+            local.LegacyLeagueEntryId = entry.Id;
+            local.OptionPreset = league;
+            local.ClientIdentityProfileIds.Clear();
+            local.DisplayName = UniqueName(entry.DisplayName + " (League)");
+            entry.DisplayName = UniqueName(entry.DisplayName + " (Remote)");
+            entry.OptionPreset = remote;
+            entries.Add(local);
+        }
+        return true;
+
+        string UniqueName(string name)
+        {
+            var candidate = name;
+            for (var i = 2; !names.Add(candidate); i++) candidate = $"{name} {i}";
+            return candidate;
+        }
     }
 
     public void Save(IEnumerable<EntryProfile> profiles)

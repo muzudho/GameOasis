@@ -92,8 +92,8 @@ public partial class Game1
                 { LaunchFingerprint = fingerprint };
             }).ToArray();
             var entries = participation.Entries.Where(e => e.Kind == EntryProfileKind.Computer)
-                .Select(e => new LocalApplicationEntry(e.Id, e.DisplayName, e.EngineProfileId, new Dictionary<string, string>(e.GetEngineOptions(remote: false)))
-                { OptionsPreset = e.LocalLeagueOptionPreset?.DisplayLabel }).ToArray();
+                .Select(e => new LocalApplicationEntry(e.Id, e.DisplayName, e.EngineProfileId, new Dictionary<string, string>(e.EngineOptions))
+                { OptionsPreset = e.OptionPreset?.DisplayLabel, LegacyLeagueEntryId = e.LegacyLeagueEntryId }).ToArray();
             var request=new LocalApplicationRequest(1,requestId,engines,entries)
             {
                 HumanEntries = participation.Entries.Where(e => e.Kind == EntryProfileKind.Human)

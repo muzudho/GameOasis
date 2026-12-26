@@ -11,6 +11,8 @@ public sealed record LocalApplicationEntry(string Id,string Name,string EngineId
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? OptionsPreset { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? LegacyLeagueEntryId { get; init; }
 }
 public sealed record LocalApplicationHumanEntry(string Id, string Name);
 /// <summary>Launch-only projection. No remote identities or credentials are part of this contract.</summary>
