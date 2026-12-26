@@ -6,7 +6,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using global::GameOasis.Shared.GameRecords;
 using global::GameOasis.Shared.LocalApplications;
 using KifuwarabeGo2026.GameOasis.Application.Runtime;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Windows;
@@ -98,11 +97,12 @@ internal static class LocalLeagueRun
                 var index = (int)(processed % schedule.Length);
                 var matchPath = LeagueEventStore.MatchPath(id);
                 if (index == 0) state = state with { Archive = null, Results = [] };
+                var records = new LeagueRecordArchive(reservation.GameKey, state.Archive, clock.GetLocalNow());
                 if (preparationError is null)
                 {
                     try
                     {
-                        if (state.Archive is null) state = state with { Archive = CreateArchive(reservation.GameKey, clock.GetLocalNow()) };
+                        state = state with { Archive = records.Prepare() };
                         state = state with { Phase = LeagueEventPhase.Playing, NextAt = null, ActiveIndex = index, ActiveProgressPath = LocalLeague.ProgressPath(matchPath) };
                         LeagueEventStore.Update(id, state);
                     }
@@ -112,7 +112,7 @@ internal static class LocalLeagueRun
                 var result = preparationError is null
                     ? await PlayAsync(matchPath,
                         PlayRoomHostRegistry.ResolveLeagueExecutable(reservation.GameKey, reservation.Executable),
-                        state.Archive!, schedule[index], index + 1, token, () => LeagueEventStore.IsSystemDiscardRequested(id))
+                        records, schedule[index], index + 1, token, () => LeagueEventStore.IsSystemDiscardRequested(id))
                     : new LeagueGameResult(null, null, preparationError.Message, FileOperationFailed: true);
                 state = state with { Results = [.. state.Results, new LeagueCompletedGame(index + 1, result)], ActiveProgressPath = null };
                 if (result.Outcome is null && !result.IsDiscarded)
@@ -138,16 +138,23 @@ internal static class LocalLeagueRun
                 {
                     try
                     {
-                        LocalLeague.Write(Path.Combine(archive, "league.json"), new
+                        var savedArchive = records.SaveSummary(new
                         {
                             schemaVersion = 1, game = reservation.GameKey, players = reservation.Players, schedule,
                             completed = state.Results.Where(game => !game.Result.IsDiscarded),
                             discarded = state.Results.Where(game => game.Result.IsDiscarded),
                         });
+                        if (savedArchive != archive)
+                        {
+                            state = state with { Archive = savedArchive };
+                            LeagueEventStore.Update(id, state);
+                        }
                     }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                     {
-                        state = state with { LastFileIssue = $"リーグ集計の保存エラー · {error.Message}" };
+                        var issue = $"リーグ集計の保存エラー · {error.Message}";
+                        if (result.FileOperationFailed) issue = state.LastFileIssue + " / " + issue;
+                        state = state with { LastFileIssue = issue };
                         LeagueEventStore.Update(id, state);
                     }
                 }
@@ -175,17 +182,6 @@ internal static class LocalLeagueRun
         return LeagueHourRotation.NextSlot(reservation, (earliest > now ? earliest : now).ToOffset(now.Offset));
     }
 
-    private static string CreateArchive(string game, DateTimeOffset now)
-    {
-        var roomId = "local-league:" + game.ToLowerInvariant();
-        var storage = GameRecordStorage.Read(roomId, game);
-        var root = storage.TryUsePrimary(out var primary) ? primary : Path.Combine(LobbyDataDirectory.Root, "Kifu", game);
-        var archive = Path.Combine(root, "LocalLeague", now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(archive);
-        GameRecordStorage.ReportUsedDirectory(roomId, root);
-        return archive;
-    }
-
     internal static DateTimeOffset WithJitter(DateTimeOffset slot, TimeSpan jitter, double sample) =>
         slot.AddTicks((long)(jitter.Ticks * (sample * 2 - 1)));
 
@@ -209,12 +205,45 @@ internal static class LocalLeagueRun
         return false;
     }
 
-    private static async Task<LeagueGameResult> PlayAsync(string path, string executable, string archive,
+    private static async Task<LeagueGameResult> PlayAsync(string path, string executable, LeagueRecordArchive records,
         LeagueFixture fixture, int number, CancellationToken token, Func<bool> discardRequested)
+    {
+        // Play rooms write locally even if the NAS disconnects during the game.
+        var work = path + ".work";
+        var recordDirectory = Path.Combine(work, $"game-{number:D4}-{Guid.NewGuid():N}");
+        LeagueGameResult result;
+        try
+        {
+            try { Directory.CreateDirectory(work); }
+            catch (Exception error) when (LeagueRecordArchive.IsStorageError(error))
+            { return new(null, null, error.Message, FileOperationFailed: true); }
+
+            result = await DispatchAsync(path, executable, recordDirectory, fixture, token, discardRequested);
+            if (!result.IsDiscarded && result.RecordPath is { } recordPath)
+            {
+                try { result = result with { RecordPath = records.Publish(recordDirectory, recordPath) }; }
+                catch (Exception error) when (LeagueRecordArchive.IsStorageError(error))
+                {
+                    result = result.Outcome is null
+                        ? result with { RecordPath = null, Error = result.Error + " / " + error.Message }
+                        : new(null, null, error.Message, FileOperationFailed: true);
+                }
+            }
+        }
+        finally
+        {
+            var cleanupError = LeagueRecordArchive.TryCleanUp(work);
+            if (cleanupError is not null)
+                Trace.TraceWarning("League work folder cleanup failed: {0}: {1}", work, cleanupError);
+        }
+        return result;
+    }
+
+    private static async Task<LeagueGameResult> DispatchAsync(string path, string executable, string recordDirectory,
+        LeagueFixture fixture, CancellationToken token, Func<bool> discardRequested)
     {
         var resultPath = LocalLeague.ResultPath(path);
         var stopPath = LocalLeague.StopPath(path);
-        var recordDirectory = Path.GetFullPath(Path.Combine(archive, $"game-{number:D4}-{Guid.NewGuid():N}"));
         try
         {
             try
@@ -224,7 +253,6 @@ internal static class LocalLeagueRun
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                File.Delete(path);
                 return new(null, null, error.Message, FileOperationFailed: true);
             }
             var startInfo = PlayRoomHostRegistry.CreateLeagueMatchStartInfo(executable, path);
@@ -244,9 +272,6 @@ internal static class LocalLeagueRun
                 }
                 if (discardRequested())
                 {
-                    try { DeleteDiscardedGame(recordDirectory); }
-                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                    { return new(null, null, error.Message, FileOperationFailed: true) { DiscardedByRequest = true }; }
                     return new(null, null, "終了操作で対局を破棄しました。") { DiscardedByRequest = true };
                 }
                 throw;
@@ -254,11 +279,7 @@ internal static class LocalLeagueRun
             var result = ReadGameResult(resultPath, worker.ExitCode);
             if (result.FileOperationFailed && result.Outcome is null)
             {
-                DeleteDiscardedGame(recordDirectory);
-                File.Delete(path);
-                File.Delete(resultPath);
-                File.Delete(stopPath);
-                return result with { Outcome = null, RecordPath = null };
+                return result with { RecordPath = null };
             }
             return result with { FileOperationFailed = false };
         }
@@ -288,21 +309,6 @@ internal static class LocalLeagueRun
         if (result.Outcome.HasValue && !File.Exists(result.RecordPath))
             return new(null, null, "棋譜が見つかりません。", FileOperationFailed: true);
         return result;
-    }
-
-    private static void DeleteDiscardedGame(string recordDirectory)
-    {
-        FileAttributes attributes;
-        try { attributes = File.GetAttributes(recordDirectory); }
-        catch (FileNotFoundException) { return; }
-        catch (DirectoryNotFoundException) { return; }
-        if (!attributes.HasFlag(FileAttributes.Directory) || attributes.HasFlag(FileAttributes.ReparsePoint))
-            throw new IOException("破棄する対局フォルダーを確認できませんでした。");
-        var entries = new DirectoryInfo(recordDirectory).GetFileSystemInfos();
-        if (entries.Any(entry => (entry.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0))
-            throw new IOException("対局フォルダーに別のフォルダーやリンクがあるため、破棄できませんでした。");
-        foreach (var entry in entries) File.Delete(entry.FullName);
-        Directory.Delete(recordDirectory);
     }
 
     internal static void DeleteTemporary(string path)

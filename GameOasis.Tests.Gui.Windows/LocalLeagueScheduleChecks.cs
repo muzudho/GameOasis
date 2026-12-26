@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using global::GameOasis.Shared.LocalApplications;
+using global::GameOasis.Shared.GameRecords;
 using KifuwarabeGo2026.GameOasis.Application.Runtime;
 using KifuwarabeGo2026.GameOasis.Gui;
 
@@ -198,6 +199,7 @@ internal static class LocalLeagueScheduleChecks
             await CheckResumeAndExclude(go, players, directory, resumeDeadline.Token);
             using var discardDeadline = new CancellationTokenSource(2 * FixtureStartupBudget);
             await CheckFileDiscard(rotating, players, origin, discardDeadline.Token);
+            CheckArchiveFailover(directory, origin);
             await CheckApplicationLifecycle(go, players, directory);
             Console.WriteLine("PASS: persisted schedules, recurring rounds, pause, resume, exclusion, file failure discard, and exclusive hourly rotation.");
         }
@@ -407,6 +409,7 @@ internal static class LocalLeagueScheduleChecks
         await first;
         Check(waiting.Completed == 0 && waiting.ActiveIndex == 1 && waiting.LastFileIssue?.Contains("fixture storage error") == true,
             "a storage failure advances the fixture and leaves a visible error without a completed result");
+        Check(!Directory.Exists(LeagueEventStore.MatchPath(id) + ".work"), "the discarded game leaves no work directory");
         Check(!Directory.EnumerateDirectories(waiting.Archive!, "game-*").Any(), "the partial fixture files were removed");
 
         LeagueEventStore.Resume(id);
@@ -414,6 +417,68 @@ internal static class LocalLeagueScheduleChecks
         Check(LeagueEventStore.Status(id) is { Phase: LeagueEventPhase.Finished, Completed: 1, Discarded: 1 } finished &&
               finished.LastFileIssue == waiting.LastFileIssue && File.Exists(finished.Results[1].Result.RecordPath),
             "the next fixture completes and the previous error remains visible");
+    }
+
+    private static void CheckArchiveFailover(string directory, DateTimeOffset now)
+    {
+        const string room = "local-league:fixture";
+        var primary = Path.Combine(directory, "network");
+        var secondary = Path.Combine(directory, "Kifu", "Fixture");
+        var settingsPath = Path.Combine(directory, GameRecordStorage.SettingsFileName);
+        var settings = new GameRecordStorageSettings(2, new() { [room] = primary });
+        void Configure(GameRecordStorageMode mode) => File.WriteAllText(settingsPath,
+            System.Text.Json.JsonSerializer.Serialize(settings with { Modes = new() { [room] = mode } }, GameRecordStorage.Json));
+        Configure(GameRecordStorageMode.GameOasisWithFallback);
+        try
+        {
+            var records = new LeagueRecordArchive("Fixture", null, now);
+            var first = records.Prepare();
+            Check(first.StartsWith(primary + Path.DirectorySeparatorChar), "the first game prefers the primary");
+            var round = Path.GetFileName(first);
+            var local = Path.Combine(secondary, "LocalLeague", round);
+            var work = Path.Combine(directory, "fixture-work");
+            var game = Path.Combine(work, "game-0052-fixture");
+            Directory.CreateDirectory(game);
+            var record = Path.Combine(game, "record.json");
+            File.WriteAllText(record, "fixture record");
+            Directory.CreateDirectory(Path.Combine(work, "engine-options"));
+            File.WriteAllText(Path.Combine(work, "engine-options", "fixture.json"), "{}");
+
+            // A file where the final directory should be makes publication fail after a successful probe.
+            var collision = Path.Combine(first, Path.GetFileName(game));
+            File.WriteAllText(collision, "existing record");
+            var published = records.Publish(game, record);
+            Check(published == Path.Combine(local, Path.GetFileName(game), "record.json") &&
+                File.ReadAllText(published) == "fixture record" && File.ReadAllText(collision) == "existing record" &&
+                File.Exists(Path.Combine(local, "engine-options", "fixture.json")),
+                "a failed final move preserves the existing file and publishes the same game and its sidecars locally");
+            Check(GameRecordStorage.LastUsedDirectory(room) == secondary, "the report follows the actual save");
+
+            var remote = Path.Combine(directory, "network-offline");
+            Directory.Move(primary, remote);
+            File.WriteAllText(primary, "unavailable");
+            Check(new LeagueRecordArchive("Fixture", first, now).Prepare() == local &&
+                records.SaveSummary(new { test = true }) == local && File.Exists(Path.Combine(local, "league.json")),
+                "the next fixture and the league summary fall back within the same round");
+            Configure(GameRecordStorageMode.GameOasis);
+            try { records.Prepare(); throw new InvalidOperationException("strict primary mode fell back"); }
+            catch (IOException) { }
+            File.Delete(primary);
+            Directory.Move(remote, primary);
+            Configure(GameRecordStorageMode.GameOasisWithFallback);
+            var restored = new LeagueRecordArchive("Fixture", local, now);
+            Check(restored.Prepare() == first && restored.SaveSummary(new { test = true }) == first,
+                "restored primary is selected even when the archive was previously on secondary");
+            Check(File.Exists(published) && File.Exists(Path.Combine(first, "league.json")),
+                "restoring the primary must preserve the earlier local record");
+            if (OperatingSystem.IsWindows())
+            {
+                using var locked = new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.None);
+                Check(LeagueRecordArchive.TryCleanUp(work) is not null,
+                    "an inaccessible temporary file must return a cleanup diagnostic instead of stopping the league");
+            }
+        }
+        finally { File.Delete(settingsPath); }
     }
 
     internal static async Task<LeagueGameResult> PlayFixture(LeagueGameRequest request, CancellationToken token)
@@ -426,7 +491,10 @@ internal static class LocalLeagueScheduleChecks
         var path = Path.Combine(request.RecordDirectory, "match.txt");
         File.WriteAllText(path, request.First.EntryId + " " + request.Second.EntryId);
         if (request.First.Options.ContainsKey("failRecord"))
+        {
+            Directory.CreateDirectory(Path.Combine(request.RecordDirectory, "partial"));
             return new(null, null, "fixture storage error", FileOperationFailed: true);
+        }
         return new LeagueGameResult(LeagueOutcome.FirstWin, path, null);
     }
 
