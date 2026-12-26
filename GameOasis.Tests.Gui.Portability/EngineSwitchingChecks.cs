@@ -139,14 +139,17 @@ internal static class EngineSwitchingChecks
         {
             var folder = Path.Combine(root, slot + "系");
             if (slot is 1 or 2 or 9) CopyRuntime(AppContext.BaseDirectory, folder);
-            engines.Add(new JsonObject { ["path"] = slot + "系/" + Path.GetFileNameWithoutExtension(typeof(EngineSwitchingChecks).Assembly.Location) + ".exe", ["arguments"] = new JsonArray("--switch-engine-fixture", slot.ToString()) });
+            engines.Add(new JsonObject { ["path"] = slot + "系/" + FixtureExecutableName, ["arguments"] = new JsonArray("--switch-engine-fixture", slot.ToString()) });
         }
         File.WriteAllText(Path.Combine(root, "engine-switch.json"), new JsonObject { ["primary"] = 1, ["engines"] = engines, ["extension"] = new JsonObject { ["keep"] = true } }.ToJsonString());
     }
+    private static string FixtureExecutableName => Path.GetFileNameWithoutExtension(typeof(EngineSwitchingChecks).Assembly.Location) +
+        (OperatingSystem.IsWindows() ? ".exe" : "");
+
     private static void CopyRuntime(string source, string destination)
     {
         Directory.CreateDirectory(destination);
-        foreach (var file in Directory.GetFiles(source).Where(file => Path.GetExtension(file) is ".exe" or ".dll" or ".json")) File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+        foreach (var file in Directory.GetFiles(source).Where(file => Path.GetExtension(file) is ".exe" or ".dll" or ".json" || Path.GetFileName(file) == FixtureExecutableName)) File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
     }
     private static string Line(Process process) => process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(120)).GetAwaiter().GetResult() ?? throw new Exception("Engine output closed");
     private static JsonObject Read(string root, string name) => JsonNode.Parse(File.ReadAllText(Path.Combine(root, name)))!.AsObject();
