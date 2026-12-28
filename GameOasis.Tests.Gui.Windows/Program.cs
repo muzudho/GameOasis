@@ -223,6 +223,8 @@ internal static class Program
             var missing = launcher.LaunchAsync(request).GetAwaiter().GetResult();
             Require(missing.ErrorCode == "play-room-host-not-registered", "Removing the app must remove its launch route without restarting the Lobby.");
 
+            VerifyLeagueGameDropdown(catalog, manifest, manifestPath);
+
             foreach (var invalidWindow in new[] { 0, 61 })
             {
                 var invalid = manifest with { LocalLeague = manifest.LocalLeague! with { HourlyWindowMinutes = invalidWindow } };
@@ -240,6 +242,59 @@ internal static class Program
             Environment.SetEnvironmentVariable(envKey, previous);
             File.Delete(manifestPath);
             temporary.Delete(recursive: true);
+        }
+    }
+
+    private static void VerifyLeagueGameDropdown(LocalApplicationCatalog catalog, LocalApplicationManifest manifest, string manifestPath)
+    {
+        var menu = new LeagueGameDropdown();
+        menu.Refresh();
+        var originalCount = menu.Items.Length;
+        var paths = new System.Collections.Generic.List<string>();
+        try
+        {
+            // Register enough unrelated apps to overflow a page, with no changes to the lobby.
+            for (var i = 0; i <= LeagueGameDropdown.PageSize; i++)
+            {
+                var extra = manifest with
+                {
+                    Id = $"fixture.competition{i}",
+                    LocalLeague = manifest.LocalLeague! with { GameKey = $"Test{i}", DisplayName = $"Test game {i}" },
+                    PlayRoomHosts = [],
+                };
+                var path = Path.Combine(Path.GetDirectoryName(manifestPath)!, Guid.NewGuid().ToString("N") + ".local.json");
+                paths.Add(path);
+                File.WriteAllText(path, JsonSerializer.Serialize(extra, LocalApplicationRequest.Json));
+                catalog.Register(path);
+            }
+
+            menu.Open("missing");
+            Require(menu.IsOpen && menu.Page == 0 && menu.Items.Length == originalCount + LeagueGameDropdown.PageSize + 1,
+                "Opening the dropdown must include newly registered league services.");
+            var final = menu.Items.Last();
+            var lastPage = (menu.Items.Length - 1) / LeagueGameDropdown.PageSize;
+            var lastRow = (menu.Items.Length - 1) % LeagueGameDropdown.PageSize;
+            var row = new Point(300, 384 + lastRow * 54);
+            menu.Click(new Point(210, 810));
+            Require(menu.Page == 0 && menu.IsOpen, "Previous on the first page cannot wrap or dismiss the dropdown.");
+            for (var page = 0; page < lastPage; page++) menu.Click(new Point(820, 810));
+            Require(menu.Page == lastPage && menu.Click(row)?.GameKey == final.GameKey && !menu.IsOpen,
+                "The final registered game must be selectable on its own page.");
+            menu.Open(final.GameKey);
+            Require(menu.Page == lastPage, "Reopening must show the saved competition.");
+            menu.ChangePage(1);
+            Require(menu.Page == lastPage, "Paging must stop at the last game.");
+            menu.ChangePage(-1);
+            Require(menu.Page == lastPage - 1 && menu.Click(new Point(1670, 950)) is null && !menu.IsOpen,
+                "Clicking outside must close without picking an underlying control.");
+            foreach (var path in paths) catalog.Remove(LocalApplicationManifest.Read(path).Id);
+            menu.Open(final.GameKey);
+            Require(menu.Items.Length == originalCount && menu.Page == 0 && menu.IsOpen == (originalCount > 0),
+                "Removed apps must disappear when the menu is opened again.");
+        }
+        finally
+        {
+            foreach (var path in paths) File.Delete(path);
         }
     }
 

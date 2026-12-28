@@ -25,7 +25,6 @@ using Microsoft.Xna.Framework.Input;
 
 internal sealed class LocalLeagueWindow : Game
 {
-    private sealed record Provider(LocalLeagueGameDefinition Game, string Executable);
     private sealed record Candidate(LeaguePlayer Player, LocalApplicationEngine Engine)
     {
         internal EngineLaunchConfiguration Launch => new(Engine.Executable, Engine.WorkingDirectory, Engine.Arguments);
@@ -51,7 +50,6 @@ internal sealed class LocalLeagueWindow : Game
     private const int PlayerPageSize = 5;
     private const int FixturePageSize = 7;
     private const int PickerPageSize = SelectEntryScreen.PageSize;
-    private const int GamePageSize = 4;
     private static readonly TimeSpan BatchProtocolTimeout = TimeSpan.FromSeconds(20);
     private static readonly Color Muted = new(180, 195, 195);
     private static readonly Color UnconfirmedEntry = new(255, 191, 120);
@@ -60,7 +58,6 @@ internal sealed class LocalLeagueWindow : Game
     private readonly GraphicsDeviceManager graphics;
     private readonly LocalApplicationRequest request;
     private readonly LocalLeagueSetupStore setups = new(Path.Combine(LobbyDataDirectory.Root, "LocalApplications", "LeagueSetups"));
-    private readonly Provider[] providers;
     private readonly PlayerSelectorRenderer playerSelector = new();
     private readonly SelectEntryScreen entryScreen = SelectEntryScreen.Default;
     private readonly List<Candidate> players = [];
@@ -105,13 +102,11 @@ internal sealed class LocalLeagueWindow : Game
     private readonly Button stop = new(new(1598, 923, 146, 56), "一時停止", .42f);
     private readonly Button batchCheck = new(new(1066, 880, 340, 48), "一括確認", .34f);
     private readonly Button skipCheck = new(new(1422, 880, 228, 48), "スキップ", .34f);
-    private readonly Button[] gameButtons;
-    private readonly Button gamePrev = new(new(740, 220, 98, 54), "PREV", .34f);
-    private readonly Button gameNext = new(new(920, 220, 98, 54), "NEXT", .34f);
+    private readonly LeagueGameDropdown gameMenu = new();
 
     private ScreenCanvas? canvas;
     private KfwStationeryDrawingTools? drawing;
-    private Provider? provider;
+    private LeagueServiceRegistration? provider;
     private Candidate[] candidates = [];
     private LeagueFixture[] schedule = [];
     private LocalLeagueSetup[] savedSetups = [];
@@ -128,7 +123,6 @@ internal sealed class LocalLeagueWindow : Game
     private int playerToReplace;
     private int playerPage;
     private int fixturePage;
-    private int gamePage;
     private int activeGame = -1;
     private bool reverse = true;
     private int intervalMinutes = DefaultInterval;
@@ -148,11 +142,9 @@ internal sealed class LocalLeagueWindow : Game
     private LocalLeagueWindow(string requestPath)
     {
         request = LocalApplicationRequest.Read(requestPath);
-        providers = ReadProviders(out var error);
+        var error = gameMenu.Refresh();
         status = error ?? "";
         statusError = error;
-        gameButtons = providers.Select((item, index) =>
-            new Button(new Rectangle(176 + index % GamePageSize * 196, 305, 172, 52), item.Game.DisplayName, .46f)).ToArray();
         graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = 1280,
@@ -224,31 +216,25 @@ internal sealed class LocalLeagueWindow : Game
             {
                 if (picker != Picker.None) ClosePicker();
                 else if (rulesOpen) rulesOpen = false;
+                else if (gameMenu.IsOpen) gameMenu.Close();
                 else if (intervalOpen) intervalOpen = false;
                 else Exit();
             }
             else if (mouse.LeftButton == ButtonState.Pressed && previousMouse.LeftButton == ButtonState.Released)
                 Click(drawing.ToVirtualPoint(mouse.Position));
+            else if (gameMenu.IsOpen && mouse.ScrollWheelValue != previousMouse.ScrollWheelValue)
+                gameMenu.ChangePage(mouse.ScrollWheelValue > previousMouse.ScrollWheelValue ? -1 : 1);
         }
         previousMouse = mouse;
         previousKeyboard = keyboard;
         base.Update(gameTime);
     }
 
-    private Provider[] ReadProviders(out string? problem)
-    {
-        return PlayRoomHostRegistry.ReadLeagueServices(out problem)
-            .OrderBy(service => service.Game.HourlyStartMinute ?? 60)
-            .ThenBy(service => service.Game.DisplayName, StringComparer.CurrentCulture)
-            .Select(service => new Provider(service.Game, service.Executable)).ToArray();
-    }
-
-    private void SelectGame(Provider next)
+    private void SelectGame(LeagueServiceRegistration next)
     {
         provider = next;
         ruleSelection = new();
         rulesOpen = false;
-        gamePage = Array.IndexOf(providers, next) / GamePageSize;
         if (intervalMinutes == HourlyRotation && next.Game.HourlyStartMinute is null)
             intervalMinutes = 60;
         protocolHistory = new(ProtocolLabel);
@@ -273,12 +259,10 @@ internal sealed class LocalLeagueWindow : Game
     private void RefreshButtons()
     {
         var idle = reservationId is null;
-        create.IsEnabled = idle && providers.Length > 0;
+        create.IsEnabled = idle;
         load.IsEnabled = idle;
         save.IsEnabled = idle && provider is not null;
-        foreach (var button in gameButtons) button.IsEnabled = idle;
-        gamePrev.IsEnabled = idle && gamePage > 0;
-        gameNext.IsEnabled = idle && (gamePage + 1) * GamePageSize < providers.Length;
+        gameMenu.Toggle.IsEnabled = idle;
         intervalChoices[^1].IsEnabled = provider?.Game.HourlyStartMinute is not null;
         intervalChoices[^1].Label = provider is { } selectedProvider
             ? $"毎時の{selectedProvider.Game.HourlyWindowMinutes ?? LocalLeagueGameDefinition.DefaultHourlyWindowMinutes}分枠"
@@ -324,6 +308,13 @@ internal sealed class LocalLeagueWindow : Game
                         ruleSelection = ruleSelection with { StockMode = StockModes[index] };
             return;
         }
+        if (gameMenu.IsOpen)
+        {
+            if (gameMenu.Click(point) is { } selected &&
+                (selected.Game != provider?.Game || selected.Executable != provider.Executable))
+                SelectGame(selected);
+            return;
+        }
         if (close.IsHit(point)) { Exit(); return; }
         if (intervalOpen)
         {
@@ -339,10 +330,16 @@ internal sealed class LocalLeagueWindow : Game
         }
         if (create.IsHit(point))
         {
+            var problem = gameMenu.Refresh();
+            if (gameMenu.Items.Length == 0)
+            {
+                status = statusError = problem ?? "ローカルリーグに対応するアプリを登録してください。";
+                return;
+            }
             reverse = true;
             intervalMinutes = DefaultInterval;
             jitterSeconds = 0;
-            SelectGame(providers[0]);
+            SelectGame(gameMenu.Items[0]);
             return;
         }
         if (HasStatusError && statusEditor.IsHit(point))
@@ -355,10 +352,13 @@ internal sealed class LocalLeagueWindow : Game
         if (provider is null) return;
         if (save.IsHit(point)) { SaveSetup(announce: true); return; }
         if (ruleButton.IsHit(point)) { rulesOpen = true; return; }
-        if (gamePrev.IsHit(point)) { gamePage--; return; }
-        if (gameNext.IsHit(point)) { gamePage++; return; }
-        for (var index = gamePage * GamePageSize; index < Math.Min(gameButtons.Length, (gamePage + 1) * GamePageSize); index++)
-            if (gameButtons[index].IsHit(point) && provider != providers[index]) { SelectGame(providers[index]); return; }
+        if (gameMenu.Toggle.IsHit(point) && reservationId is null)
+        {
+            var problem = gameMenu.Open(provider.GameKey);
+            if (problem is not null || !gameMenu.IsOpen)
+                status = statusError = problem ?? "ローカルリーグに対応するアプリを登録してください。";
+            return;
+        }
         if (pairing.IsHit(point)) { reverse = !reverse; Preview(); return; }
         if (interval.IsHit(point)) { intervalOpen = true; return; }
         if (jitter.IsHit(point))
@@ -547,6 +547,7 @@ internal sealed class LocalLeagueWindow : Game
     {
         try
         {
+            gameMenu.Refresh();
             savedSetups = setups.Load(request.Entries);
             pickerSelection = -1;
             pickerPage = 0;
@@ -612,7 +613,7 @@ internal sealed class LocalLeagueWindow : Game
         else
         {
             var saved = savedSetups[pickerSelection];
-            var match = providers.FirstOrDefault(value => value.Game.GameKey == saved.Game);
+            var match = gameMenu.Items.FirstOrDefault(value => value.Game.GameKey == saved.Game);
             if (match is null) { status = "この設定の対局サービスを登録してください。"; picker = Picker.None; return; }
             reverse = saved.Reverse;
             intervalMinutes = saved.RotatingHour ? HourlyRotation
@@ -765,27 +766,6 @@ internal sealed class LocalLeagueWindow : Game
         {
             save.Draw(mouse, draw);
             if (provider.Game.SupportsRuleSelection) ruleButton.Draw(mouse, draw);
-            if (providers.Length > GamePageSize)
-            {
-                gamePrev.Draw(mouse, draw);
-                gameNext.Draw(mouse, draw);
-                draw.DrawFittedText($"{gamePage + 1}/{PageCount(providers.Length, GamePageSize)}", new(844, 220, 72, 54), Muted, .34f);
-            }
-            for (var index = gamePage * GamePageSize; index < Math.Min(gameButtons.Length, (gamePage + 1) * GamePageSize); index++)
-            {
-                var button = gameButtons[index];
-                var label = providers[index].Game.DisplayName;
-                if (canvas!.CanDrawText(label)) button.Draw(mouse, draw);
-                else
-                {
-                    button.Label = "";
-                    button.Draw(mouse, draw);
-                    button.Label = label;
-                    draw.DrawDynamicText(label, new(button.Bounds.X + 10, button.Bounds.Y + 5,
-                        button.Bounds.Width - 20, button.Bounds.Height - 10), Color.White, .46f);
-                }
-                if (provider == providers[index]) draw.FillRectangle(new(176 + index % GamePageSize * 196, 360, 172, 4), new Color(147, 244, 200));
-            }
             pairing.Draw(mouse, draw);
             interval.Draw(mouse, draw);
             jitter.Draw(mouse, draw);
@@ -807,6 +787,7 @@ internal sealed class LocalLeagueWindow : Game
                 intervalChoices[index].Draw(mouse, draw);
             }
         }
+        if (provider is not null) gameMenu.Draw(draw, mouse, provider);
         if (rulesOpen) DrawRules(draw, mouse);
         if (picker != Picker.None) DrawPicker(draw, mouse);
         draw.End();
@@ -932,7 +913,7 @@ internal sealed class LocalLeagueWindow : Game
                 if (index >= PickerCount) break;
                 var row = entryScreen.GetEntryItemBounds(slot);
                 var saved = savedSetups[index];
-                var label = providers.FirstOrDefault(item => item.Game.GameKey == saved.Game)?.Game.DisplayName ?? saved.Game;
+                var label = gameMenu.Items.FirstOrDefault(item => item.Game.GameKey == saved.Game)?.Game.DisplayName ?? saved.Game;
                 draw.DrawDataRowFrame(row, active: index == pickerSelection, hovered: row.Contains(mouse));
                 draw.DrawDynamicText($"{label} · {saved.SavedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}",
                     new(row.X + 16, row.Y + 6, row.Width - 32, 31), Color.White, .46f);
