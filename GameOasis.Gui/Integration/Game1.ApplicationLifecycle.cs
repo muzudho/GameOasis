@@ -37,6 +37,8 @@ public partial class Game1
     private FileStream? _applicationResumeLease;
     private bool _applicationLifecycleInitialized;
     private bool _allowApplicationExit;
+    private bool _restartRequested;
+    public bool RestartAfterExit => _restartRequested && _allowApplicationExit;
     private LifecycleView _lifecycleView;
     private readonly List<LifecycleRow> _lifecycleRows = [];
     private readonly Dictionary<string, Task<bool>> _legacyStopTasks = new(StringComparer.Ordinal);
@@ -114,7 +116,7 @@ public partial class Game1
         return rows;
     }
 
-    private void PrepareApplicationShutdown()
+    private void PrepareApplicationShutdown(bool restart = false)
     {
         _lifecycleRows.Clear();
         _legacyStopTasks.Clear();
@@ -127,6 +129,8 @@ public partial class Game1
         _lifecyclePage = 0;
         _lifecycleMessage = "";
         _nextJournalRetry = default;
+        _restartRequested = restart;
+        _lifecycleConfirm.Label = restart ? "再起動を確定" : "終了を確定";
         _lifecycleView = LifecycleView.ConfirmShutdown;
         if (_lifecycleRows.All(row => !row.Activity.IsPlaying)) ConfirmApplicationShutdown();
     }
@@ -331,10 +335,14 @@ public partial class Game1
             else if (_lifecyclePage + 1 < LifecyclePages && _lifecycleNext.Bounds.Contains(point)) _lifecyclePage++;
             else if (!string.IsNullOrEmpty(_lifecycleMessage) && _lifecycleMessageEditorButton.Bounds.Contains(point))
                 OpenMessageInEditor("再開・終了処理", _lifecycleMessage);
-            else if (_lifecycleView == LifecycleView.ConfirmShutdown && _lifecycleBack.Bounds.Contains(point)) _lifecycleView = LifecycleView.None;
-            else if (_lifecycleView == LifecycleView.ConfirmShutdown && _lifecycleConfirm.Bounds.Contains(point)) ConfirmApplicationShutdown();
-            else if (_lifecycleView == LifecycleView.ShuttingDown && (_lifecycleRows.Any(row => row.Progress.Phase == ApplicationLifecyclePhase.Failed) || !string.IsNullOrEmpty(_lifecycleMessage)) && _lifecycleBack.Bounds.Contains(point))
+            else if (_lifecycleBack.Bounds.Contains(point) &&
+                (_lifecycleView == LifecycleView.ConfirmShutdown ||
+                 _lifecycleView == LifecycleView.ShuttingDown && (_lifecycleRows.Any(row => row.Progress.Phase == ApplicationLifecyclePhase.Failed) || !string.IsNullOrEmpty(_lifecycleMessage))))
+            {
+                _restartRequested = false;
                 _lifecycleView = LifecycleView.None;
+            }
+            else if (_lifecycleView == LifecycleView.ConfirmShutdown && _lifecycleConfirm.Bounds.Contains(point)) ConfirmApplicationShutdown();
             else
             {
                 var page = _lifecycleRows.Skip(_lifecyclePage * LifecyclePageSize).Take(LifecyclePageSize).ToArray();
@@ -366,7 +374,12 @@ public partial class Game1
         var mouse = draw.ToVirtualPoint(physicalMouse);
         draw.Begin(); draw.DrawBackground();
         draw.FillRectangle(new Rectangle(140, 90, 1620, 900), new Color(21, 25, 32, 250));
-        var title = _lifecycleView == LifecycleView.Resuming ? "再開進捗" : _lifecycleView == LifecycleView.ConfirmShutdown ? "終了準備" : "終了待機";
+        var title = _lifecycleView switch
+        {
+            LifecycleView.Resuming => "再開進捗",
+            LifecycleView.ConfirmShutdown => _restartRequested ? "再起動準備" : "終了準備",
+            _ => _restartRequested ? "再起動待ち" : "終了待機",
+        };
         draw.DrawDynamicText(title, new Rectangle(180, 125, 1500, 65), Color.White, .72f);
         var count = _lifecycleView == LifecycleView.ConfirmShutdown ? $"進行中の対局が {_lifecycleRows.Count(row => row.Activity.IsPlaying)} 件あります。" : $"残り {_lifecycleRows.Count} 件";
         draw.DrawDynamicText(count, new Rectangle(180, 195, 1500, 42), new Color(147, 244, 200), .42f);

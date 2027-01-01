@@ -87,6 +87,19 @@ internal static class RemoteSessionChecks
             var info = LobbyProcessLauncher.CreateStartInfo(copy, "dotnet", typeof(RemoteSessionChecks).Assembly.Location);
             Check(info.ArgumentList.Contains("--data-directory") && !info.ArgumentList.Contains("--parent-process-id") && info.Environment[LobbyDataDirectory.EnvironmentVariable] == copy,
                 "Another lobby is independent of the original GUI lifetime");
+            var originalDirectory = Environment.GetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable);
+            try
+            {
+                Environment.SetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable, null);
+                var main = LobbyProcessLauncher.CreateRestartStartInfo("GameOasis.exe", "GameOasis.dll");
+                Check(main.FileName == "GameOasis.exe" && !main.UseShellExecute && main.ArgumentList.Count == 0 &&
+                    !main.Environment.ContainsKey(LobbyDataDirectory.EnvironmentVariable), "Restart must keep the default lobby non-isolated");
+                Environment.SetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable, copy);
+                var isolated = LobbyProcessLauncher.CreateRestartStartInfo("dotnet", "GameOasis.dll");
+                Check(isolated.ArgumentList.SequenceEqual(new[] { "GameOasis.dll", "--data-directory", copy }) &&
+                    isolated.Environment[LobbyDataDirectory.EnvironmentVariable] == copy, "Restart must use the existing isolated lobby profile");
+            }
+            finally { Environment.SetEnvironmentVariable(LobbyDataDirectory.EnvironmentVariable, originalDirectory); }
             await VerifyTwoProcesses(copy, other);
 
             Console.WriteLine("PASS: concurrent remote sessions, independent stop/view lifetime, stale-write protection, isolated lobby profiles, two live processes");

@@ -360,6 +360,16 @@ public partial class Game1 : Game
         SynchronizeOrArmWindowInput(keyboard, mouse);
         var acceptsInput = IsActive && _inputArmed;
         if (UpdateLifecycleView(mouse, acceptsInput)) { _previousKeyboard = keyboard; base.Update(gameTime); return; }
+        if (_presentationServices?.Title.Commands is { IsOpen: true } commands)
+        {
+            if (acceptsInput && IsNewGlobalKeyPress(keyboard, Keys.Escape)) commands.Close();
+            else if (acceptsInput && _previousMouse.LeftButton == ButtonState.Released && mouse.LeftButton == ButtonState.Pressed)
+                HandleLobbyCommandClick(VirtualScreen.ToVirtualPoint(GraphicsDevice.Viewport, mouse.Position));
+            _previousMouse = mouse;
+            _previousKeyboard = keyboard;
+            base.Update(gameTime);
+            return;
+        }
         LogAutomaticScreenTransition();
         if (IsScreenTransitionActive)
             acceptsInput = false;
@@ -723,25 +733,8 @@ public partial class Game1 : Game
                 else if (_bundledPlayRoom.TryHandleLobbyEditorClick?.Invoke(point) == true)
                 {
                 }
-                else if (TryHandleTitleMenuClick(point))
+                else if (HandleLobbyCommandClick(point) || TryHandleTitleMenuClick(point))
                 {
-                }
-                else if ((_lobbyInput.CurrentPage == LobbyPage.Home ? LobbyPortalLayout.UpdateInstaller : ApplicationSettingsScreen.Default.UpdateButton.Bounds).Contains(point))
-                {
-                    GuiOperationLog.User("Pressed Installer update button");
-                    if (_launcherMaintenanceService.IsSupported)
-                    {
-                        _launcherMaintenanceService.ShowInteractiveUpdater();
-                    }
-                    else
-                    {
-                        _messageDialog = new MessageDialog("INSTALLER UPDATE", _launcherMaintenanceService.UnsupportedReason, "CLOSE");
-                        _modalWindows.Activate(LobbyModalWindowIds.MessageDialog);
-                    }
-                }
-                else if ((_lobbyInput.CurrentPage == LobbyPage.Home ? LobbyPortalLayout.OpenInstaller : ApplicationSettingsScreen.Default.OpenInstallerButton.Bounds).Contains(point))
-                {
-                    BeginGuiReleaseUpdate();
                 }
                 else if ((_lobbyInput.CurrentPage == LobbyPage.Home ? LobbyPortalLayout.Settings : ApplicationSettingsScreen.Default.SettingsButton.Bounds).Contains(point))
                 {
@@ -946,6 +939,37 @@ public partial class Game1 : Game
             GuiOperationLog.App("Open launcher failed", ex.ToString());
             (_guiUpdateProgressDialog ??= new GuiUpdateProgressDialog()).Fail(GuiOperationLog.FilePath, ex.Message);
         }
+    }
+
+    private bool HandleLobbyCommandClick(Point point)
+    {
+        if (_presentationServices is null ||
+            !_presentationServices.Title.Commands.TryClick(point, _lobbyInput.CurrentPage == LobbyPage.Home, out var command))
+            return false;
+
+        switch (command)
+        {
+            case LobbyCommand.Restart:
+                GuiOperationLog.User("Requested Game Oasis restart");
+                PrepareApplicationShutdown(restart: true);
+                break;
+            case LobbyCommand.UpdateInstaller:
+                GuiOperationLog.User("Pressed Installer update button");
+                if (_launcherMaintenanceService.IsSupported)
+                {
+                    _launcherMaintenanceService.ShowInteractiveUpdater();
+                }
+                else
+                {
+                    _messageDialog = new MessageDialog("INSTALLER UPDATE", _launcherMaintenanceService.UnsupportedReason, "CLOSE");
+                    _modalWindows.Activate(LobbyModalWindowIds.MessageDialog);
+                }
+                break;
+            case LobbyCommand.OpenInstaller:
+                BeginGuiReleaseUpdate();
+                break;
+        }
+        return true;
     }
 
     private bool TryHandleTitleMenuClick(Point point)

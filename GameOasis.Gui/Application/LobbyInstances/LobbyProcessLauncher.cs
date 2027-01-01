@@ -21,13 +21,28 @@ public static class LobbyProcessLauncher
             ?? throw new IOException("ロビーを起動できませんでした。");
         return directory;
     }
-    public static ProcessStartInfo CreateStartInfo(string directory, string executable, string entryAssembly)
+    public static void Restart()
+    {
+        var executable = Environment.ProcessPath ?? throw new IOException("Game Oasis の実行ファイルが見つかりません。");
+        using var process = Process.Start(CreateRestartStartInfo(executable, Assembly.GetEntryAssembly()!.Location))
+            ?? throw new IOException("ゲームオアシスを再起動できませんでした。");
+    }
+
+    public static ProcessStartInfo CreateRestartStartInfo(string executable, string entryAssembly) =>
+        CreateStartInfo(LobbyDataDirectory.IsIsolated ? LobbyDataDirectory.Root : null, executable, entryAssembly);
+
+    public static ProcessStartInfo CreateStartInfo(string? directory, string executable, string entryAssembly)
     {
         var info = new ProcessStartInfo(executable) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
         if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase)) info.ArgumentList.Add(entryAssembly);
-        info.ArgumentList.Add("--data-directory"); info.ArgumentList.Add(Path.GetFullPath(directory));
-        info.Environment[LobbyDataDirectory.EnvironmentVariable] = Path.GetFullPath(directory);
-        // This is an independent lobby, not a child connector tied to this window's lifetime.
+        // Supplying the default folder explicitly would isolate connector settings from the main lobby.
+        if (directory is not null)
+        {
+            var root = Path.GetFullPath(directory);
+            info.ArgumentList.Add("--data-directory");
+            info.ArgumentList.Add(root);
+            info.Environment[LobbyDataDirectory.EnvironmentVariable] = root;
+        }
         return info;
     }
 }

@@ -20,7 +20,6 @@ public sealed partial class TitleScreen
         EngineProfilesButton = new Button(LobbyPortalLayout.Engine, "エンジン登録", 0.38f);
         EntryProfilesButton = new Button(LobbyPortalLayout.Entry, "エントリー登録", 0.38f);
         BackButton = new Button(new Rectangle(1260, 316, 152, 54), "BACK", 0.36f);
-        UpdateButton = new Button(new Rectangle(1548, 972, 220, 62), "インストーラーを起動", 0.20f);
         SettingsButton = new Button(new Rectangle(1780, 972, 70, 62), string.Empty, 0.1f);
     }
 
@@ -71,7 +70,6 @@ public sealed partial class TitleScreen
     public Button BackButton { get; }
 
     #region ［右下のボタン］
-    public Button UpdateButton { get; }
 
     public Button SettingsButton { get; }
     #endregion

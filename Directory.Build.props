@@ -4,8 +4,8 @@
     <OasisGoRoot Condition="'$(OasisGoRoot)' == ''">$(MSBuildThisFileDirectory)OasisGo/</OasisGoRoot>
     <!-- Project references outside the solution use the same build configuration as their caller. -->
     <ShouldUnsetParentConfigurationAndPlatform Condition="'$(ShouldUnsetParentConfigurationAndPlatform)' == ''">false</ShouldUnsetParentConfigurationAndPlatform>
-    <Version>5.3.1</Version>
-    <AssemblyVersion>5.3.1.0</AssemblyVersion>
-    <FileVersion>5.3.1.0</FileVersion>
+    <Version>5.3.2</Version>
+    <AssemblyVersion>5.3.2.0</AssemblyVersion>
+    <FileVersion>5.3.2.0</FileVersion>
   </PropertyGroup>
 </Project>

@@ -11,8 +11,6 @@ public sealed partial class LobbyPageRenderer
         DrawMenu(LobbyPortalLayout.Entry, "エントリー登録", mouse, 1);
         DrawMenu(LobbyPortalLayout.Connectors, "コネクター登録", mouse, 5);
         DrawMenu(LobbyPortalLayout.Settings, "設定", mouse, 2);
-        DrawMenu(LobbyPortalLayout.UpdateInstaller, "インストーラーを更新", mouse, 3);
-        DrawMenu(LobbyPortalLayout.OpenInstaller, "インストーラーを起動", mouse, 4);
         DrawText("PLAY ROOM", new Vector2(132, 260), new Color(99, 223, 185), 0.48f);
         DrawDynamicOptionText(home.Guidance, new Rectangle(400, 252, 1388, 42), new Color(180, 195, 195), 0.36f);
         var entries = home.VisibleItems;
@@ -72,23 +70,6 @@ public sealed partial class LobbyPageRenderer
                 if (i % 2 == 0) DrawLine(center + direction * 13, center + direction * 20, 5, color);
             }
             DrawRect(new Rectangle((int)center.X - 4, (int)center.Y - 4, 8, 8), 2, color);
-        }
-        else
-        {
-            var box = new Rectangle(bounds.X + 16, bounds.Y + 15, 31, 35);
-            DrawRect(box, 2, color);
-            if (icon == 3)
-            {
-                DrawLine(center + new Vector2(0, -12), center + new Vector2(0, 9), 3, color);
-                DrawLine(center + new Vector2(-7, 2), center + new Vector2(0, 9), 3, color);
-                DrawLine(center + new Vector2(7, 2), center + new Vector2(0, 9), 3, color);
-            }
-            else
-            {
-                DrawLine(center + new Vector2(-8, 8), center + new Vector2(10, -10), 3, color);
-                DrawLine(center + new Vector2(-2, -10), center + new Vector2(10, -10), 3, color);
-                DrawLine(center + new Vector2(10, 2), center + new Vector2(10, -10), 3, color);
-            }
         }
         DrawDynamicOptionText(text, new Rectangle(bounds.X + 64, bounds.Y + 12, bounds.Width - 78, 42), color, 0.41f);
     }

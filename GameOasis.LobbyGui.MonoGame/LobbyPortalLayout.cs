@@ -11,8 +11,8 @@ public static class LobbyPortalLayout
     public static Rectangle Entry => new(404, 166, 260, 66);
     public static Rectangle Connectors => new(676, 166, 196, 66);
     public static Rectangle Settings => new(884, 166, 180, 66);
-    public static Rectangle UpdateInstaller => new(1076, 166, 350, 66);
-    public static Rectangle OpenInstaller => new(1438, 166, 350, 66);
+    public static Rectangle ActionSelector => new(1076, 166, 526, 66);
+    public static Rectangle ExecuteAction => new(1614, 166, 174, 66);
     public static Rectangle Previous => new(132, 918, 180, 58);
     public static Rectangle Next => new(1608, 918, 180, 58);
     public static Rectangle Card(int slot) => slot is >= 0 and < LobbyHomePresenter.PageSize

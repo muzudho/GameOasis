@@ -29,8 +29,6 @@ public sealed class ApplicationSettingsScreen
     private ApplicationSettingsScreen()
     {
         SettingsButton = new GearButton(new Rectangle(1780, 972, 70, 62));
-        UpdateButton = new Button(new Rectangle(1316, 972, 220, 62), "インストーラーを更新", 0.22f);
-        OpenInstallerButton = new Button(new Rectangle(1548, 972, 220, 62), "インストーラーを起動", 0.22f);
         BackButton = new Button(new Rectangle(1390, 138, 140, 52), "BACK", 0.32f);
         LogTabButton = new Button(new Rectangle(440, 242, 166, 52), "LOG", 0.34f);
         OtherFoldersTabButton = new Button(new Rectangle(618, 242, 246, 52), "OTHER FOLDERS", 0.34f);
@@ -53,8 +51,6 @@ public sealed class ApplicationSettingsScreen
     }
 
     public GearButton SettingsButton { get; }
-    public Button UpdateButton { get; }
-    public Button OpenInstallerButton { get; }
     public Button BackButton { get; }
     public Button LogTabButton { get; }
     public Button OtherFoldersTabButton { get; }

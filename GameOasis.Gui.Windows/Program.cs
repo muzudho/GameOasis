@@ -4,6 +4,7 @@ namespace KifuwarabeGo2026.GameOasis.Gui;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Logging;
 using KifuwarabeGo2026.GameOasis.Gui.Infrastructure.Windows;
 using System;
+using KifuwarabeGo2026.GameOasis.Gui.Application;
 
 internal static class Program
 {
@@ -42,6 +43,7 @@ internal static class Program
             return;
         }
 
+        var restart = false;
         var startedAt = DateTimeOffset.Now;
         GuiOperationLog.Initialize(startedAt);
         ApplicationErrorLog.Initialize(startedAt);
@@ -80,6 +82,7 @@ internal static class Program
             try
             {
                 game.Run();
+                restart = game.RestartAfterExit;
             }
             finally
             {
@@ -94,6 +97,19 @@ internal static class Program
         finally
         {
             GuiOperationLog.Close();
+        }
+        // The old lobby must release its resume lease and engine inbox before the next lobby starts.
+        if (restart)
+        {
+            try { LobbyProcessLauncher.Restart(); }
+            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or
+                InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                ApplicationErrorLog.Write("RESTART", "Failed to restart Game Oasis.", error);
+                System.Windows.Forms.MessageBox.Show("ゲームオアシスを再起動できませんでした。\n" + error.Message +
+                    "\nショートカットから起動してください。", "Game Oasis", System.Windows.Forms.MessageBoxButtons.OK,
+                    System.Windows.Forms.MessageBoxIcon.Error);
+            }
         }
     }
 

@@ -66,8 +66,10 @@ internal static class LobbyPortalChecks
         Check(emptyInput.Activate(GoLobbyTargets.LocalMatch) == LobbyHomeAction.None,
             "The common lobby cannot activate a Go card without its registration");
 
+        VerifyCommandMenu(home: true);
+        VerifyCommandMenu(home: false);
         var controls = new[] { LobbyPortalLayout.Engine, LobbyPortalLayout.Entry, LobbyPortalLayout.Connectors, LobbyPortalLayout.Settings,
-            LobbyPortalLayout.UpdateInstaller, LobbyPortalLayout.OpenInstaller, LobbyPortalLayout.Previous, LobbyPortalLayout.Next }
+            LobbyPortalLayout.ActionSelector, LobbyPortalLayout.ExecuteAction, LobbyPortalLayout.Previous, LobbyPortalLayout.Next }
             .Concat(Enumerable.Range(0, 4).Select(LobbyPortalLayout.Card)).ToArray();
         for (var i = 0; i < controls.Length; i++)
         {
@@ -75,6 +77,30 @@ internal static class LobbyPortalChecks
             for (var j = i + 1; j < controls.Length; j++) Check(!controls[i].Intersects(controls[j]), "Portal controls must not overlap");
         }
         Check(TitleScreen.Default.GetHomeTargetHit(new Point(1810, 990)) is null, "Old settings corner must not activate a card");
+    }
+
+    private static void VerifyCommandMenu(bool home)
+    {
+        var menu = new LobbyCommandMenu();
+        var selector = LobbyCommandMenu.Selector(home);
+        var run = LobbyCommandMenu.Execute(home);
+        Check(!selector.Intersects(run) && menu.Selected == LobbyCommand.Restart && !menu.IsOpen, "Default restart selection");
+        Check(!menu.TryClick(Point.Zero, home, out _), "Closed menu leaves other buttons available");
+        foreach (var action in new[] { LobbyCommand.Restart, LobbyCommand.UpdateInstaller, LobbyCommand.OpenInstaller })
+        {
+            var row = LobbyCommandMenu.Row(home, (int)action);
+            Check(row.Y >= 0 && row.Bottom <= 1080 && !row.Intersects(selector) && !row.Intersects(run), "Menu row bounds");
+            Check(menu.TryClick(selector.Center, home, out var opening) && menu.IsOpen && opening is null, "Open selector");
+            Check(menu.TryClick(row.Center, home, out var pick) && pick is null && !menu.IsOpen && menu.Selected == action,
+                "Selecting a command must not execute it");
+            Check(menu.TryClick(run.Center, home, out var command) && command == action, "Run must execute only the selected command");
+        }
+        menu.TryClick(selector.Center, home, out _);
+        Check(menu.TryClick(LobbyPortalLayout.Card(0).Center, home, out var outside) && outside is null && !menu.IsOpen,
+            "Dismissing must not open a card behind the menu");
+        menu.TryClick(selector.Center, home, out _);
+        menu.Close();
+        Check(!menu.IsOpen && menu.Selected == LobbyCommand.OpenInstaller, "Escape preserves the previous choice");
     }
 
     private static void Check(bool value, string message)
